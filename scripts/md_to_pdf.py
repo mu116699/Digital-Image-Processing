@@ -1,17 +1,22 @@
 # -*- coding: utf-8 -*-
-"""将 Markdown 文件转换为带目录书签的 PDF。
+"""将 Markdown 文件转换为带目录的 PDF。
 
 流程：
 1. Markdown → HTML（Python markdown 库 + mermaid.js + KaTeX CDN）
 2. HTML → PDF（headless Edge/Chrome，--virtual-time-budget 等待 JS 渲染）
-3. PDF 添加书签目录（add_pdf_bookmarks.py）
+3. PDF 添加书签目录（add_pdf_bookmarks.py，阅读器左侧大纲）
 
 用法：
-    python scripts/md_to_pdf.py [markdown_file]
+    python scripts/md_to_pdf.py [markdown_file] [--toc]
 
     不带参数时默认处理 deep-learning-papers-principles.md
     带参数时处理指定的 Markdown 文件，如：
     python scripts/md_to_pdf.py morphological-image-processing.md
+
+    --toc  在正文前插入一页**可视目录**（标题 + 点线 + 真实页码）。
+           页码通过「先渲染无目录版正文 → 探测每个标题所在页 →
+           按目录页数整体后移」得到，因此插入目录后仍与实际页一致。
+           不加 --toc 时行为与原来完全相同（只有书签大纲）。
 """
 import markdown
 import re
@@ -21,20 +26,31 @@ import subprocess
 import argparse
 from pathlib import Path
 
+from pypdf import PdfReader, PdfWriter
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
 
-ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT = SCRIPT_DIR.parent
+# 让 add_pdf_bookmarks.py 可被 import（复用其中的标题解析/定位逻辑）
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
 # ── 解析命令行参数 ───────────────────────────────────────────────────────────
-parser = argparse.ArgumentParser(description="Markdown → PDF（带书签）")
+parser = argparse.ArgumentParser(description="Markdown → PDF（带目录）")
 parser.add_argument(
     "md_file",
     nargs="?",
     default="deep-learning-papers-principles.md",
     help="Markdown 文件名（位于仓库根目录），默认: deep-learning-papers-principles.md",
+)
+parser.add_argument(
+    "--toc",
+    action="store_true",
+    help="在正文前插入一页可视目录（带页码）；书签大纲始终会写入",
 )
 args = parser.parse_args()
 
@@ -177,6 +193,45 @@ hr { border: none; border-top: 1px solid #ddd; margin: 20px 0; }
 /* ── 打印优化 ── */
 h2, h3, h4 { page-break-after: avoid; }
 table, pre, blockquote { page-break-inside: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 22pt;          /* 刻意避开 36/28/24/20，避免被书签脚本误判为标题 */
+    color: #16213e;
+    text-align: center;
+    border-bottom: 2px solid #0f3460;
+    padding-bottom: 8px;
+    margin: 0 0 18px 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 3px 0;
+    font-size: 10.5pt;
+    line-height: 1.5;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 12pt; font-weight: bold; margin-top: 9px; color: #16213e; }
+ul.toc li.lvl2 { font-weight: bold; color: #0f3460; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9.5pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
 """
 
 # ── HTML 模板 ────────────────────────────────────────────────────────────────
@@ -290,16 +345,18 @@ def restore_math(html, store):
     return html
 
 
-def md_to_html(md_text):
-    """Markdown → HTML，并将 mermaid 代码块转为 <pre class="mermaid">。"""
+def md_to_html(md_text, with_ids=False):
+    """Markdown → HTML，并将 mermaid 代码块转为 <pre class="mermaid">。
+
+    with_ids=True 时额外启用 toc 扩展，给每个标题加上 id，
+    供目录页的超链接（#id）使用。
+    """
     # 先保护数学环境，避免 _ ^ * 等被 Markdown 当作标记解析
     md_text, math_store = protect_math(md_text)
-    md = markdown.Markdown(extensions=[
-        'fenced_code',
-        'tables',
-        'attr_list',
-        'def_list',
-    ])
+    exts = ['fenced_code', 'tables', 'attr_list', 'def_list']
+    if with_ids:
+        exts.append('toc')
+    md = markdown.Markdown(extensions=exts)
     html = md.convert(md_text)
     # 还原数学环境（必须在 mermaid / label 处理之前，保证后续正则看到真实内容）
     html = restore_math(html, math_store)
@@ -355,40 +412,19 @@ def check_pdf_writable(path):
     return None
 
 
-def main():
-    # 1. 读取 Markdown
-    print(f"[1/4] 读取: {MD_FILE.name}")
-    md_text = MD_FILE.read_text(encoding="utf-8")
-    md_text = preprocess_markdown(md_text)
+def render_pdf(browser, html_file, pdf_file):
+    """把 HTML 渲染为 PDF，返回是否成功。
 
-    # 2. 转换为 HTML
-    print("[2/4] 转换 Markdown → HTML ...")
-    html_body = md_to_html(md_text)
-    # 从 Markdown 第一行 # 标题 提取文档标题
-    title_match = re.search(r'^#\s+(.+?)\s*$', md_text, re.MULTILINE)
-    doc_title = title_match.group(1) if title_match else STEM
-    full_html = (HTML_TEMPLATE
-                 .replace("__CSS__", CSS)
-                 .replace("__TITLE__", doc_title)
-                 .replace("__BODY__", html_body))
-    HTML_FILE.write_text(full_html, encoding="utf-8")
-    print(f"      HTML 已保存: {HTML_FILE.name} ({len(full_html) // 1024} KB)")
-
-    # 3. 查找浏览器并生成 PDF
-    browser = find_browser()
-    if not browser:
-        print("错误：未找到 Edge 或 Chrome，请安装后重试。")
-        sys.exit(1)
-    print(f"[3/4] 生成 PDF（{Path(browser).name}，等待 Mermaid + KaTeX 渲染）...")
-
+    含两道防线：写入前预检文件是否被阅读器占用；写入后比对 mtime，
+    避免浏览器静默失败时误报成功。
+    """
     # 预检：PDF 被阅读器占用时浏览器无法写入，提前报错避免“假成功”
-    problem = check_pdf_writable(PDF_FILE)
+    problem = check_pdf_writable(pdf_file)
     if problem:
-        print(f"      错误：{PDF_FILE.name} {problem}")
-        sys.exit(1)
-    mtime_before = PDF_FILE.stat().st_mtime if PDF_FILE.exists() else None
+        print(f"      错误：{pdf_file.name} {problem}")
+        return False
+    mtime_before = pdf_file.stat().st_mtime if pdf_file.exists() else None
 
-    html_uri = HTML_FILE.as_uri()
     cmd = [
         browser,
         '--headless',
@@ -397,36 +433,65 @@ def main():
         '--disable-extensions',
         '--hide-scrollbars',
         '--no-pdf-header-footer',
-        f'--print-to-pdf={PDF_FILE}',
+        f'--print-to-pdf={pdf_file}',
         '--virtual-time-budget=180000',
-        html_uri,
+        html_file.as_uri(),
     ]
     try:
         subprocess.run(cmd, check=True, timeout=600)
     except subprocess.CalledProcessError as e:
         print(f"      PDF 生成失败: {e}")
-        sys.exit(1)
+        return False
     except subprocess.TimeoutExpired:
         print("      PDF 生成超时（5 分钟）")
-        sys.exit(1)
+        return False
 
-    if not PDF_FILE.exists():
+    if not pdf_file.exists():
         print("      错误：PDF 文件未生成")
-        sys.exit(1)
+        return False
     # 校验：浏览器写入失败时只会打印 stderr 就退出，文件时间戳不会变
-    if mtime_before is not None and PDF_FILE.stat().st_mtime == mtime_before:
+    if mtime_before is not None and pdf_file.stat().st_mtime == mtime_before:
         print("      错误：PDF 未被更新（浏览器写入失败，文件可能仍被占用）")
-        sys.exit(1)
-    size_mb = PDF_FILE.stat().st_size / (1024 * 1024)
-    print(f"      PDF 已保存: {PDF_FILE.name} ({size_mb:.1f} MB)")
+        return False
+    return True
 
-    # 4. 添加书签
-    print("[4/4] 添加 PDF 书签目录 ...")
-    bookmark_script = ROOT / "scripts" / "add_pdf_bookmarks.py"
-    bookmark_ok = True
+
+def _escape_html(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def build_toc_html(items, offset, ids=None):
+    """生成目录页 HTML。
+
+    items:  [(level, title, page_index0)]，由 add_pdf_bookmarks.build_outline 产出
+    offset: 目录页占用的页数（正文页码需整体后移这么多页）
+    ids:    与 items 一一对应的标题 id；提供时目录项可点击跳转（仅 HTML 生效）
+    """
+    rows = []
+    for idx, (level, title, page) in enumerate(items):
+        text = _escape_html(title)
+        if ids and idx < len(ids):
+            text = f'<a href="#{_escape_html(ids[idx])}">{text}</a>'
+        rows.append(
+            f'<li class="lvl{min(max(level, 1), 4)}">'
+            f'<span class="t">{text}</span>'
+            f'<span class="dots"></span>'
+            f'<span class="p">{page + 1 + offset}</span></li>'
+        )
+    return (
+        '<div class="toc-page">\n'
+        '<h2 class="toc-title">目录</h2>\n'
+        '<ul class="toc">\n' + "\n".join(rows) + "\n</ul>\n"
+        '</div>\n'
+    )
+
+
+def add_bookmarks(md_file, pdf_file):
+    """调用 add_pdf_bookmarks.py 写入书签大纲，返回是否成功。"""
+    bookmark_script = SCRIPT_DIR / "add_pdf_bookmarks.py"
     try:
         result = subprocess.run(
-            [sys.executable, str(bookmark_script), str(MD_FILE), str(PDF_FILE)],
+            [sys.executable, str(bookmark_script), str(md_file), str(pdf_file)],
             check=True,
             timeout=120,
             capture_output=True,
@@ -438,19 +503,140 @@ def main():
         if result.stdout:
             for line in result.stdout.strip().splitlines():
                 print(f"      {line}")
+        return True
     except subprocess.CalledProcessError as e:
-        bookmark_ok = False
-        print(f"      书签添加失败（PDF 已生成，可手动添加）:")
+        print("      书签添加失败（PDF 已生成，可手动添加）:")
         if e.stdout:
             for line in e.stdout.strip().splitlines()[:10]:
                 print(f"      {line}")
+        return False
     except subprocess.TimeoutExpired:
-        bookmark_ok = False
         print("      书签添加超时（PDF 已生成）")
+        return False
 
-    if not bookmark_ok:
-        print(f"\n⚠️  PDF 已生成但书签未写入: {PDF_FILE}")
+
+def main():
+    # 1. 读取 Markdown
+    print(f"[1/4] 读取: {MD_FILE.name}")
+    md_text = MD_FILE.read_text(encoding="utf-8")
+    md_text = preprocess_markdown(md_text)
+
+    # 2. 转换为 HTML
+    print("[2/4] 转换 Markdown → HTML ...")
+    html_body = md_to_html(md_text, with_ids=args.toc)
+    # 从 Markdown 第一行 # 标题 提取文档标题
+    title_match = re.search(r'^#\s+(.+?)\s*$', md_text, re.MULTILINE)
+    doc_title = title_match.group(1) if title_match else STEM
+
+    # 正文区块；--toc 时包一层 .doc-body，使其另起一页排在目录页之后
+    body_section = (f'<div class="doc-body">\n{html_body}\n</div>'
+                    if args.toc else html_body)
+
+    def render_html(section):
+        return (HTML_TEMPLATE
+                .replace("__CSS__", CSS)
+                .replace("__TITLE__", doc_title)
+                .replace("__BODY__", section))
+
+    # 3. 查找浏览器
+    browser = find_browser()
+    if not browser:
+        print("错误：未找到 Edge 或 Chrome，请安装后重试。")
         sys.exit(1)
+
+    # ── 默认路径：只生成正文 + 书签（行为与旧版一致） ──
+    if not args.toc:
+        full_html = render_html(body_section)
+        HTML_FILE.write_text(full_html, encoding="utf-8")
+        print(f"      HTML 已保存: {HTML_FILE.name} ({len(full_html) // 1024} KB)")
+
+        print(f"[3/4] 生成 PDF（{Path(browser).name}，等待 Mermaid + KaTeX 渲染）...")
+        if not render_pdf(browser, HTML_FILE, PDF_FILE):
+            sys.exit(1)
+        size_mb = PDF_FILE.stat().st_size / (1024 * 1024)
+        print(f"      PDF 已保存: {PDF_FILE.name} ({size_mb:.1f} MB)")
+
+        print("[4/4] 添加 PDF 书签目录 ...")
+        if not add_bookmarks(MD_FILE, PDF_FILE):
+            print(f"\n⚠️  PDF 已生成但书签未写入: {PDF_FILE}")
+            sys.exit(1)
+        print(f"\n✅ 完成！PDF: {PDF_FILE}")
+        return
+
+    # ── --toc：在正文前插入一页可视目录 ──
+    body_html_file = ROOT / f"{STEM}.__body.html"
+    body_pdf = ROOT / f"{STEM}.__body.pdf"
+    toc_html_file = ROOT / f"{STEM}.__toc.html"
+    toc_pdf = ROOT / f"{STEM}.__toc.pdf"
+    temps = [body_html_file, body_pdf, toc_html_file, toc_pdf]
+
+    try:
+        # 3a. 先渲染"无目录"版正文，用于探测每个标题的真实页码
+        print(f"[3/5] 渲染正文以探测标题页码（{Path(browser).name}）...")
+        body_html_file.write_text(render_html(body_section), encoding="utf-8")
+        if not render_pdf(browser, body_html_file, body_pdf):
+            sys.exit(1)
+
+        import add_pdf_bookmarks as apb
+        md_headings = apb.parse_md_headings(str(MD_FILE))
+        pdf_headings = apb.extract_pdf_headings(str(body_pdf))
+        items = apb.build_outline(md_headings, pdf_headings)
+        if not items:
+            print("      错误：未从 PDF 中识别到任何标题，无法生成目录")
+            sys.exit(1)
+        body_pages = len(PdfReader(body_pdf).pages)
+        print(f"      识别到 {len(items)} 个标题，正文 {body_pages} 页")
+
+        # 提取标题 id（供目录项跳转）；数量对不上则不生成链接
+        id_list = [m[1] for m in re.findall(r'<h([1-4]) id="([^"]+)">', html_body)]
+        toc_ids = id_list if len(id_list) == len(items) else None
+
+        # 3b. 渲染目录页；目录页数会影响正文页码，故迭代到收敛
+        offset = 1
+        toc_section = ""
+        for _ in range(3):
+            toc_section = build_toc_html(items, offset, toc_ids)
+            toc_html_file.write_text(render_html(toc_section), encoding="utf-8")
+            if not render_pdf(browser, toc_html_file, toc_pdf):
+                sys.exit(1)
+            n_toc = len(PdfReader(toc_pdf).pages)
+            if n_toc == offset:
+                break
+            print(f"      目录占 {n_toc} 页，按 {n_toc} 页重新计算页码 ...")
+            offset = n_toc
+        else:
+            print("      警告：目录页数未收敛，页码可能不准")
+
+        # 3c. 合并「目录页 + 正文」为最终 PDF
+        print("[4/5] 合并目录页与正文 ...")
+        problem = check_pdf_writable(PDF_FILE)
+        if problem:
+            print(f"      错误：{PDF_FILE.name} {problem}")
+            sys.exit(1)
+        writer = PdfWriter()
+        writer.append(PdfReader(toc_pdf))
+        writer.append(PdfReader(body_pdf))
+        with open(PDF_FILE, "wb") as f:
+            writer.write(f)
+        size_mb = PDF_FILE.stat().st_size / (1024 * 1024)
+        print(f"      PDF 已保存: {PDF_FILE.name} ({size_mb:.1f} MB)"
+              f"（目录 {offset} 页 + 正文 {body_pages} 页）")
+
+        # 最终 HTML（目录 + 正文），便于在浏览器里阅读
+        HTML_FILE.write_text(render_html(toc_section + body_section), encoding="utf-8")
+        print(f"      HTML 已保存: {HTML_FILE.name}")
+
+        # 5. 添加书签
+        print("[5/5] 添加 PDF 书签目录 ...")
+        if not add_bookmarks(MD_FILE, PDF_FILE):
+            print(f"\n⚠️  PDF 已生成但书签未写入: {PDF_FILE}")
+            sys.exit(1)
+    finally:
+        for t in temps:
+            try:
+                t.unlink()
+            except OSError:
+                pass
 
     print(f"\n✅ 完成！PDF: {PDF_FILE}")
 

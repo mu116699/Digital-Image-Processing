@@ -130,6 +130,45 @@ hr { border: none; border-top: 1px solid #ddd; margin: 20px 0; }
 /* ── 打印优化 ── */
 h2, h3, h4 { page-break-after: avoid; }
 table, pre, blockquote { page-break-inside: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 22pt;          /* 刻意避开 36/28/24/20，避免被书签脚本误判为标题 */
+    color: #16213e;
+    text-align: center;
+    border-bottom: 2px solid #0f3460;
+    padding-bottom: 8px;
+    margin: 0 0 18px 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 3px 0;
+    font-size: 10.5pt;
+    line-height: 1.5;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 12pt; font-weight: bold; margin-top: 9px; color: #16213e; }
+ul.toc li.lvl2 { font-weight: bold; color: #0f3460; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9.5pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -1516,7 +1555,7 @@ $$</p>
 </tr>
 <tr>
 <td>SIFT 检测子</td>
-<td>DoG 极值 + 亚像素定位 + 边缘剔除</td>
+<td>DoG 极值 + 亚像素定位 + 低对比度剔除 + 边缘剔除</td>
 <td>尺度/旋转不变</td>
 </tr>
 <tr>
@@ -1700,6 +1739,23 @@ $$</p>
 <p><strong>含义</strong>：用泰勒展开把极值位置精确到亚像素，提升关键点定位精度。</p>
 </li>
 <li>
+<p><strong>低对比度剔除</strong>：利用亚像素极值位置处的 DoG 插值响应过滤弱极值</p>
+</li>
+</ul>
+<p>$$
+\hat{D}(\mathbf{x}) = D + \frac{1}{2}\,\nabla D^T\hat{\mathbf{x}},\qquad
+|\hat{D}(\mathbf{x})| &lt; T_c \;\Longrightarrow\; \text{剔除}
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$D$：当前 DoG 采样点的响应；$\nabla D$：$(x,y,\sigma)$ 三维梯度。</li>
+<li>$\hat{\mathbf{x}}$：由二阶 Taylor 模型求得的三维亚采样偏移。</li>
+<li>$\hat{D}(\mathbf{x})$：在插值极值处估计的 DoG 响应，而不只是整数像素处的值。</li>
+<li>$T_c$：对比度阈值；Lowe 原论文给出的典型设置为 0.03（图像强度按 $[0,1]$ 归一化时）。实际实现会受输入强度范围及阈值缩放约定影响。</li>
+<li>
+<p><strong>含义</strong>：弱 DoG 响应容易由噪声或微小亮度波动产生，低于阈值的候选点不稳定，因此丢弃。此步骤是<strong>对比度剔除</strong>，与下面针对边缘响应的曲率比剔除是两种不同筛选。</p>
+</li>
+<li>
 <p><strong>边缘剔除</strong>：主曲率比判据</p>
 </li>
 </ul>
@@ -1713,20 +1769,53 @@ $$</p>
 <li>$\det H$：行列式（主曲率之积）。</li>
 <li>$r$：主曲率比阈值（约 10）。</li>
 <li>
-<p><strong>含义</strong>：边缘点的主曲率比很大，该判据剔除不稳定的边缘响应，只保留角点/斑点。</p>
+<p><strong>含义</strong>：仅当 $\det H&gt;0$ 且该比值小于阈值时保留；细长边缘的一个主曲率很大、另一个很小，比值会过大而被剔除。它避免沿边缘方向定位不稳定，与低对比度剔除互补。</p>
 </li>
 <li>
-<p><strong>方向分配</strong>：36 箱梯度方向直方图，峰值为主方向，达到峰值 80% 的方向作辅方向</p>
+<p><strong>方向分配</strong>：在关键点所在尺度的邻域内计算梯度，以高斯窗加权并累积到 36 箱方向直方图；平滑直方图后对峰值作插值，最高峰给出主方向，达到最高峰 80% 的局部峰也各自生成一个方向副本。</p>
 </li>
-<li><strong>描述子</strong>：16×16 邻域内 4×4 子区域，每子区域 8 方向 → 128 维</li>
-<li><strong>归一化</strong>：L2 归一化 → clip 0.2 → 再 L2 归一化</li>
+<li><strong>描述子</strong>：把邻域旋转到主方向坐标系并按关键点尺度归一化；在 4×4 空间网格中累计 8 个方向箱，使用三线性插值软分配到相邻空间箱和方向箱，得到 128 维向量。</li>
+<li><strong>归一化</strong>：L2 归一化 → clip 0.2 → 再 L2 归一化。</li>
 </ul>
+<h4>SIFT 主方向的计算</h4>
+<p>在关键点尺度 $\sigma$ 上，先对尺度空间图像 $L(x,y,\sigma)$ 求梯度。对关键点邻域内每个采样位置 $(x,y)$，计算：</p>
+<p>$$
+m(x,y)=\sqrt{L_x^2+L_y^2},\qquad
+	heta(x,y)=\operatorname{atan2}(L_y,L_x)
+$$</p>
+<p>以关键点为中心取局部窗口，按距离用高斯权重衰减远处梯度的影响：</p>
+<p>$$
+w(x,y)=\exp\!\left(-\frac{(x-x_0)^2+(y-y_0)^2}{2\sigma_o^2}\right),
+\qquad \sigma_o=1.5\,\sigma_k
+$$</p>
+<p>其中 $(x_0,y_0)$ 是关键点位置，$\sigma_k$ 是该关键点的特征尺度，$\sigma_o$ 是方向直方图高斯窗的标准差。窗口通常截取在约 $3\sigma_o$ 范围内。每个梯度样本以 $m(x,y)w(x,y)$ 为票重，投到 36 个方向箱；角度在相邻方向箱间作<strong>线性插值</strong>，随后对直方图作平滑。</p>
+<p>设平滑直方图的离散峰值在箱 $b$，用该箱及左右邻箱进行抛物线峰值插值，得到亚箱级方向：</p>
+<p>$$
+\delta_b=\frac{1}{2}\,\frac{h(b-1)-h(b+1)}{h(b-1)-2h(b)+h(b+1)},\qquad
+	heta^*=\frac{2\pi}{36}(b+\delta_b)
+$$</p>
+<p>最高峰作为主方向；所有不低于最高峰 80% 且为局部峰的峰值也会产生额外方向。后续每个方向副本都独立计算描述子。<strong>术语澄清</strong>：标准 SIFT 主方向分配并没有一种叫“椭圆插值”的步骤；这里用的是圆形邻域上的高斯加权、方向箱线性插值，以及峰顶的抛物线插值。椭圆/仿射归一化属于仿射不变特征的扩展流程，不是标准 SIFT 主方向算法。</p>
+<h4>SIFT 描述子的计算与三线性插值</h4>
+<p>以关键点为中心，将采样坐标按 $\sigma_k$ 缩放，并旋转 $-\theta^*$，使主方向对齐到描述子坐标系。把归一化邻域划成 $4\times4$ 个空间子区；每个子区累计 8 个相对方向箱。对每个梯度样本，方向先相对主方向计算：</p>
+<p>$$
+	heta_r=\operatorname{wrap}_{[0,2\pi)}(\theta-\theta^*)
+$$</p>
+<p>令该样本落在连续的空间箱坐标 $(b_x,b_y)$ 和方向箱坐标 $b_\theta=8\theta_r/(2\pi)$。它不被硬塞进单一箱，而是在 $x$、$y$、方向三个维度分别按到箱中心的距离线性分配；因此最多贡献给 $2\times2\times2=8$ 个相邻直方图项：</p>
+<p>$$
+v_{ijk}\;{+}{=}\;m(x,y)\,w_d(x,y)\,
+\max(0,1-|b_x-i|)\,
+\max(0,1-|b_y-j|)\,
+\max(0,1-|b_\theta-k|)
+$$</p>
+<p>其中 $i,j$ 是空间箱索引，$k$ 是方向箱索引，$w_d$ 是描述子窗口的高斯权重；超出 $4\times4$ 空间网格的贡献丢弃，方向箱按 $2\pi$ 周期环绕。三个维度的线性权重相乘就是<strong>三线性插值</strong>，它能减轻采样位置或方向轻微变化导致的硬分箱跳变。最终将 $4\times4\times8=128$ 个值展平，做 L2 归一化、逐项截断到 0.2，再次 L2 归一化。</p>
+<p><strong>两种插值不要混淆</strong>：主方向直方图在角度维做线性分票，峰顶再用抛物线插值细化方向；描述子阶段则对空间 $x$、空间 $y$ 和方向三个维度作三线性插值。两者都不是“椭圆插值”。</p>
 <p><strong>SIFT 的数学核心</strong>是"梯度方向统计 + 局部空间分块 + 全局归一化"。</p>
 <p class="label"><strong>SIFT 特征提取处理流程与作用：</strong></p>
 <pre class="mermaid">flowchart LR
     I[&quot;图像&quot;] --&gt; SS[&quot;尺度空间&lt;br/&gt;高斯金字塔&quot;] --&gt; DOG[&quot;DoG 极值检测&quot;]
-    DOG --&gt; SUB[&quot;亚像素定位&quot;] --&gt; EDGE[&quot;边缘剔除&quot;]
-    EDGE --&gt; ORI[&quot;主方向分配&quot;] --&gt; DESC[&quot;4×4×8 方向直方图&quot;]
+    DOG --&gt; SUB[&quot;亚像素定位&quot;] --&gt; CONTRAST[&quot;低对比度剔除&quot;]
+    CONTRAST --&gt; EDGE[&quot;边缘剔除&quot;] --&gt; ORI[&quot;主方向分配&lt;br/&gt;高斯加权 + 峰值插值&quot;]
+    ORI --&gt; DESC[&quot;4×4×8 方向直方图&lt;br/&gt;三线性插值&quot;]
     DESC --&gt; NORM[&quot;L2 + clip + L2&quot;] --&gt; OUT[&quot;128 维描述子&quot;]
 </pre>
 <table>
@@ -1750,16 +1839,20 @@ $$</p>
 <td>提升定位精度</td>
 </tr>
 <tr>
+<td>低对比度剔除</td>
+<td>去除易受噪声影响的弱 DoG 极值</td>
+</tr>
+<tr>
 <td>边缘剔除</td>
-<td>去除不稳定边缘响应</td>
+<td>去除沿边缘方向定位不稳定的响应</td>
 </tr>
 <tr>
 <td>主方向分配</td>
-<td>获得旋转不变性</td>
+<td>高斯加权方向投票与峰值插值，获得旋转不变性</td>
 </tr>
 <tr>
-<td>空间分块 + 方向直方图</td>
-<td>编码局部结构，提升区分性</td>
+<td>空间分块 + 三线性方向直方图</td>
+<td>软分配梯度到邻箱，编码局部结构并提升稳定性</td>
 </tr>
 <tr>
 <td>L2 + clip + L2</td>
@@ -3646,7 +3739,7 @@ $$</p>
 <tbody>
 <tr>
 <td>SIFT</td>
-<td>尺度空间 → DoG 极值 → 亚像素定位 → 边缘剔除 → 主方向 → 4×4×8 方向直方图 → L2+clip+L2</td>
+<td>尺度空间 → DoG 极值 → 亚像素定位 → 低对比度/边缘剔除 → 高斯加权主方向与峰值插值 → 4×4×8 直方图（三线性插值）→ L2+clip+L2</td>
 <td>尺度/旋转不变；定位精确；编码局部结构；光照鲁棒</td>
 </tr>
 <tr>
