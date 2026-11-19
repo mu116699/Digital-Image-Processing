@@ -1,0 +1,3189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Claude Code 使用手册</title>
+    <style>
+@page {
+    margin: 20mm 15mm 20mm 15mm;
+    size: A4;
+}
+* { box-sizing: border-box; }
+body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    font-size: 11pt;
+    line-height: 1.7;
+    color: #333;
+    margin: 0;
+    padding: 0;
+}
+
+/* ── 标题 ── */
+h1 {
+    font-size: 36pt;
+    color: #1a1a2e;
+    text-align: center;
+    border-bottom: 3px solid #16213e;
+    padding-bottom: 12px;
+    margin: 0 0 20px 0;
+}
+h2 {
+    font-size: 28pt;
+    color: #16213e;
+    border-bottom: 2px solid #0f3460;
+    padding-bottom: 8px;
+    margin: 30px 0 15px 0;
+    page-break-before: always;
+}
+h2:first-of-type { page-break-before: avoid; }
+h3 {
+    font-size: 24pt;
+    color: #0f3460;
+    margin: 25px 0 10px 0;
+    page-break-after: avoid;
+}
+h4 {
+    font-size: 20pt;
+    color: #1a1a2e;
+    margin: 20px 0 8px 0;
+    page-break-after: avoid;
+}
+
+/* ── 段落 ── */
+p { margin: 8px 0; text-align: justify; }
+
+/* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
+   注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
+   会把 <p><strong>标签</strong>：</p> 里的 <strong> 误判为唯一子元素，
+   导致 display:block 生效、结尾的冒号被挤到下一行。
+   因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
+p.label > strong {
+    display: block;
+    font-size: 13pt;
+    color: #0f3460;
+    margin-top: 12px;
+    margin-bottom: 4px;
+}
+
+/* ── 列表 ── */
+ul, ol { margin: 8px 0; padding-left: 2em; }
+li { margin: 4px 0; }
+
+/* ── 代码 ── */
+code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 10pt;
+    background-color: #f0f0f0;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+pre {
+    background-color: #f8f8f8;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 12px;
+    overflow-x: auto;
+    page-break-inside: avoid;
+    margin: 12px 0;
+}
+pre code {
+    background-color: transparent;
+    padding: 0;
+    font-size: 9.5pt;
+    line-height: 1.5;
+}
+
+/* ── Mermaid 图 ── */
+pre.mermaid, .mermaid {
+    text-align: center;
+    background-color: white;
+    border: none;
+    padding: 10px 0;
+}
+.mermaid svg { max-width: 100%; height: auto; }
+
+/* ── 表格 ── */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 15px 0;
+    font-size: 10pt;
+    page-break-inside: avoid;
+}
+th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+th { background-color: #e8e8e8; font-weight: bold; }
+tr:nth-child(even) { background-color: #fafafa; }
+
+/* ── 引用 ── */
+blockquote {
+    border-left: 4px solid #0f3460;
+    background-color: #f5f5fa;
+    padding: 10px 15px;
+    margin: 15px 0;
+    color: #555;
+}
+
+/* ── 链接 / 分隔线 ── */
+a { color: #0f3460; text-decoration: none; }
+hr { border: none; border-top: 1px solid #ddd; margin: 20px 0; }
+
+/* ── 打印优化 ── */
+h2, h3, h4 { page-break-after: avoid; }
+table, pre, blockquote { page-break-inside: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 22pt;          /* 刻意避开 36/28/24/20，避免被书签脚本误判为标题 */
+    color: #16213e;
+    text-align: center;
+    border-bottom: 2px solid #0f3460;
+    padding-bottom: 8px;
+    margin: 0 0 18px 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 3px 0;
+    font-size: 10.5pt;
+    line-height: 1.5;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 12pt; font-weight: bold; margin-top: 9px; color: #16213e; }
+ul.toc li.lvl2 { font-weight: bold; color: #0f3460; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9.5pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>Claude Code 使用手册</h1>
+<blockquote>
+<p>基于本机实测 <strong>Claude Code v2.1.296</strong>（Windows / PowerShell）。
+本文所有命令、参数、快捷键均从本机可执行文件与运行时配置中提取，非转述。
+配置路径：<code>C:\Users\heju_tian\.claude\</code></p>
+</blockquote>
+<hr />
+<h2>目录</h2>
+<ol>
+<li><a href="#1-它是什么定位与设计哲学">它是什么：定位与设计哲学</a></li>
+<li><a href="#2-和-copilot-的本质差异">和 Copilot 的本质差异</a></li>
+<li><a href="#3-安装升级与自检">安装、升级与自检</a></li>
+<li><a href="#4-模型与网关配置">模型与网关配置</a></li>
+<li><a href="#5-四种使用形态">四种使用形态</a></li>
+<li><a href="#6-启动参数全表">启动参数全表</a></li>
+<li><a href="#7-交互式界面详解">交互式界面详解</a></li>
+<li><a href="#8-快捷键全表">快捷键全表</a></li>
+<li><a href="#9-斜杠命令全表">斜杠命令全表</a></li>
+<li><a href="#10-内置工具清单">内置工具清单</a></li>
+<li><a href="#11-权限系统">权限系统</a></li>
+<li><a href="#12-上下文与记忆">上下文与记忆</a></li>
+<li><a href="#13-子代理与并行">子代理与并行</a></li>
+<li><a href="#14-skills-技能系统">Skills 技能系统</a></li>
+<li><a href="#15-hooks-钩子系统">Hooks 钩子系统</a></li>
+<li><a href="#16-mcp-外部工具接入">MCP 外部工具接入</a></li>
+<li><a href="#17-插件系统">插件系统</a></li>
+<li><a href="#18-本机已装插件详解">本机已装插件详解</a></li>
+<li><a href="#19-值得安装的官方插件">值得安装的官方插件</a></li>
+<li><a href="#20-会话管理">会话管理</a></li>
+<li><a href="#21-git--pr--ci-集成">Git / PR / CI 集成</a></li>
+<li><a href="#22-无头模式与脚本化">无头模式与脚本化</a></li>
+<li><a href="#23-配置体系">配置体系</a></li>
+<li><a href="#24-故障排查">故障排查</a></li>
+<li><a href="#25-本机环境速查表">本机环境速查表</a></li>
+<li><a href="#26-上手路线">上手路线</a></li>
+</ol>
+<hr />
+<h2>1. 它是什么：定位与设计哲学</h2>
+<p>Claude Code 是 Anthropic 的<strong>终端原生的编程代理（coding agent）</strong>，不是代码补全插件。</p>
+<p>核心心智模型：</p>
+<blockquote>
+<p class="label"><strong>你给它一个目标，它自己决定读哪些文件、跑哪些命令、改哪些代码，直到目标达成。</strong></p>
+</blockquote>
+<p>这意味着它同时具备三种能力，而传统补全工具只有第一种：</p>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>生成</td>
+<td>写代码、写文档、写测试</td>
+</tr>
+<tr>
+<td>观察</td>
+<td>读文件、grep、列目录、浏览网页、看截图</td>
+</tr>
+<tr>
+<td>行动</td>
+<td>执行 shell 命令、跑测试、git 提交、装依赖</td>
+</tr>
+</tbody>
+</table>
+<p>因为具备"行动"能力，它必须有一套<strong>权限系统</strong>；因为具备"观察"能力，它需要<strong>上下文管理</strong>；因为长期运行，它需要<strong>会话持久化</strong>。这三件事构成了 Claude Code 的主体复杂度——也是它学习曲线陡的来源。</p>
+<h3>官方文档</h3>
+<ul>
+<li>主站：<code>https://code.claude.com/docs</code></li>
+<li>版本说明：会话内 <code>/release-notes</code></li>
+</ul>
+<hr />
+<h2>2. 和 Copilot 的本质差异</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Claude Code</th>
+<th>GitHub Copilot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>形态</td>
+<td>终端 TUI（主）+ IDE 插件</td>
+<td>IDE 插件（主）+ CLI</td>
+</tr>
+<tr>
+<td>交互单位</td>
+<td><strong>任务</strong>（"把这个模块重构成异步"）</td>
+<td><strong>代码片段</strong>（"补全这一行"）</td>
+</tr>
+<tr>
+<td>执行能力</td>
+<td>可跑命令、跑测试、装依赖、提交 git</td>
+<td>默认不执行；Agent 模式有限</td>
+</tr>
+<tr>
+<td>上下文</td>
+<td>主动检索，可递归读整个仓库</td>
+<td>以当前文件 + 打开的文件为主</td>
+</tr>
+<tr>
+<td>权限</td>
+<td>显式分级，每次敏感操作需批准</td>
+<td>基本无（只写文件时确认）</td>
+</tr>
+<tr>
+<td>可脚本化</td>
+<td>强（<code>-p</code> 无头模式 + JSON 输出）</td>
+<td>中</td>
+</tr>
+<tr>
+<td>可扩展</td>
+<td>插件 / Skills / Hooks / MCP / 子代理</td>
+<td>扩展 API / MCP</td>
+</tr>
+<tr>
+<td>上手成本</td>
+<td>高（要懂终端、权限、上下文）</td>
+<td>低（装完即用）</td>
+</tr>
+<tr>
+<td>失控风险</td>
+<td>较高（能跑 <code>rm</code>、能 <code>git push</code>）</td>
+<td>低</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论</strong>：Copilot 是"随身的打字助手"，Claude Code 是"可以派活的工程师"。前者胜在顺手，后者胜在能闭环。</p>
+<hr />
+<h2>3. 安装、升级与自检</h2>
+<h3>安装</h3>
+<pre><code class="language-powershell">npm i -g @anthropic-ai/claude-code
+</code></pre>
+<p>本机实际入口：<code>C:\Users\heju_tian\AppData\Roaming\npm\claude.ps1</code> → 指向 <code>node_modules\@anthropic-ai\claude-code\bin\claude.exe</code>（原生二进制，非 node 脚本）。包体积较大（<code>claude.exe</code> 约 260 MB），因为内含完整运行时与 JS bundle。</p>
+<h3>版本与安装管理</h3>
+<pre><code class="language-powershell">claude --version                 # 2.1.296 (Claude Code)
+claude install                   # 安装原生构建
+claude install stable            # 指定通道：stable / latest / 具体版本号
+claude update                    # 检查并安装更新（等价 upgrade）
+</code></pre>
+<p>会话内也可：</p>
+<pre><code>/version      # 当前会话版本（自动更新可能已有更新版）
+/upgrade      # 升级订阅/能力
+/install      # 安装原生构建
+</code></pre>
+<h3>健康检查</h3>
+<pre><code class="language-powershell">claude doctor
+</code></pre>
+<p>检查：安装完整性、settings 文件合法性、MCP 连接、凭据、Node 版本等。当前目录下运行时<strong>不需要</strong>经过信任确认弹窗。</p>
+<p>会话内的 <code>/doctor</code> 功能更全（可自动修复）。</p>
+<h3>Node 版本</h3>
+<p><code>package.json</code> 声明要求 Node ≥ 22；本机为 v20.14.0，会打印 <code>EBADENGINE</code> 警告，但实测可运行（原生 exe 不依赖本机 Node 也能跑）。</p>
+<hr />
+<h2>4. 模型与网关配置</h2>
+<h3>三种配置来源（优先级从高到低）</h3>
+<ol>
+<li>命令行参数（<code>--model</code>、<code>--settings</code>）</li>
+<li>环境变量</li>
+<li><code>~/.claude/settings.json</code> 的 <code>env</code> 字段</li>
+</ol>
+<h3>本机配置（脱敏）</h3>
+<p><code>C:\Users\heju_tian\.claude\settings.json</code>：</p>
+<pre><code class="language-jsonc">{
+  &quot;env&quot;: {
+    &quot;ANTHROPIC_AUTH_TOKEN&quot;: &quot;sk-****&quot;,              // ← 已脱敏，勿外传
+    &quot;ANTHROPIC_BASE_URL&quot;: &quot;https://llm-api.fuxinsoft.cn&quot;,
+    &quot;ANTHROPIC_MODEL&quot;: &quot;glm-5.x-fx&quot;,
+    &quot;ANTHROPIC_SMALL_FAST_MODEL&quot;: &quot;glm-5.x-fx&quot;,
+    &quot;ANTHROPIC_DEFAULT_HAIKU_MODEL&quot;: &quot;glm-5.x-fx&quot;,
+    &quot;ANTHROPIC_DEFAULT_SONNET_MODEL&quot;: &quot;glm-5.x&quot;,
+    &quot;ANTHROPIC_DEFAULT_OPUS_MODEL&quot;: &quot;glm-5.1&quot;,
+    &quot;CLAUDE_CODE_SUBAGENT_MODEL&quot;: &quot;glm-5.x-fx&quot;,
+    &quot;CLAUDE_CODE_AUTO_COMPACT_WINDOW&quot;: &quot;500000&quot;,
+    &quot;CLAUDE_AUTOCOMPACT_PCT_OVERRIDE&quot;: &quot;80&quot;,
+    &quot;CLAUDE_CODE_ATTRIBUTION_HEADER&quot;: &quot;0&quot;,
+    &quot;CLAUDE_CODE_DISABLE_1M_CONTEXT&quot;: &quot;1&quot;,
+    &quot;CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC&quot;: &quot;1&quot;
+  },
+  &quot;model&quot;: &quot;sonnet&quot;,
+  &quot;modelSettings&quot;: {
+    &quot;glm-5.x-fx&quot;: { &quot;effortLevel&quot;: &quot;xhigh&quot; },
+    &quot;glm-5.x&quot;:    { &quot;effortLevel&quot;: &quot;xhigh&quot; },
+    &quot;glm-5.1&quot;:    { &quot;effortLevel&quot;: &quot;xhigh&quot; }
+  },
+  &quot;enabledPlugins&quot;: {
+    &quot;haca-workflow@ai-coding-plugin-marketplace&quot;: true,
+    &quot;superpowers@claude-plugins-official&quot;: true
+  }
+}
+</code></pre>
+<h3>模型别名映射机制</h3>
+<p>Claude Code 内部使用 <code>haiku</code> / <code>sonnet</code> / <code>opus</code> 三个代表不同档位的别名。通过 <code>ANTHROPIC_DEFAULT_*_MODEL</code> 可以把它们改指向任意模型：</p>
+<table>
+<thead>
+<tr>
+<th>别名</th>
+<th>映射到</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>haiku</code></td>
+<td><code>glm-5.x-fx</code></td>
+<td>后台小任务、快速命令生成</td>
+</tr>
+<tr>
+<td><code>sonnet</code></td>
+<td><code>glm-5.x</code></td>
+<td>主对话（<code>"model": "sonnet"</code> 即默认走这里）</td>
+</tr>
+<tr>
+<td><code>opus</code></td>
+<td><code>glm-5.1</code></td>
+<td>最强推理</td>
+</tr>
+</tbody>
+</table>
+<p>会话内切换：</p>
+<pre><code>/model            # 打开选择器
+/model haiku      # 直接用别名切
+/model glm-5.1    # 直接指定模型名
+</code></pre>
+<p>启动时临时指定：</p>
+<pre><code class="language-powershell">claude --model opus
+</code></pre>
+<h3>其他有用参数</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--fallback-model &lt;m1,m2&gt;</code></td>
+<td>主模型过载时依次降级</td>
+</tr>
+<tr>
+<td><code>--effort low\|medium\|high\|xhigh\|max</code></td>
+<td>推理强度</td>
+</tr>
+<tr>
+<td><code>--advisor</code>（<code>/advisor</code>）</td>
+<td>关键时刻咨询更强模型</td>
+</tr>
+<tr>
+<td><code>--betas &lt;betas...&gt;</code></td>
+<td>启用 beta 特性（仅 API Key 用户）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>5. 四种使用形态</h2>
+<h3>① 交互式 TUI（默认，主战场）</h3>
+<pre><code class="language-powershell">cd G:\github\Digital-Image-Processing
+claude
+</code></pre>
+<p>进入后是一个持续会话：你说话，它动手，你审阅，继续。<strong>Ctrl+D 退出</strong>。</p>
+<h3>② 无头 / 脚本模式</h3>
+<pre><code class="language-powershell">claude -p &quot;解释 scripts/md_to_pdf.py 的流程&quot;
+claude -p &quot;列出所有 TODO&quot; --output-format json
+Get-Content build.log | claude -p &quot;找出所有 error 行&quot;
+</code></pre>
+<p>适合：CI、批量处理、嵌到自己脚本里。</p>
+<h3>③ IDE 集成</h3>
+<ul>
+<li>VS Code 扩展：<strong><code>Anthropic.claude-code</code></strong>（侧边栏面板，与终端会话共享）</li>
+<li><code>claude --ide</code>：启动时自动连接唯一可用 IDE</li>
+<li>会话内 <code>/ide</code>：查看/管理连接状态</li>
+<li><code>--chrome</code> / <code>--no-chrome</code>：Claude in Chrome 浏览器代理</li>
+<li><code>--desktop</code>：在 Claude Desktop 应用打开（配合 <code>--continue</code> / <code>--resume</code>）</li>
+</ul>
+<h3>④ 后台 / 云会话</h3>
+<pre><code class="language-powershell">claude --bg                     # 起一个后台会话（打印短 id）
+claude agents                   # 查看所有后台会话（TUI）
+claude attach &lt;id|name&gt;         # 把后台会话接到当前终端
+claude logs &lt;id|name&gt;           # 打印后台会话最近输出
+claude stop &lt;id&gt;                # 停止（会话保留，可 attach 回来）
+claude respawn &lt;id&gt; --all       # 用当前版本重启后台会话
+claude rm &lt;id&gt;                  # 删除会话及其 worktree
+</code></pre>
+<p>云侧：</p>
+<pre><code class="language-powershell">claude --cloud &quot;描述&quot;            # 建云会话
+claude --cloud &lt;session_id&gt;      # 附着已有云会话
+claude --teleport                # 恢复 teleport 会话
+</code></pre>
+<hr />
+<h2>6. 启动参数全表</h2>
+<p>以下为 <code>claude --help</code> 实测输出整理，按用途分组。</p>
+<h3>会话与续接</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-c, --continue</code></td>
+<td>续接当前目录最近一次会话</td>
+</tr>
+<tr>
+<td><code>-r, --resume [id\|关键词]</code></td>
+<td>按 ID 恢复，或打开交互式选择器</td>
+</tr>
+<tr>
+<td><code>--fork-session</code></td>
+<td>恢复时新建 session ID（原会话保留）</td>
+</tr>
+<tr>
+<td><code>--session-id &lt;uuid&gt;</code></td>
+<td>指定会话 ID</td>
+</tr>
+<tr>
+<td><code>--from-pr [number\|url]</code></td>
+<td>恢复与某个 PR 关联的会话</td>
+</tr>
+<tr>
+<td><code>-n, --name &lt;name&gt;</code></td>
+<td>会话显示名（提示框、resume 列表、终端标题）</td>
+</tr>
+<tr>
+<td><code>--no-session-persistence</code></td>
+<td>不落盘（仅 <code>--print</code>），不可恢复</td>
+</tr>
+<tr>
+<td><code>--tmux</code> / <code>--tmux=classic</code></td>
+<td>为 worktree 建 tmux 会话</td>
+</tr>
+</tbody>
+</table>
+<h3>工作目录与工具授权</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--add-dir &lt;dirs...&gt;</code></td>
+<td>追加允许访问的目录</td>
+</tr>
+<tr>
+<td><code>--tools &lt;names...&gt;</code></td>
+<td>限定可用工具；<code>""</code> 全禁，<code>"default"</code> 全开</td>
+</tr>
+<tr>
+<td><code>--disallowedTools &lt;names...&gt;</code></td>
+<td>禁用的工具（支持 <code>Bash(git *)</code> 这类模式）</td>
+</tr>
+<tr>
+<td><code>--restricted</code></td>
+<td>受限模式：剥离所有能执行命令/代码的工具 + WebFetch，忽略 user/project/local settings，文件工具限制在工作目录</td>
+</tr>
+<tr>
+<td><code>--dangerously-skip-permissions</code></td>
+<td>跳过全部权限检查（仅离线沙箱）</td>
+</tr>
+<tr>
+<td><code>--permission-mode &lt;mode&gt;</code></td>
+<td><code>acceptEdits</code> / <code>auto</code> / <code>bypassPermissions</code> / <code>manual</code> / <code>dontAsk</code> / <code>plan</code></td>
+</tr>
+<tr>
+<td><code>--permission-prompts host\|none</code></td>
+<td><code>--print</code> 时由谁应答权限请求</td>
+</tr>
+</tbody>
+</table>
+<h3>模型</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--model &lt;model&gt;</code></td>
+</tr>
+<tr>
+<td><code>--fallback-model &lt;m...&gt;</code></td>
+</tr>
+<tr>
+<td><code>--effort &lt;low\|medium\|high\|xhigh\|max&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h3>输出与脚本化（配合 <code>-p</code>）</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-p, --print</code></td>
+<td>输出结果后退出</td>
+</tr>
+<tr>
+<td><code>--output-format text\|json\|stream-json</code></td>
+<td>输出格式</td>
+</tr>
+<tr>
+<td><code>--input-format text\|stream-json</code></td>
+<td>输入格式（stream-json 可实时流式输入）</td>
+</tr>
+<tr>
+<td><code>--json-schema &lt;schema&gt;</code></td>
+<td>用 JSON Schema 约束结构化输出</td>
+</tr>
+<tr>
+<td><code>--max-budget-usd &lt;amount&gt;</code></td>
+<td>花费上限（仅 <code>--print</code>）</td>
+</tr>
+<tr>
+<td><code>--include-partial-messages</code></td>
+<td>输出增量 token 块</td>
+</tr>
+<tr>
+<td><code>--include-hook-events</code></td>
+<td>输出完整 hook 生命周期事件</td>
+</tr>
+<tr>
+<td><code>--replay-user-messages</code></td>
+<td>回显 stdin 的用户消息</td>
+</tr>
+<tr>
+<td><code>--forward-subagent-text</code></td>
+<td>转发子代理的文本与思考块</td>
+</tr>
+<tr>
+<td><code>--brief</code></td>
+<td>启用 SendUserMessage（代理主动向你发消息）</td>
+</tr>
+<tr>
+<td><code>--prompt-suggestions</code></td>
+<td>每轮后预测下一句提示</td>
+</tr>
+</tbody>
+</table>
+<h3>配置与自定义</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--settings &lt;file-or-json&gt;</code></td>
+<td>加载额外设置</td>
+</tr>
+<tr>
+<td><code>--setting-sources user,project,local</code></td>
+<td>选择加载哪些设置源</td>
+</tr>
+<tr>
+<td><code>--system-prompt &lt;prompt&gt;</code></td>
+<td>覆盖系统提示</td>
+</tr>
+<tr>
+<td><code>--append-system-prompt &lt;prompt&gt;</code></td>
+<td>追加系统提示</td>
+</tr>
+<tr>
+<td><code>--system-prompt-file</code> / <code>--append-system-prompt-file</code></td>
+<td>从文件读</td>
+</tr>
+<tr>
+<td><code>--system-prompt-snapshot on\|off</code></td>
+<td>每会话记录一次系统提示并原样复用</td>
+</tr>
+<tr>
+<td><code>--exclude-dynamic-system-prompt-sections</code></td>
+<td>把 cwd/env/memory/git 状态移出系统提示，提高跨用户缓存命中</td>
+</tr>
+<tr>
+<td><code>--mcp-config &lt;json...&gt;</code></td>
+<td>从 JSON 加载 MCP 服务器</td>
+</tr>
+<tr>
+<td><code>--strict-mcp-config</code></td>
+<td>只用 <code>--mcp-config</code> 里的 MCP</td>
+</tr>
+<tr>
+<td><code>--plugin-dir &lt;path...&gt;</code></td>
+<td>加载本地插件（目录或 .zip）</td>
+</tr>
+<tr>
+<td><code>--plugin-url &lt;url...&gt;</code></td>
+<td>从 URL 拉插件 .zip</td>
+</tr>
+<tr>
+<td><code>--agents &lt;json&gt;</code></td>
+<td>内联定义子代理</td>
+</tr>
+<tr>
+<td><code>--agent &lt;agent&gt;</code></td>
+<td>指定会话使用的 agent</td>
+</tr>
+<tr>
+<td><code>--safe-mode</code></td>
+<td>关闭<strong>所有</strong>自定义（CLAUDE.md、skills、插件、hooks、MCP、命令、agent、主题、键位），用于排障</td>
+</tr>
+<tr>
+<td><code>--setting-sources</code> / <code>--settings</code></td>
+<td>见上</td>
+</tr>
+<tr>
+<td><code>--disallowedTools</code></td>
+<td>见上</td>
+</tr>
+<tr>
+<td><code>--disable-slash-commands</code></td>
+<td>禁用全部 skills</td>
+</tr>
+</tbody>
+</table>
+<h3>调试</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-d, --debug [filter]</code>（如 <code>api,hooks</code> 或 <code>!1p,!file</code>）</td>
+</tr>
+<tr>
+<td><code>--debug-file &lt;path&gt;</code></td>
+</tr>
+<tr>
+<td><code>--verbose</code></td>
+</tr>
+</tbody>
+</table>
+<h3>其它</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--ide</code></td>
+<td>自动连接唯一可用 IDE</td>
+</tr>
+<tr>
+<td><code>--chrome</code> / <code>--no-chrome</code></td>
+<td>Claude in Chrome</td>
+</tr>
+<tr>
+<td><code>--desktop</code></td>
+<td>在桌面应用打开</td>
+</tr>
+<tr>
+<td><code>--remote-control [name]</code></td>
+<td>开启远程控制（手机/网页遥控本机会话）</td>
+</tr>
+<tr>
+<td><code>--cloud [...]</code></td>
+<td>云会话</td>
+</tr>
+<tr>
+<td><code>--environment &lt;id&gt;</code></td>
+<td>自托管云环境（<code>ccpool_...</code>）</td>
+</tr>
+<tr>
+<td><code>--file &lt;file_id:path...&gt;</code></td>
+<td>启动时下载文件资源</td>
+</tr>
+<tr>
+<td><code>-w, --worktree [name]</code></td>
+<td>为会话新建 git worktree</td>
+</tr>
+<tr>
+<td><code>--restricted</code></td>
+<td>见上</td>
+</tr>
+<tr>
+<td><code>--betas &lt;betas...&gt;</code></td>
+<td>beta 头</td>
+</tr>
+<tr>
+<td><code>-v, --version</code> / <code>-h, --help</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3>顶层子命令</h3>
+<pre><code>agents          管理后台代理
+attach          把后台会话接到本终端
+auth            管理认证
+auto-mode       查看/重置 auto 模式分类器配置
+doctor          安装健康检查
+gateway         运行企业级 auth/telemetry 网关
+import          从其他 AI 编码代理导入配置
+install         安装原生构建
+logs            查看后台会话输出
+mcp             管理 MCP 服务器
+plugin|plugins  管理插件
+purge           删除某项目的全部 Claude Code 状态
+respawn         重启后台会话
+rm              删除后台会话及其 worktree
+setup-token     设置长期有效令牌
+stop|kill       停止后台会话
+ultrareview     云端多代理代码审查（当前分支 / PR / base）
+update|upgrade  检查并安装更新
+</code></pre>
+<hr />
+<h2>7. 交互式界面详解</h2>
+<h3>7.1 输入框的四种前缀</h3>
+<p>这是整个工具最高频的四个入口，务必记住：</p>
+<table>
+<thead>
+<tr>
+<th>前缀</th>
+<th>名称</th>
+<th>作用</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code></td>
+<td>斜杠命令</td>
+<td>调用内置命令或 skill</td>
+<td><code>/compact</code>、<code>/haca-workflow:haca</code></td>
+</tr>
+<tr>
+<td><code>@</code></td>
+<td>文件引用</td>
+<td>把文件/目录内容直接塞进上下文</td>
+<td><code>@scripts/md_to_pdf.py 这个脚本做了什么</code></td>
+</tr>
+<tr>
+<td><code>!</code></td>
+<td>Bash 模式</td>
+<td><strong>直接执行</strong>命令，结果进上下文，不经过模型</td>
+<td><code>! git status</code></td>
+</tr>
+<tr>
+<td><code>#</code></td>
+<td>记忆模式</td>
+<td>写入 CLAUDE.md（长期记忆）</td>
+<td><code># 本项目统一用 4 空格缩进</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><code>!</code> 与让模型"去跑命令"不同：<code>!</code> 是你自己执行，输出给模型看，<strong>不消耗模型决策</strong>。</p>
+</blockquote>
+<h3>7.2 输入区操作</h3>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>换行（不提交）</td>
+<td><code>Ctrl+J</code>（Windows 上 <code>Shift+Enter</code> 需终端支持）</td>
+</tr>
+<tr>
+<td>提交</td>
+<td><code>Enter</code></td>
+</tr>
+<tr>
+<td>队列提交</td>
+<td><code>Ctrl+X</code> 然后 <code>Enter</code> —— 当前回合还在跑时排队</td>
+</tr>
+<tr>
+<td>立即发送</td>
+<td><code>Ctrl+Enter</code> 或 <code>Ctrl+X Ctrl+S</code></td>
+</tr>
+<tr>
+<td>撤销输入</td>
+<td><code>Ctrl+_</code> / <code>Ctrl+-</code> / <code>Ctrl+Shift+-</code></td>
+</tr>
+<tr>
+<td>清空输入框</td>
+<td><code>Ctrl+L</code></td>
+</tr>
+<tr>
+<td>清屏</td>
+<td><code>Ctrl+K</code>（macOS cmd+k）</td>
+</tr>
+<tr>
+<td>外部编辑器</td>
+<td><code>Ctrl+G</code> 或 <code>Ctrl+X Ctrl+E</code> —— 用 <code>$EDITOR</code> 写长 prompt</td>
+</tr>
+<tr>
+<td>暂存草稿</td>
+<td><code>Ctrl+S</code>（stash）</td>
+</tr>
+<tr>
+<td>粘贴图片</td>
+<td><strong><code>Alt+V</code></strong>（Windows；macOS/Linux 为 <code>Ctrl+V</code>）</td>
+</tr>
+<tr>
+<td>上传附件游走</td>
+<td><code>←</code> / <code>→</code> 在附件间切换</td>
+</tr>
+<tr>
+<td>历史命令</td>
+<td><code>↑</code> / <code>↓</code></td>
+</tr>
+<tr>
+<td>历史搜索</td>
+<td><code>Ctrl+R</code>（<code>Ctrl+S</code> 切换搜索范围）</td>
+</tr>
+<tr>
+<td>中止当前回合</td>
+<td><code>Esc</code> 或 <code>Ctrl+C</code></td>
+</tr>
+<tr>
+<td>杀死所有子 agent</td>
+<td><code>Ctrl+X Ctrl+K</code></td>
+</tr>
+<tr>
+<td>退出</td>
+<td><code>Ctrl+D</code></td>
+</tr>
+</tbody>
+</table>
+<h3>7.3 权限模式循环</h3>
+<p><strong><code>Shift+Tab</code></strong>（老终端降级为 <code>Ctrl+M</code>）循环切换：</p>
+<pre><code>manual → acceptEdits → plan → auto → …
+</code></pre>
+<ul>
+<li><code>manual</code>：每一步都问</li>
+<li><code>acceptEdits</code>：自动接受文件编辑，命令仍需确认（<strong>日常最常用</strong>）</li>
+<li><code>plan</code>：只读规划，不改文件</li>
+<li><code>auto</code>：按分类器自动决策</li>
+<li><code>bypassPermissions</code>：全放行（危险）</li>
+</ul>
+<h3>7.4 模型与思考</h3>
+<table>
+<thead>
+<tr>
+<th>快捷键</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl+P</code></td>
+<td>模型选择器</td>
+</tr>
+<tr>
+<td><code>Ctrl+Y</code></td>
+<td>切到更新的模型</td>
+</tr>
+<tr>
+<td><code>Ctrl+T</code></td>
+<td>切换 thinking（是否显示/使用扩展思考）</td>
+</tr>
+<tr>
+<td><code>Ctrl+O</code></td>
+<td>切换 fast mode</td>
+</tr>
+<tr>
+<td><code>Ctrl+W</code></td>
+<td>切换 workflow 关键字</td>
+</tr>
+<tr>
+<td>输入框左下角</td>
+<td>显示当前模型、effort、上下文占用</td>
+</tr>
+</tbody>
+</table>
+<h3>7.5 视图控制</h3>
+<table>
+<thead>
+<tr>
+<th>快捷键</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl+O</code></td>
+<td>打开 transcript（完整历史；<code>Ctrl+E</code> 显示全部，<code>q</code>/<code>Esc</code> 退出）</td>
+</tr>
+<tr>
+<td><code>Ctrl+T</code></td>
+<td>切换 todo 列表</td>
+</tr>
+<tr>
+<td><code>Ctrl+Shift+B</code></td>
+<td>Brief 模式（只留摘要）</td>
+</tr>
+<tr>
+<td><code>Ctrl+]</code></td>
+<td>打开 artifact</td>
+</tr>
+<tr>
+<td><code>Ctrl+U</code> / <code>Ctrl+D</code></td>
+<td>半页上/下滚</td>
+</tr>
+<tr>
+<td><code>Ctrl+B</code> / <code>Ctrl+F</code></td>
+<td>整页上/下滚</td>
+</tr>
+<tr>
+<td><code>Ctrl+Home</code> / <code>Ctrl+End</code></td>
+<td>到顶/到底</td>
+</tr>
+<tr>
+<td><code>Ctrl+B</code>（Task 上下文）</td>
+<td>把任务转后台</td>
+</tr>
+</tbody>
+</table>
+<h3>7.6 特殊交互</h3>
+<ul>
+<li><strong><code>/btw</code></strong>：问一个不打断主线的旁支问题（"顺便问一下…"）</li>
+<li><strong><code>/copy [N]</code></strong>：复制模型第 N 条最近回复到剪贴板</li>
+<li><strong><code>/focus</code></strong>：聚焦视图，只显示你的提问、摘要和回答</li>
+<li><strong><code>/recap</code></strong>：立刻生成一句话会话摘要</li>
+<li><strong><code>Ctrl+S</code></strong>：把当前草稿暂存起来（不是斜杠命令）</li>
+<li><strong><code>/goal</code></strong>：设定完成标准，模型每轮自查是否达成</li>
+<li><strong><code>/powerup</code></strong>：交互式入门小课，边玩边学功能</li>
+</ul>
+<hr />
+<h2>8. 快捷键全表</h2>
+<p>从 <code>claude.exe</code> 内嵌的默认绑定表实测提取（<code>context</code> 为生效场景）。</p>
+<h3>Global</h3>
+<table>
+<thead>
+<tr>
+<th>键</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl+C</code></td>
+<td>中断</td>
+</tr>
+<tr>
+<td><code>Ctrl+D</code></td>
+<td>退出</td>
+</tr>
+<tr>
+<td><code>Ctrl+T</code></td>
+<td>切换 Todo</td>
+</tr>
+<tr>
+<td><code>Ctrl+O</code></td>
+<td>切换 Transcript</td>
+</tr>
+<tr>
+<td><code>Ctrl+Shift+B</code></td>
+<td>切换 Brief</td>
+</tr>
+<tr>
+<td><code>Ctrl+R</code></td>
+<td>历史搜索</td>
+</tr>
+<tr>
+<td><code>Ctrl+↑</code> / <code>Ctrl+↓</code></td>
+<td>上/下一个改动文件</td>
+</tr>
+<tr>
+<td><code>Ctrl+]</code></td>
+<td>打开 Artifact</td>
+</tr>
+</tbody>
+</table>
+<h3>Chat（输入框）</h3>
+<table>
+<thead>
+<tr>
+<th>键</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Esc</code></td>
+<td>取消</td>
+</tr>
+<tr>
+<td><code>Ctrl+L</code></td>
+<td>清空输入</td>
+</tr>
+<tr>
+<td><code>Ctrl+K</code></td>
+<td>清屏</td>
+</tr>
+<tr>
+<td><code>Ctrl+X Ctrl+K</code></td>
+<td>杀掉所有 agent</td>
+</tr>
+<tr>
+<td><code>Shift+Tab</code>（或 <code>Ctrl+M</code>）</td>
+<td>循环权限模式</td>
+</tr>
+<tr>
+<td><code>Ctrl+P</code></td>
+<td>模型选择器</td>
+</tr>
+<tr>
+<td><code>Ctrl+O</code></td>
+<td>fast mode</td>
+</tr>
+<tr>
+<td><code>Ctrl+Y</code></td>
+<td>切到更新模型</td>
+</tr>
+<tr>
+<td><code>Ctrl+T</code></td>
+<td>thinking 开关</td>
+</tr>
+<tr>
+<td><code>Ctrl+W</code></td>
+<td>workflow 关键字开关</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>提交</td>
+</tr>
+<tr>
+<td><code>Ctrl+X Enter</code></td>
+<td>排队提交</td>
+</tr>
+<tr>
+<td><code>Ctrl+X Ctrl+S</code> / <code>Ctrl+Enter</code></td>
+<td>立即发送</td>
+</tr>
+<tr>
+<td><code>Ctrl+J</code></td>
+<td>换行</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>历史上/下</td>
+</tr>
+<tr>
+<td><code>Ctrl+_</code> / <code>Ctrl+-</code></td>
+<td>撤销</td>
+</tr>
+<tr>
+<td><code>Ctrl+X Ctrl+E</code> / <code>Ctrl+G</code></td>
+<td>外部编辑器</td>
+</tr>
+<tr>
+<td><code>Ctrl+X Ctrl+A</code></td>
+<td>切换 abovePrompt</td>
+</tr>
+<tr>
+<td><code>Ctrl+S</code></td>
+<td>暂存草稿</td>
+</tr>
+<tr>
+<td><code>Alt+V</code></td>
+<td>粘贴图片（Windows）</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>按住说话（voice 模式）</td>
+</tr>
+</tbody>
+</table>
+<h3>Transcript（历史视图）</h3>
+<table>
+<thead>
+<tr>
+<th>键</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl+E</code></td>
+<td>显示全部/折叠</td>
+</tr>
+<tr>
+<td><code>q</code> / <code>Esc</code> / <code>Ctrl+C</code></td>
+<td>退出</td>
+</tr>
+<tr>
+<td><code>j</code>/<code>k</code>、<code>↑</code>/<code>↓</code>、<code>Ctrl+N</code>/<code>Ctrl+P</code></td>
+<td>行滚动</td>
+</tr>
+<tr>
+<td><code>Space</code>/<code>b</code>、<code>Ctrl+U</code>/<code>Ctrl+D</code></td>
+<td>页滚</td>
+</tr>
+<tr>
+<td><code>g</code> / <code>Shift+G</code></td>
+<td>到顶 / 到底</td>
+</tr>
+</tbody>
+</table>
+<h3>确认弹窗</h3>
+<table>
+<thead>
+<tr>
+<th>键</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Enter</code> / <code>Esc</code></td>
+<td>是 / 否</td>
+</tr>
+<tr>
+<td><code>↑</code>/<code>↓</code>、<code>Tab</code></td>
+<td>切换选项/字段</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>切换勾选</td>
+</tr>
+<tr>
+<td><code>Shift+Tab</code></td>
+<td>循环模式</td>
+</tr>
+</tbody>
+</table>
+<h3>自定义键位</h3>
+<pre><code>/keybindings
+</code></pre>
+<p>打开 <code>~/.claude/keybindings.json</code>。格式与默认表同构（<code>context</code> + <code>bindings</code>），本机当前<strong>尚未创建</strong>该文件。</p>
+<hr />
+<h2>9. 斜杠命令全表</h2>
+<p>以下按用途分类。带 ⭐ 的是高频命令。</p>
+<h3>会话与上下文</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⭐ <code>/clear</code></td>
+<td>清空对话历史</td>
+</tr>
+<tr>
+<td>⭐ <code>/compact</code></td>
+<td>压缩历史（摘要化）以腾出上下文</td>
+</tr>
+<tr>
+<td><code>/autocompact</code></td>
+<td>设置上下文多满时自动压缩</td>
+</tr>
+<tr>
+<td>⭐ <code>/context</code></td>
+<td>用彩色网格可视化上下文占用</td>
+</tr>
+<tr>
+<td><code>/usage</code></td>
+<td>token 用量与花费（旧版叫 <code>/cost</code>）</td>
+</tr>
+<tr>
+<td><code>/usage-credits</code></td>
+<td>额度配置</td>
+</tr>
+<tr>
+<td><code>/effort</code></td>
+<td>设置推理强度</td>
+</tr>
+<tr>
+<td>⭐ <code>/model</code></td>
+<td>切模型</td>
+</tr>
+<tr>
+<td><code>/fast</code></td>
+<td>快速模式</td>
+</tr>
+<tr>
+<td><code>/thinking</code></td>
+<td>思考模式</td>
+</tr>
+<tr>
+<td>⭐ <code>/rewind</code></td>
+<td>回退到之前某个点（可撤销代码改动）</td>
+</tr>
+<tr>
+<td>⭐ <code>/resume</code></td>
+<td>恢复历史会话</td>
+</tr>
+<tr>
+<td><code>/branch</code></td>
+<td>从当前点分叉出新对话</td>
+</tr>
+<tr>
+<td><code>/fork</code></td>
+<td>派一个继承完整上下文的<strong>后台 agent</strong></td>
+</tr>
+<tr>
+<td><code>/subtask</code></td>
+<td>派子代理，结果回到本对话</td>
+</tr>
+<tr>
+<td><code>/btw</code></td>
+<td>旁支提问，不污染主线</td>
+</tr>
+<tr>
+<td><code>/export</code></td>
+<td>导出对话到文件或剪贴板</td>
+</tr>
+<tr>
+<td><code>/recap</code></td>
+<td>一句话摘要</td>
+</tr>
+<tr>
+<td><code>/focus</code></td>
+<td>聚焦视图</td>
+</tr>
+<tr>
+<td><code>/copy [N]</code></td>
+<td>复制第 N 条最近回复</td>
+</tr>
+<tr>
+<td><code>/goal</code></td>
+<td>设定完成目标（模型自查是否达成）</td>
+</tr>
+<tr>
+<td><code>/brief</code></td>
+<td>只输出摘要模式</td>
+</tr>
+<tr>
+<td><code>/loop</code>（<code>/loops</code>）</td>
+<td>循环任务（list/create/delete）</td>
+</tr>
+</tbody>
+</table>
+<h3>项目与记忆</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⭐ <code>/init</code></td>
+<td>生成项目 <code>CLAUDE.md</code>，把代码库结构、命令、约定写进去</td>
+</tr>
+<tr>
+<td>⭐ <code>/memory</code></td>
+<td>编辑 CLAUDE.md 与记忆设置</td>
+</tr>
+<tr>
+<td><code>/add-dir</code></td>
+<td>增加可访问的工作目录</td>
+</tr>
+<tr>
+<td><code>/cd</code></td>
+<td>把会话切到别的目录</td>
+</tr>
+<tr>
+<td><code>/files</code></td>
+<td>指定要分析的文件/目录</td>
+</tr>
+<tr>
+<td><code>/import</code></td>
+<td>从其他 AI 编码代理导入配置</td>
+</tr>
+<tr>
+<td><code>/team-onboarding</code></td>
+<td>根据你的使用记录生成上手指南</td>
+</tr>
+</tbody>
+</table>
+<h3>权限与安全</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⭐ <code>/permissions</code></td>
+<td>查看/编辑允许与拒绝规则</td>
+</tr>
+<tr>
+<td><code>/security-review</code></td>
+<td>对当前改动做安全审查</td>
+</tr>
+<tr>
+<td><code>/privacy-settings</code></td>
+<td>隐私设置</td>
+</tr>
+<tr>
+<td><code>/sandbox</code></td>
+<td>沙箱设置</td>
+</tr>
+<tr>
+<td><code>/auto-mode-setup</code></td>
+<td>教 auto 模式认识你的环境</td>
+</tr>
+<tr>
+<td><code>/hooks</code></td>
+<td>查看各个工具事件上挂的 hook</td>
+</tr>
+<tr>
+<td><code>/plugin</code></td>
+<td>插件管理</td>
+</tr>
+</tbody>
+</table>
+<h3>工具与集成</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⭐ <code>/mcp</code></td>
+<td>MCP 服务器管理</td>
+</tr>
+<tr>
+<td>⭐ <code>/skills</code></td>
+<td>列出所有可用 skill</td>
+</tr>
+<tr>
+<td><code>/reload-plugins</code></td>
+<td>激活插件改动（<strong>装完插件必须执行</strong>）</td>
+</tr>
+<tr>
+<td><code>/reload-skills</code></td>
+<td>重新加载磁盘上变化的 skill</td>
+</tr>
+<tr>
+<td><code>/skill-doctor</code></td>
+<td>显示哪些 skill 从未被用过、白吃上下文</td>
+</tr>
+<tr>
+<td><code>/ide</code></td>
+<td>IDE 集成状态</td>
+</tr>
+<tr>
+<td><code>/chrome</code></td>
+<td>Claude in Chrome 设置</td>
+</tr>
+<tr>
+<td><code>/voice</code></td>
+<td>语音模式开关</td>
+</tr>
+<tr>
+<td><code>/install-github-app</code></td>
+<td>给仓库装 Claude GitHub Actions</td>
+</tr>
+<tr>
+<td><code>/install-slack-app</code></td>
+<td>装 Slack 应用</td>
+</tr>
+<tr>
+<td><code>/design-login</code> / <code>/design-consent</code> / <code>/design-revoke</code></td>
+<td>设计系统访问授权</td>
+</tr>
+</tbody>
+</table>
+<h3>云端 / 远程</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/teleport</code></td>
+<td>把会话推到云端，或从 claude.ai 恢复</td>
+</tr>
+<tr>
+<td><code>claude --cloud</code>（CLI）</td>
+<td>建云会话 / 附着已有云会话</td>
+</tr>
+<tr>
+<td><code>/remote-env</code></td>
+<td>云 agent 默认环境</td>
+</tr>
+<tr>
+<td><code>/ultraplan</code></td>
+<td>云端起草计划，你可编辑批准</td>
+</tr>
+<tr>
+<td>⭐ <code>/ultrareview</code></td>
+<td>云端多代理审查当前分支</td>
+</tr>
+<tr>
+<td><code>/autofix-pr</code></td>
+<td>监视并自动修复当前 PR 的问题</td>
+</tr>
+<tr>
+<td><code>/web-setup</code></td>
+<td>用 GitHub 账号配置云会话</td>
+</tr>
+<tr>
+<td><code>/cloud-plugins</code></td>
+<td>云会话是否使用本机插件</td>
+</tr>
+</tbody>
+</table>
+<h3>界面与个性化</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/config</code></td>
+<td>打开设置</td>
+</tr>
+<tr>
+<td><code>/theme</code></td>
+<td>主题</td>
+</tr>
+<tr>
+<td><code>/color</code></td>
+<td>提示栏颜色</td>
+</tr>
+<tr>
+<td><code>/tui</code></td>
+<td>终端渲染器（<code>default</code> / <code>fullscreen</code>）</td>
+</tr>
+<tr>
+<td><code>/scroll-speed</code></td>
+<td>滚轮速度</td>
+</tr>
+<tr>
+<td><code>/keybindings</code></td>
+<td>键位文件</td>
+</tr>
+<tr>
+<td><code>/terminal-setup</code></td>
+<td>终端集成配置</td>
+</tr>
+<tr>
+<td><code>/statusline</code></td>
+<td>状态行</td>
+</tr>
+<tr>
+<td><code>/alias</code></td>
+<td>命令别名</td>
+</tr>
+<tr>
+<td><code>/output-style</code></td>
+<td>输出风格</td>
+</tr>
+</tbody>
+</table>
+<h3>元信息与排障</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⭐ <code>/help</code></td>
+<td>帮助与命令列表</td>
+</tr>
+<tr>
+<td><code>/doctor</code></td>
+<td>完整体检（可修复）</td>
+</tr>
+<tr>
+<td><code>/status</code></td>
+<td>状态</td>
+</tr>
+<tr>
+<td><code>/version</code></td>
+<td>版本</td>
+</tr>
+<tr>
+<td><code>/release-notes</code></td>
+<td>版本说明</td>
+</tr>
+<tr>
+<td><code>/bug</code> / <code>/feedback</code></td>
+<td>反馈或报 bug（会附带对话）</td>
+</tr>
+<tr>
+<td><code>/powerup</code></td>
+<td>交互式功能小课</td>
+</tr>
+<tr>
+<td><code>/upgrade</code></td>
+<td>升级订阅</td>
+</tr>
+<tr>
+<td><code>/stickers</code>、<code>/radio</code></td>
+<td>彩蛋</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>命令集合随版本变化，<strong>以会话内 <code>/help</code> 为最终准绳</strong>。</p>
+</blockquote>
+<hr />
+<h2>10. 内置工具清单</h2>
+<p>这些是模型可调用的"手"。理解它们能预判它会做什么，也能在 <code>--tools</code> / <code>--disallowedTools</code> 里精确限制。</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>作用</th>
+<th>风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Read</code></td>
+<td>读文件（支持图片、PDF、notebook）</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>Write</code></td>
+<td>写文件</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>Edit</code></td>
+<td>精确字符串替换</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>MultiEdit</code></td>
+<td>一次多处替换</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>NotebookRead</code> / <code>NotebookEdit</code></td>
+<td>Jupyter 单元格操作</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>Glob</code></td>
+<td>按文件名模式查找</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>Grep</code></td>
+<td>内容检索（底层 ripgrep）</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>LS</code></td>
+<td>列目录</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>Bash</code></td>
+<td>执行 shell 命令</td>
+<td><strong>高</strong></td>
+</tr>
+<tr>
+<td><code>PowerShell</code></td>
+<td>执行 PowerShell 命令（Windows 专用）</td>
+<td><strong>高</strong></td>
+</tr>
+<tr>
+<td><code>REPL</code></td>
+<td>交互式代码执行</td>
+<td><strong>高</strong></td>
+</tr>
+<tr>
+<td><code>Task</code></td>
+<td>派子代理</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>TaskOutput</code></td>
+<td>读子代理输出</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>BashOutput</code> / <code>KillShell</code></td>
+<td>读后台 shell 输出 / 杀掉它</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>WebFetch</code></td>
+<td>抓取网页并转 markdown</td>
+<td>中（出网）</td>
+</tr>
+<tr>
+<td><code>WebSearch</code></td>
+<td>联网搜索</td>
+<td>中（出网）</td>
+</tr>
+<tr>
+<td><code>TodoWrite</code></td>
+<td>维护任务清单</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>ExitPlanMode</code></td>
+<td>退出计划模式</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>Skill</code></td>
+<td>调用技能</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>SlashCommand</code></td>
+<td>调用斜杠命令</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>AskUserQuestion</code></td>
+<td>反问你</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>SendUserMessage</code></td>
+<td>主动给你发消息（<code>--brief</code>）</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>StructuredOutput</code></td>
+<td>结构化输出</td>
+<td>低</td>
+</tr>
+<tr>
+<td><code>ListMcpResources</code> / <code>ReadMcpResource</code></td>
+<td>读 MCP 资源</td>
+<td>低</td>
+</tr>
+</tbody>
+</table>
+<h3>精确禁用示例</h3>
+<pre><code class="language-powershell"># 禁止一切 git 写操作，禁止联网
+claude --disallowedTools &quot;Bash(git push*)&quot; &quot;Bash(git reset --hard*)&quot; WebFetch WebSearch
+
+# 只读审计
+claude --tools &quot;Read,Grep,Glob,LS&quot;
+</code></pre>
+<hr />
+<h2>11. 权限系统</h2>
+<h3>11.1 五种模式</h3>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>行为</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>manual</code></td>
+<td>每个敏感操作都问</td>
+<td>首次接触陌生仓库</td>
+</tr>
+<tr>
+<td><code>acceptEdits</code></td>
+<td>改文件自动放行，命令仍需确认</td>
+<td><strong>日常推荐</strong></td>
+</tr>
+<tr>
+<td><code>plan</code></td>
+<td>只读，只出计划不动手</td>
+<td>大改动前</td>
+</tr>
+<tr>
+<td><code>auto</code></td>
+<td>分类器判定，安全自动过</td>
+<td>熟练后</td>
+</tr>
+<tr>
+<td><code>bypassPermissions</code></td>
+<td>全放行</td>
+<td><strong>仅离线沙箱</strong></td>
+</tr>
+<tr>
+<td><code>dontAsk</code></td>
+<td>不问直接拒</td>
+<td>CI 严格模式</td>
+</tr>
+</tbody>
+</table>
+<p>切换：<code>Shift+Tab</code> 循环，或 <code>--permission-mode</code>。</p>
+<h3>11.2 规则语法</h3>
+<p>在 <code>settings.json</code> 里：</p>
+<pre><code class="language-jsonc">{
+  &quot;permissions&quot;: {
+    &quot;allow&quot;: [
+      &quot;Bash(npm run test:*)&quot;,
+      &quot;Bash(git status)&quot;,
+      &quot;Bash(git diff:*)&quot;,
+      &quot;Read(//g/github/**)&quot;,
+      &quot;mcp__github__get_issue&quot;
+    ],
+    &quot;deny&quot;: [
+      &quot;Bash(rm -rf:*)&quot;,
+      &quot;Bash(git push --force:*)&quot;,
+      &quot;Read(./.env)&quot;,
+      &quot;Read(./secrets/**)&quot;,
+      &quot;WebFetch&quot;
+    ],
+    &quot;ask&quot;: [
+      &quot;Bash(npm publish:*)&quot;
+    ]
+  }
+}
+</code></pre>
+<p>规则形态：<code>工具名(参数模式)</code>。<code>:*</code> 表示前缀匹配（注意冒号）。<code>ask</code> 表示强制确认（优先级高于 allow）。</p>
+<h3>11.3 分层的设置文件</h3>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>作用域</th>
+<th>是否入库</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/.claude/settings.json</code></td>
+<td>用户级，所有项目</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>&lt;repo&gt;/.claude/settings.json</code></td>
+<td>项目级</td>
+<td><strong>是</strong>（团队共享）</td>
+</tr>
+<tr>
+<td><code>&lt;repo&gt;/.claude/settings.local.json</code></td>
+<td>项目本地</td>
+<td>否（加入 .gitignore）</td>
+</tr>
+<tr>
+<td>企业托管策略</td>
+<td>最高优先级</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3>11.4 安全底线</h3>
+<p><strong>务必知道</strong>：
+- <code>bypassPermissions</code> + 联网 = 模型可执行任意命令
+- <code>--restricted</code> 是目前最实用的保底开关，它会剥离所有执行类工具
+- CI 场景用 <code>--permission-prompts none</code>，任何本该询问的操作直接拒绝</p>
+<hr />
+<h2>12. 上下文与记忆</h2>
+<h3>12.1 CLAUDE.md 三级结构</h3>
+<pre><code>~/.claude/CLAUDE.md              # 全局：所有项目共享的偏好
+&lt;repo&gt;/CLAUDE.md                 # 项目：构建命令、结构、约定（应入库）
+&lt;repo&gt;/sub/dir/CLAUDE.md         # 子目录：局部约定
+</code></pre>
+<p>启动时按 cwd 自动向上发现并加载。用 <code>/init</code> 自动生成项目级文件。</p>
+<p><strong><code>@import</code> 语法</strong>（在 CLAUDE.md 中引用其他文件）：</p>
+<pre><code class="language-markdown">见 @docs/architecture.md 了解架构
+见 @~/.claude/rules/python.md 了解 Python 规范
+</code></pre>
+<p>支持相对路径、绝对路径、<code>~</code>。最多递归 5 层。</p>
+<h3>12.2 上下文管理</h3>
+<pre><code>/context      # 彩色网格看每部分占多少
+/compact      # 立刻压缩
+/autocompact  # 设置自动压缩阈值
+</code></pre>
+<p>本机已配置：</p>
+<pre><code class="language-jsonc">&quot;CLAUDE_CODE_AUTO_COMPACT_WINDOW&quot;: &quot;500000&quot;,
+&quot;CLAUDE_AUTOCOMPACT_PCT_OVERRIDE&quot;: &quot;80&quot;
+</code></pre>
+<p>含义：上下文窗口按 500k 计，用到 80% 自动压缩。</p>
+<h3>12.3 提升上下文效率的技巧</h3>
+<ol>
+<li><strong>别让它自己找</strong>：用 <code>@path/to/file</code> 精确喂</li>
+<li><strong>先 <code>/clear</code> 再换话题</strong>：跨话题残留会互相干扰</li>
+<li><strong>长任务用 <code>/compact</code> 手动踩点</strong>，别等自动触发</li>
+<li><strong><code>/skill-doctor</code></strong> 找出白占上下文的 skill</li>
+<li><strong><code>/brief</code></strong> 减少输出噪声</li>
+<li><strong><code>/rewind</code></strong> 回退错误分支，而不是在错误上下文里继续纠缠</li>
+</ol>
+<hr />
+<h2>13. 子代理与并行</h2>
+<p>这是 Claude Code 相对 Copilot 的最大结构性优势。</p>
+<h3>13.1 三种派生方式</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>行为</th>
+<th>上下文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/subtask</code></td>
+<td>派子代理干活，结果回到本对话</td>
+<td>继承你的完整上下文</td>
+</tr>
+<tr>
+<td><code>/fork</code></td>
+<td>派<strong>后台 agent</strong>，独立长时间运行</td>
+<td>继承完整上下文</td>
+</tr>
+<tr>
+<td><code>/btw</code></td>
+<td>问旁支问题，答案不进入主历史</td>
+<td>轻量</td>
+</tr>
+</tbody>
+</table>
+<p>模型也会在需要时<strong>自动</strong>用 <code>Task</code> 工具派子代理（比如并行搜索多个方向）。</p>
+<h3>13.2 自定义子代理</h3>
+<p>放在 <code>.claude/agents/&lt;name&gt;.md</code>：</p>
+<pre><code class="language-markdown">---
+name: security-auditor
+description: 审查代码中的注入、越权与密钥泄露。只读，不改代码。
+tools: Read, Grep, Glob
+model: opus
+---
+
+你是安全审计员。对给定范围的代码：
+1. 找出所有外部输入进入执行路径的位置
+2. 检查是否有未过滤的 SQL / shell / 路径拼接
+3. 检查硬编码凭据
+输出：文件:行 → 风险等级 → 修复建议
+</code></pre>
+<p>调用：<code>/agents</code> 查看；或在 prompt 里说"用 security-auditor 审一下"。</p>
+<p><code>tools</code> 字段能做<strong>工具级降权</strong>，这是给子代理安全的正确做法，比事后检查靠谱。</p>
+<h3>13.3 后台会话管理</h3>
+<pre><code class="language-powershell">claude agents                   # TUI 查看
+claude agents --json            # 脚本化
+claude agents --all --json      # 含已完成
+claude attach a3f2              # 接管
+claude logs a3f2
+claude stop a3f2
+claude respawn --all            # 全部用新版本重启
+</code></pre>
+<h3>13.4 并行化实战</h3>
+<pre><code># 三个后台 agent 同时干三件事
+/fork 遍历 src/ 下所有 .ts 文件，列出所有 any 类型
+/fork 检查所有测试是否还在 30 秒内跑完
+/fork 把 docs/ 里过期的 API 示例找出来
+</code></pre>
+<p><code>Ctrl+B</code> 可把正在跑的任务转后台。</p>
+<hr />
+<h2>14. Skills 技能系统</h2>
+<h3>14.1 是什么</h3>
+<p>Skill = <strong>可被自动触发的方法论包</strong>。跟 slash command 的区别：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Slash Command</th>
+<th>Skill</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>触发</td>
+<td>你手动打 <code>/name</code></td>
+<td>模型判断相关时<strong>自动</strong>加载</td>
+</tr>
+<tr>
+<td>内容</td>
+<td>一条指令</td>
+<td>一整套流程 + 参考文档 + 脚本</td>
+</tr>
+<tr>
+<td>上下文成本</td>
+<td>常驻少量</td>
+<td>按需加载详情</td>
+</tr>
+</tbody>
+</table>
+<h3>14.2 目录结构</h3>
+<pre><code>~/.claude/skills/&lt;skill-name&gt;/
+  SKILL.md          # 必须：frontmatter + 主指令
+  references/       # 可选：细则文档，按需读
+  scripts/          # 可选：可执行脚本
+</code></pre>
+<p><code>SKILL.md</code> 的 frontmatter：</p>
+<pre><code class="language-markdown">---
+name: pdf-bookmarks
+description: 为 PDF 生成目录书签。当用户需要给 PDF 加书签、修复书签时使用。
+allowed-tools: Read, Bash
+---
+
+# 步骤
+1. 解析 MD 标题层级
+2. ...
+</code></pre>
+<p><strong><code>description</code> 决定触发率</strong>——写不好就不会被用。</p>
+<h3>14.3 管理命令</h3>
+<pre><code>/skills           # 列出
+/reload-skills    # 磁盘改动后重载
+/skill-doctor     # 找出从未使用的 skill
+</code></pre>
+<p>用 <code>claude plugin init &lt;name&gt;</code> 可脚手架一个新 skill。</p>
+<hr />
+<h2>15. Hooks 钩子系统</h2>
+<p>Hook = 在工具事件前后<strong>强制执行</strong>的动作。它不依赖模型"记得"，是硬约束。</p>
+<h3>15.1 配置位置</h3>
+<p><code>~/.claude/settings.json</code> 或项目 <code>.claude/settings.json</code>：</p>
+<pre><code class="language-jsonc">{
+  &quot;hooks&quot;: {
+    &quot;PreToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Bash&quot;,
+        &quot;hooks&quot;: [
+          {
+            &quot;type&quot;: &quot;command&quot;,
+            &quot;command&quot;: &quot;python .claude/hooks/guard.py&quot;
+          }
+        ]
+      }
+    ],
+    &quot;PostToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Edit|Write|MultiEdit&quot;,
+        &quot;hooks&quot;: [
+          { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;npx prettier --write $CLAUDE_FILE_PATHS&quot; }
+        ]
+      }
+    ],
+    &quot;Stop&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;echo done&quot; } ] }
+    ]
+  }
+}
+</code></pre>
+<h3>15.2 主要事件</h3>
+<table>
+<thead>
+<tr>
+<th>事件</th>
+<th>时机</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PreToolUse</code></td>
+<td>工具执行前</td>
+<td>拦截危险命令、强制路径白名单</td>
+</tr>
+<tr>
+<td><code>PostToolUse</code></td>
+<td>工具执行后</td>
+<td>自动格式化、自动 lint、自动跑测试</td>
+</tr>
+<tr>
+<td><code>UserPromptSubmit</code></td>
+<td>你提交 prompt 时</td>
+<td>注入额外上下文</td>
+</tr>
+<tr>
+<td><code>Notification</code></td>
+<td>需要你注意时</td>
+<td>桌面提醒、发消息</td>
+</tr>
+<tr>
+<td><code>Stop</code></td>
+<td>模型停止时</td>
+<td>收尾、记录</td>
+</tr>
+<tr>
+<td><code>SubagentStop</code></td>
+<td>子代理停止时</td>
+<td>汇总</td>
+</tr>
+<tr>
+<td><code>PreCompact</code></td>
+<td>压缩前</td>
+<td>备份完整历史</td>
+</tr>
+<tr>
+<td><code>SessionStart</code> / <code>SessionEnd</code></td>
+<td>会话起止</td>
+<td>环境准备、清理</td>
+</tr>
+</tbody>
+</table>
+<h3>15.3 退出码语义</h3>
+<ul>
+<li><code>0</code>：放行</li>
+<li><code>2</code>：<strong>阻断</strong>，stderr 内容回给模型（可用于"你必须先做 X"）</li>
+<li>其他：报错但不阻断</li>
+</ul>
+<h3>15.4 查看</h3>
+<pre><code>/hooks      # 列出所有工具事件上挂的 hook
+</code></pre>
+<hr />
+<h2>16. MCP 外部工具接入</h2>
+<p>MCP（Model Context Protocol）让 Claude Code 接入外部系统的工具。</p>
+<h3>16.1 添加服务器</h3>
+<pre><code class="language-powershell"># HTTP
+claude mcp add --transport http sentry https://mcp.sentry.dev/mcp
+
+# HTTP + 认证头
+claude mcp add --transport http corridor https://app.corridor.dev/api/mcp --header &quot;Authorization: Bearer xxx&quot;
+
+# stdio + 环境变量
+claude mcp add my-server -e API_KEY=xxx -- npx my-mcp-server
+
+# stdio + 子进程参数
+claude mcp add my-server -- my-command --some-flag arg1
+
+# 直接给 JSON
+claude mcp add-json weather '{&quot;command&quot;:&quot;npx&quot;,&quot;args&quot;:[&quot;-y&quot;,&quot;@modelcontextprotocol/server-weather&quot;]}'
+</code></pre>
+<h3>16.2 管理</h3>
+<pre><code class="language-powershell">claude mcp list                     # 列表（未批准的 .mcp.json 显示 ⏸ Pending）
+claude mcp get &lt;name&gt;               # 详情（含健康检查）
+claude mcp login &lt;name&gt;             # OAuth 登录
+claude mcp logout &lt;name&gt;
+claude mcp remove &lt;name&gt;
+claude mcp reset-project-choices    # 重置本项目的批准/拒绝记录
+claude mcp add-from-claude-desktop  # 从 Claude Desktop 导入（Mac/WSL）
+claude mcp serve                    # 反向：把 Claude Code 当 MCP 服务器
+</code></pre>
+<p>会话内：<code>/mcp</code>。</p>
+<h3>16.3 作用域</h3>
+<table>
+<thead>
+<tr>
+<th>作用域</th>
+<th>存储位置</th>
+<th>共享</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>local</code></td>
+<td>本机私有</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>project</code></td>
+<td><code>&lt;repo&gt;/.mcp.json</code></td>
+<td><strong>是</strong>（需逐个批准）</td>
+</tr>
+<tr>
+<td><code>user</code></td>
+<td>用户级</td>
+<td>全项目</td>
+</tr>
+</tbody>
+</table>
+<p><code>.mcp.json</code> 首次使用会提示批准，未批准的不会连接。</p>
+<h3>16.4 工具命名</h3>
+<p>MCP 工具在权限规则里写作 <code>mcp__&lt;server&gt;__&lt;tool&gt;</code>，例如：</p>
+<pre><code class="language-jsonc">&quot;allow&quot;: [&quot;mcp__github__get_issue&quot;, &quot;mcp__playwright__*&quot;]
+</code></pre>
+<hr />
+<h2>17. 插件系统</h2>
+<p>插件是最外层的打包单位：<strong>一个插件可以同时包含 commands + skills + agents + hooks + MCP 配置</strong>。</p>
+<h3>17.1 概念关系</h3>
+<pre><code>Marketplace（市场，一个 git 仓库或内置目录）
+   └── Plugin（插件）
+         ├── commands/   → 斜杠命令
+         ├── skills/     → 技能
+         ├── agents/     → 子代理
+         ├── hooks/      → 钩子
+         └── .mcp.json   → MCP 服务器
+</code></pre>
+<h3>17.2 市场管理</h3>
+<pre><code class="language-powershell">claude plugin marketplace list
+claude plugin marketplace add &lt;url|repo&gt;            # 加市场
+claude plugin marketplace remove &lt;name&gt;             # 移除（连带卸载其下插件）
+claude plugin marketplace update &lt;name&gt;             # 更新市场清单
+</code></pre>
+<p>支持三种来源：
+- <code>github</code>：<code>anthropics/claude-plugins-official</code>
+- <code>git</code>：<code>https://github.com/binhua-jiang/haca-workflow.git</code>
+- 内置：<code>anthropic-plugin-directory</code></p>
+<blockquote>
+<p><strong>坑</strong>：<code>claude plugin marketplace add git@github.com:...</code>（SSH）会因 host key 未信任失败，改用 HTTPS。</p>
+</blockquote>
+<h3>17.3 插件管理</h3>
+<pre><code class="language-powershell">claude plugin list                          # 已安装
+claude plugin install &lt;name&gt;[@marketplace]  # 安装
+claude plugin uninstall &lt;name&gt;              # 卸载
+claude plugin enable / disable &lt;name&gt;       # 启停
+claude plugin update &lt;name&gt;                 # 更新（需重启生效）
+claude plugin details &lt;name&gt;                # 组件清单 + 预估 token 成本 ⭐
+claude plugin configure &lt;name&gt;              # 查看/设置插件选项
+claude plugin validate &lt;path&gt;               # 校验 manifest / 组件
+claude plugin init &lt;name&gt;                   # 脚手架新插件
+claude plugin tag [path]                    # 创建 {name}--v{version} tag
+claude plugin prune                         # 清理不再需要的自动依赖
+claude plugin eval [target]                 # 跑插件的评测集
+claude plugin test [dir]                    # 跑插件测试
+</code></pre>
+<p>会话内：<code>/plugin</code> 打开交互式管理器；<strong>装完必须 <code>/reload-plugins</code></strong>。</p>
+<h3>17.4 <code>details</code> 是个被低估的命令</h3>
+<pre><code>claude plugin details superpowers
+</code></pre>
+<p>它会告诉你这个插件塞了多少 command / skill / agent，以及<strong>每个大致占多少常驻 token</strong>。装插件前跑一下，能避免上下文被悄悄吃掉。</p>
+<hr />
+<h2>18. 本机已装插件详解</h2>
+<h3>18.1 <code>superpowers@claude-plugins-official</code> v6.4.1</h3>
+<p><strong>定位</strong>：一套完整的软件开发方法论，建立在可组合的 skill 之上。</p>
+<p>核心理念（摘自其 README）：</p>
+<blockquote>
+<p>当你开始构建东西时，它<strong>不</strong>直接跳去写代码。它退一步，先问你到底想做成什么。把 spec 从对话里挤出来之后，分块展示给你看——块足够短，你真的能读完。</p>
+</blockquote>
+<p>它包含 15 个 skill：</p>
+<table>
+<thead>
+<tr>
+<th>Skill</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>brainstorming</code></td>
+<td>结构化头脑风暴，把模糊想法收敛成方案</td>
+</tr>
+<tr>
+<td><code>writing-plans</code></td>
+<td>写可执行计划</td>
+</tr>
+<tr>
+<td><code>executing-plans</code></td>
+<td>按计划执行</td>
+</tr>
+<tr>
+<td><code>test-driven-development</code></td>
+<td>TDD 强制循环（红→绿→重构）</td>
+</tr>
+<tr>
+<td><code>systematic-debugging</code></td>
+<td>系统化排障：先复现，再二分，再假设验证</td>
+</tr>
+<tr>
+<td><code>receiving-code-review</code></td>
+<td>如何<strong>接受</strong>代码评审意见（不盲从）</td>
+</tr>
+<tr>
+<td><code>requesting-code-review</code></td>
+<td>如何<strong>发起</strong>评审请求</td>
+</tr>
+<tr>
+<td><code>verification-before-completion</code></td>
+<td>宣布完成前必须做的验证</td>
+</tr>
+<tr>
+<td><code>subagent-driven-development</code></td>
+<td>用子代理并行开发</td>
+</tr>
+<tr>
+<td><code>dispatching-parallel-agents</code></td>
+<td>并行调度多个代理</td>
+</tr>
+<tr>
+<td><code>using-git-worktrees</code></td>
+<td>用 worktree 隔离分支工作</td>
+</tr>
+<tr>
+<td><code>finishing-a-development-branch</code></td>
+<td>收尾：清理、合并、删分支</td>
+</tr>
+<tr>
+<td><code>writing-skills</code></td>
+<td>写自己的 skill</td>
+</tr>
+<tr>
+<td><code>using-superpowers</code></td>
+<td>元技能：怎么用这套东西</td>
+</tr>
+<tr>
+<td><code>diagnosing-superpowers</code></td>
+<td>排障：为什么某个 skill 没触发</td>
+</tr>
+</tbody>
+</table>
+<p><strong>体感</strong>：它把 Claude Code 从"聪明的实习生"变成"有流程的工程师"。代价是<strong>明显变慢</strong>——每一步都要过一遍流程。适合正式项目，不适合改个错字。</p>
+<p>同时提供 hooks（<code>hooks/</code> 目录），用于在关键节点注入提醒。</p>
+<h3>18.2 <code>haca-workflow@ai-coding-plugin-marketplace</code> v0.1.0</h3>
+<p><strong>定位</strong>：HACA（Human-AI Collaborative Programming Workflow），<strong>人在循环的四步协议</strong>。</p>
+<p>四步 + 三道证据门：</p>
+<pre><code>Step 1 需求澄清  ──证据门──▶
+Step 2 方案设计  ──证据门──▶
+Step 3 任务分解  ──证据门──▶
+Step 4 构建
+</code></pre>
+<p>适用：模糊需求、评审类任务、需要人工分阶段确认的工作。</p>
+<p>命令：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/haca-workflow:haca</code></td>
+<td>从头进入 Step 1</td>
+</tr>
+<tr>
+<td><code>/haca-workflow:haca-step1</code></td>
+<td>直接进 Step 1 需求澄清</td>
+</tr>
+<tr>
+<td><code>/haca-workflow:haca-step2</code></td>
+<td>Step 2 方案设计</td>
+</tr>
+<tr>
+<td><code>/haca-workflow:haca-step3</code></td>
+<td>Step 3 任务分解</td>
+</tr>
+<tr>
+<td><code>/haca-workflow:haca-step4</code></td>
+<td>Step 4 构建</td>
+</tr>
+<tr>
+<td><code>/commit-message</code></td>
+<td>按规范生成提交信息</td>
+</tr>
+</tbody>
+</table>
+<p>配套 skill：</p>
+<table>
+<thead>
+<tr>
+<th>Skill</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clarify-requirements</code></td>
+<td>需求澄清</td>
+</tr>
+<tr>
+<td><code>risk-identification</code></td>
+<td>风险识别</td>
+</tr>
+<tr>
+<td><code>task-decomposition</code></td>
+<td>任务分解</td>
+</tr>
+<tr>
+<td><code>tdd-loop</code></td>
+<td>TDD 循环</td>
+</tr>
+<tr>
+<td><code>evidence-gate</code></td>
+<td>证据门校验</td>
+</tr>
+<tr>
+<td><code>commit-message-rules</code></td>
+<td>提交信息规范</td>
+</tr>
+</tbody>
+</table>
+<p><strong>依赖</strong>：需要 <code>superpowers</code>（官方市场提供）。</p>
+<p class="label"><strong>安装/更新：</strong></p>
+<pre><code class="language-powershell">claude plugin marketplace add https://github.com/binhua-jiang/haca-workflow.git
+claude plugin install haca-workflow@ai-coding-plugin-marketplace
+# 更新
+claude plugin marketplace update ai-coding-plugin-marketplace
+claude plugin install haca-workflow@ai-coding-plugin-marketplace
+</code></pre>
+<p>安装后在会话内 <code>/reload-plugins</code>。</p>
+<h3>18.3 两个插件的关系</h3>
+<pre><code>superpowers  ←── 方法论底座（TDD、调试、评审、并行）
+      ↑
+haca-workflow ── 业务协议层（四步澄清 + 证据门）
+</code></pre>
+<p>HACA 的 step 会<strong>调用</strong> superpowers 的 skill 来落地。所以两者一起装是合理的，单独装 HACA 会缺底座。</p>
+<hr />
+<h2>19. 值得安装的官方插件</h2>
+<p>官方市场 <code>claude-plugins-official</code> 提供了 50+ 插件。按价值排序的推荐：</p>
+<h3>第一优先（通用、直接提效）</h3>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>commit-commands</code></td>
+<td><code>/commit</code>、<code>/commit-push-pr</code> 等一套 git 提交命令</td>
+</tr>
+<tr>
+<td><code>code-review</code></td>
+<td>结构化代码审查流程</td>
+</tr>
+<tr>
+<td><code>pr-review-toolkit</code></td>
+<td>针对 PR 的完整评审工具集</td>
+</tr>
+<tr>
+<td><code>skill-creator</code></td>
+<td>交互式创建自己的 skill</td>
+</tr>
+<tr>
+<td><code>plugin-dev</code></td>
+<td>开发自己的插件</td>
+</tr>
+<tr>
+<td><code>claude-md-management</code></td>
+<td>CLAUDE.md 的维护与优化</td>
+</tr>
+<tr>
+<td><code>session-report</code></td>
+<td>生成会话报告</td>
+</tr>
+</tbody>
+</table>
+<h3>语言服务器（LSP，强烈推荐）</h3>
+<p>这些插件让 Claude Code 获得<strong>精确的符号级导航</strong>（跳转定义、找引用、类型检查），比纯 grep 强一个量级：</p>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>语言</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pyright-lsp</code></td>
+<td>Python</td>
+</tr>
+<tr>
+<td><code>typescript-lsp</code></td>
+<td>TypeScript / JavaScript</td>
+</tr>
+<tr>
+<td><code>gopls-lsp</code></td>
+<td>Go</td>
+</tr>
+<tr>
+<td><code>rust-analyzer-lsp</code></td>
+<td>Rust</td>
+</tr>
+<tr>
+<td><code>clangd-lsp</code></td>
+<td>C / C++</td>
+</tr>
+<tr>
+<td><code>csharp-lsp</code></td>
+<td>C#</td>
+</tr>
+<tr>
+<td><code>jdtls-lsp</code></td>
+<td>Java</td>
+</tr>
+<tr>
+<td><code>kotlin-lsp</code></td>
+<td>Kotlin</td>
+</tr>
+<tr>
+<td><code>lua-lsp</code></td>
+<td>Lua</td>
+</tr>
+<tr>
+<td><code>php-lsp</code></td>
+<td>PHP</td>
+</tr>
+<tr>
+<td><code>ruby-lsp</code></td>
+<td>Ruby</td>
+</tr>
+<tr>
+<td><code>swift-lsp</code></td>
+<td>Swift</td>
+</tr>
+</tbody>
+</table>
+<h3>质量与安全</h3>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>code-simplifier</code></td>
+<td>精简代码</td>
+</tr>
+<tr>
+<td><code>code-modernization</code></td>
+<td>现代化改造（旧语法迁移）</td>
+</tr>
+<tr>
+<td><code>claude-security</code></td>
+<td>安全扫描</td>
+</tr>
+<tr>
+<td><code>security-guidance</code></td>
+<td>安全编码指导</td>
+</tr>
+<tr>
+<td><code>hookify</code></td>
+<td>把建议快速变成 hook</td>
+</tr>
+<tr>
+<td><code>verification-before-completion</code>（superpowers 内）</td>
+<td>完成前验证</td>
+</tr>
+</tbody>
+</table>
+<h3>工作流与设计</h3>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>feature-dev</code></td>
+<td>完整特性开发流程</td>
+</tr>
+<tr>
+<td><code>frontend-design</code></td>
+<td>前端设计</td>
+</tr>
+<tr>
+<td><code>ralph-loop</code></td>
+<td>循环迭代开发</td>
+</tr>
+<tr>
+<td><code>brainstorming</code>（superpowers 内）</td>
+<td>方案发散</td>
+</tr>
+<tr>
+<td><code>mcp-server-dev</code></td>
+<td>开发 MCP 服务器</td>
+</tr>
+<tr>
+<td><code>mcp-tunnels</code></td>
+<td>MCP 隧道</td>
+</tr>
+<tr>
+<td><code>agent-sdk-dev</code></td>
+<td>Agent SDK 开发</td>
+</tr>
+<tr>
+<td><code>claude-code-setup</code></td>
+<td>初始配置向导</td>
+</tr>
+</tbody>
+</table>
+<h3>外部集成（<code>external_plugins/</code>）</h3>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>集成对象</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>github</code></td>
+<td>GitHub</td>
+</tr>
+<tr>
+<td><code>gitlab</code></td>
+<td>GitLab</td>
+</tr>
+<tr>
+<td><code>linear</code></td>
+<td>Linear</td>
+</tr>
+<tr>
+<td><code>asana</code></td>
+<td>Asana</td>
+</tr>
+<tr>
+<td><code>discord</code></td>
+<td>Discord</td>
+</tr>
+<tr>
+<td><code>telegram</code></td>
+<td>Telegram</td>
+</tr>
+<tr>
+<td><code>imessage</code></td>
+<td>iMessage</td>
+</tr>
+<tr>
+<td><code>playwright</code></td>
+<td>浏览器自动化</td>
+</tr>
+<tr>
+<td><code>context7</code></td>
+<td>实时库文档</td>
+</tr>
+<tr>
+<td><code>serena</code></td>
+<td>语义代码检索</td>
+</tr>
+<tr>
+<td><code>firebase</code></td>
+<td>Firebase</td>
+</tr>
+<tr>
+<td><code>terraform</code></td>
+<td>Terraform</td>
+</tr>
+<tr>
+<td><code>laravel-boost</code></td>
+<td>Laravel</td>
+</tr>
+</tbody>
+</table>
+<h3>输出风格类</h3>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>explanatory-output-style</code></td>
+<td>边做边解释</td>
+</tr>
+<tr>
+<td><code>learning-output-style</code></td>
+<td>以学习为目的（引导你自己写）</td>
+</tr>
+</tbody>
+</table>
+<h3>对本项目（Python + Markdown）的建议组合</h3>
+<pre><code class="language-powershell">claude plugin install pyright-lsp@claude-plugins-official
+claude plugin install commit-commands@claude-plugins-official
+claude plugin install code-review@claude-plugins-official
+claude plugin install skill-creator@claude-plugins-official
+claude plugin install context7@claude-plugins-official
+</code></pre>
+<p>装完 <code>/reload-plugins</code>。</p>
+<hr />
+<h2>20. 会话管理</h2>
+<h3>20.1 恢复与分叉</h3>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>命令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>续最近一次</td>
+<td><code>claude -c</code></td>
+</tr>
+<tr>
+<td>挑一个恢复</td>
+<td><code>claude -r</code>（交互选择器）</td>
+</tr>
+<tr>
+<td>按 ID 恢复</td>
+<td><code>claude -r &lt;session-id&gt;</code></td>
+</tr>
+<tr>
+<td>按关键词搜</td>
+<td><code>claude -r "pdf书签"</code></td>
+</tr>
+<tr>
+<td>恢复但新建 ID</td>
+<td><code>claude -r &lt;id&gt; --fork-session</code></td>
+</tr>
+<tr>
+<td>恢复并开新 worktree</td>
+<td><code>claude -r &lt;id&gt; --worktree</code></td>
+</tr>
+<tr>
+<td>关联 PR 的会话</td>
+<td><code>claude --from-pr 123</code></td>
+</tr>
+<tr>
+<td>命名会话</td>
+<td><code>claude -n "重构导出模块"</code></td>
+</tr>
+</tbody>
+</table>
+<p>会话内：<code>/resume</code>、<code>/branch</code>。</p>
+<h3>20.2 回退</h3>
+<pre><code>/rewind
+</code></pre>
+<p>可回退到历史任一节点，<strong>并可选撤销该点之后的文件改动</strong>。这是纠错的第一手段——比在错误分支上继续解释有效得多。</p>
+<h3>20.3 导出</h3>
+<pre><code>/export              # 交互选择导出到文件或剪贴板
+</code></pre>
+<h3>20.4 存储位置</h3>
+<pre><code>~/.claude/projects/&lt;encoded-cwd&gt;/    # 会话 transcript
+~/.claude/history.jsonl              # 输入历史
+~/.claude/file-history/              # 文件改动快照
+~/.claude/sessions/                  # 会话元数据
+</code></pre>
+<h3>20.5 清理</h3>
+<pre><code class="language-powershell">claude purge &lt;path&gt;                  # 删除某项目的全部状态
+claude purge --dry-run &lt;path&gt;        # 先看会删什么
+</code></pre>
+<hr />
+<h2>21. Git / PR / CI 集成</h2>
+<h3>21.1 Worktree 隔离</h3>
+<pre><code class="language-powershell">claude -w &quot;feature-auth&quot;             # 新建 worktree 并在其中开会话
+claude -w &quot;fix&quot; --tmux               # 配 tmux 会话
+</code></pre>
+<p>好处：多个 Claude Code 会话并行工作互不干扰。配合 <code>using-git-worktrees</code> skill 使用。</p>
+<h3>21.2 PR 相关</h3>
+<pre><code>/install-github-app      # 给仓库装 Claude GitHub Actions
+/ultrareview             # 云端多代理审查当前分支
+/autofix-pr              # 监视并自动修 PR 问题
+</code></pre>
+<pre><code class="language-powershell">claude ultrareview                   # 审查当前分支
+claude ultrareview 123               # 审查 PR #123
+claude ultrareview main              # 与 main 对比
+claude --from-pr 123                 # 恢复该 PR 的会话
+</code></pre>
+<p><code>ultrareview</code> 是多代理并行找 bug 并<strong>验证</strong>，比单轮 review 更靠谱。</p>
+<h3>21.3 常用 git 组合</h3>
+<pre><code>你：把 src/ 下的同步 IO 全部改成异步，然后提交
+Claude：（读代码）→（改 14 个文件）→（跑测试）→（git diff 自查）→（commit）
+</code></pre>
+<p>配合 <code>commit-commands</code> 插件可获得 <code>/commit</code>、<code>/commit-push-pr</code>。</p>
+<hr />
+<h2>22. 无头模式与脚本化</h2>
+<h3>22.1 基础</h3>
+<pre><code class="language-powershell">claude -p &quot;这个仓库用了什么测试框架&quot;
+claude -p &quot;把 README 里的 TODO 提取成清单&quot;
+</code></pre>
+<h3>22.2 结构化输出</h3>
+<pre><code class="language-powershell">claude -p &quot;统计每个 .py 文件的函数数量&quot; --output-format json
+</code></pre>
+<p>返回单条 JSON 结果，含 <code>result</code>、<code>cost_usd</code>、<code>duration_ms</code> 等。</p>
+<p>用 schema 强制字段：</p>
+<pre><code class="language-powershell">claude -p &quot;分析 scripts/ 下每个脚本&quot; `
+  --json-schema '{&quot;type&quot;:&quot;object&quot;,&quot;properties&quot;:{&quot;scripts&quot;:{&quot;type&quot;:&quot;array&quot;,&quot;items&quot;:{&quot;type&quot;:&quot;object&quot;,&quot;properties&quot;:{&quot;file&quot;:{&quot;type&quot;:&quot;string&quot;},&quot;purpose&quot;:{&quot;type&quot;:&quot;string&quot;}},&quot;required&quot;:[&quot;file&quot;,&quot;purpose&quot;]}}},&quot;required&quot;:[&quot;scripts&quot;]}'
+</code></pre>
+<h3>22.3 流式</h3>
+<pre><code class="language-powershell">claude -p &quot;重构这个文件&quot; --output-format stream-json --include-partial-messages
+</code></pre>
+<p>每个事件一行 JSON，便于实时解析。</p>
+<h3>22.4 管道</h3>
+<pre><code class="language-powershell">Get-Content build.log | claude -p &quot;列出所有编译错误的行号和原因&quot;
+git diff | claude -p &quot;用中文写一段 commit message&quot;
+</code></pre>
+<h3>22.5 预算控制</h3>
+<pre><code class="language-powershell">claude -p &quot;大范围重构&quot; --max-budget-usd 1.5
+</code></pre>
+<p>超预算自动停。<strong>批量任务必用</strong>。</p>
+<h3>22.6 CI 中的安全姿势</h3>
+<pre><code class="language-powershell">claude -p &quot;运行 lint 并修复可自动修复的问题&quot; `
+  --permission-mode acceptEdits `
+  --permission-prompts none `
+  --max-budget-usd 0.5 `
+  --output-format json
+</code></pre>
+<p><code>--permission-prompts none</code> 让任何本该询问的操作<strong>直接拒绝</strong>，避免 CI 卡住。</p>
+<h3>22.7 非交互模式的注意事项</h3>
+<ul>
+<li>workspace 信任弹窗<strong>会跳过</strong>（因为不交互）</li>
+<li>设置文件校验失败会<strong>静默忽略</strong></li>
+<li>因此务必在<strong>信任的目录</strong>里跑</li>
+</ul>
+<hr />
+<h2>23. 配置体系</h2>
+<h3>23.1 文件层级与优先级</h3>
+<pre><code>企业托管策略（最高）
+  ↓
+--settings / --setting-sources（命令行）
+  ↓
+&lt;repo&gt;/.claude/settings.local.json（个人本地）
+  ↓
+&lt;repo&gt;/.claude/settings.json（项目，入库）
+  ↓
+~/.claude/settings.json（用户级）
+  ↓
+内置默认（最低）
+</code></pre>
+<p>用 <code>--setting-sources user,project,local</code> 可显式选择只加载哪几层。</p>
+<h3>23.2 settings.json 常用字段</h3>
+<pre><code class="language-jsonc">{
+  &quot;model&quot;: &quot;sonnet&quot;,
+  &quot;env&quot;: { &quot;KEY&quot;: &quot;value&quot; },
+
+  &quot;permissions&quot;: {
+    &quot;allow&quot;: [], &quot;deny&quot;: [], &quot;ask&quot;: [],
+    &quot;defaultMode&quot;: &quot;acceptEdits&quot;,
+    &quot;additionalDirectories&quot;: [&quot;G:/other-project&quot;]
+  },
+
+  &quot;hooks&quot;: { &quot;PreToolUse&quot;: [], &quot;PostToolUse&quot;: [] },
+
+  &quot;enabledPlugins&quot;: { &quot;name@marketplace&quot;: true },
+  &quot;extraKnownMarketplaces&quot;: { &quot;name&quot;: { &quot;source&quot;: {...} } },
+
+  &quot;modelSettings&quot;: { &quot;&lt;model&gt;&quot;: { &quot;effortLevel&quot;: &quot;xhigh&quot; } },
+
+  &quot;mcpServers&quot;: {},
+
+  &quot;includeCoAuthoredBy&quot;: false,       // git 提交是否加 Co-Authored-By
+  &quot;cleanupPeriodDays&quot;: 30,            // 历史保留天数
+  &quot;statusLine&quot;: { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;...&quot; },
+  &quot;outputStyle&quot;: &quot;default&quot;,
+  &quot;autoCompactEnabled&quot;: true,
+  &quot;theme&quot;: &quot;dark&quot;
+}
+</code></pre>
+<h3>23.3 常用环境变量</h3>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ANTHROPIC_API_KEY</code> / <code>ANTHROPIC_AUTH_TOKEN</code></td>
+<td>认证</td>
+</tr>
+<tr>
+<td><code>ANTHROPIC_BASE_URL</code></td>
+<td>网关地址</td>
+</tr>
+<tr>
+<td><code>ANTHROPIC_MODEL</code></td>
+<td>默认模型</td>
+</tr>
+<tr>
+<td><code>ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL</code></td>
+<td>别名映射</td>
+</tr>
+<tr>
+<td><code>ANTHROPIC_SMALL_FAST_MODEL</code></td>
+<td>小任务用的快模型</td>
+</tr>
+<tr>
+<td><code>CLAUDE_CODE_SUBAGENT_MODEL</code></td>
+<td>子代理模型</td>
+</tr>
+<tr>
+<td><code>CLAUDE_CODE_AUTO_COMPACT_WINDOW</code></td>
+<td>自动压缩窗口</td>
+</tr>
+<tr>
+<td><code>CLAUDE_AUTOCOMPACT_PCT_OVERRIDE</code></td>
+<td>自动压缩百分比</td>
+</tr>
+<tr>
+<td><code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</code></td>
+<td>关闭非必要遥测</td>
+</tr>
+<tr>
+<td><code>CLAUDE_CODE_DISABLE_1M_CONTEXT</code></td>
+<td>关闭 1M 上下文</td>
+</tr>
+<tr>
+<td><code>CLAUDE_CODE_ATTRIBUTION_HEADER</code></td>
+<td>归属头</td>
+</tr>
+<tr>
+<td><code>MAX_MCP_OUTPUT_TOKENS</code></td>
+<td>MCP 输出上限</td>
+</tr>
+<tr>
+<td><code>BASH_MAX_TIMEOUT_MS</code></td>
+<td>命令超时</td>
+</tr>
+<tr>
+<td><code>DISABLE_AUTOUPDATER</code></td>
+<td>关闭自动更新</td>
+</tr>
+<tr>
+<td><code>EDITOR</code> / <code>VISUAL</code></td>
+<td><code>Ctrl+G</code> 用的编辑器</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>24. 故障排查</h2>
+<h3>24.1 分层诊断</h3>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>手段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整体不对劲</td>
+<td><code>/doctor</code></td>
+</tr>
+<tr>
+<td>怀疑配置坏了</td>
+<td><code>claude --safe-mode</code> 启动（关掉所有自定义）</td>
+</tr>
+<tr>
+<td>某个 hook 不触发</td>
+<td><code>/hooks</code> → <code>claude -d hooks</code></td>
+</tr>
+<tr>
+<td>API 报错</td>
+<td><code>claude -d api</code></td>
+</tr>
+<tr>
+<td>文件工具读不到</td>
+<td><code>/context</code> → 检查 cwd 与 <code>--add-dir</code></td>
+</tr>
+<tr>
+<td>MCP 不连</td>
+<td><code>claude mcp list</code> / <code>claude mcp get &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td>插件不生效</td>
+<td><code>/reload-plugins</code>；<code>claude plugin details &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td>上下文爆掉</td>
+<td><code>/compact</code> → <code>/skill-doctor</code> → 卸无关插件</td>
+</tr>
+<tr>
+<td>内存暴涨</td>
+<td><code>/heapdump</code></td>
+</tr>
+</tbody>
+</table>
+<h3>24.2 常见坑</h3>
+<p class="label"><strong>① 网关 IP 白名单</strong></p>
+<p>本机网关 <code>https://llm-api.fuxinsoft.cn</code> 仅福昕办公网可访问。离开内网会全部 403/超时。</p>
+<p class="label"><strong>② SSH 加市场失败</strong></p>
+<pre><code>claude plugin marketplace add git@github.com:...   ❌ host key 未信任
+claude plugin marketplace add https://github.com/...  ✅
+</code></pre>
+<p class="label"><strong>③ 装完插件没反应</strong></p>
+<p>必须 <code>/reload-plugins</code>，或者重启会话。</p>
+<p class="label"><strong>④ Node 版本警告</strong></p>
+<p><code>EBADENGINE</code> 是警告不是错误，原生 exe 不依赖本机 Node。</p>
+<p class="label"><strong>⑤ <code>unrecognized_model</code> 噪音</strong></p>
+<p>网关对非白名单模型的报错。白名单只有 <code>glm-5.1</code> / <code>glm-5.x</code> / <code>glm-5.x-fx</code>。报错信息会回显白名单，可直接用来探测。</p>
+<p class="label"><strong>⑥ 中文乱码</strong></p>
+<pre><code class="language-powershell">[Console]::OutputEncoding = [Text.Encoding]::UTF8
+</code></pre>
+<h3>24.3 干净重置</h3>
+<pre><code class="language-powershell">claude purge &lt;project-path&gt;          # 只清某个项目
+</code></pre>
+<p>彻底重装：</p>
+<pre><code class="language-powershell">npm uninstall -g @anthropic-ai/claude-code
+Remove-Item -Recurse $env:USERPROFILE\.claude
+npm i -g @anthropic-ai/claude-code
+</code></pre>
+<blockquote>
+<p>注意：<code>Remove-Item ~/.claude</code> 会删掉<strong>所有会话历史、插件、技能、键位</strong>。先备份。</p>
+</blockquote>
+<hr />
+<h2>25. 本机环境速查表</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>版本</td>
+<td>2.1.296</td>
+</tr>
+<tr>
+<td>可执行入口</td>
+<td><code>C:\Users\heju_tian\AppData\Roaming\npm\claude.ps1</code></td>
+</tr>
+<tr>
+<td>实际二进制</td>
+<td><code>...\node_modules\@anthropic-ai\claude-code\bin\claude.exe</code>（~260 MB）</td>
+</tr>
+<tr>
+<td>配置目录</td>
+<td><code>C:\Users\heju_tian\.claude\</code></td>
+</tr>
+<tr>
+<td>主配置</td>
+<td><code>.claude\settings.json</code></td>
+</tr>
+<tr>
+<td>网关</td>
+<td><code>https://llm-api.fuxinsoft.cn</code>（Anthropic 风格）；OpenAI 风格为 <code>/v1</code></td>
+</tr>
+<tr>
+<td>默认模型</td>
+<td><code>sonnet</code> → <code>glm-5.x</code></td>
+</tr>
+<tr>
+<td>已装插件</td>
+<td><code>haca-workflow@ai-coding-plugin-marketplace</code> 0.1.0</td>
+</tr>
+<tr>
+<td></td>
+<td><code>superpowers@claude-plugins-official</code> 6.4.1</td>
+</tr>
+<tr>
+<td>已配市场</td>
+<td><code>anthropic-plugin-directory</code>（内置）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>ai-coding-plugin-marketplace</code>（Git: binhua-jiang/haca-workflow）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>claude-plugins-official</code>（GitHub: anthropics/claude-plugins-official）</td>
+</tr>
+<tr>
+<td>MCP 服务器</td>
+<td>无</td>
+</tr>
+<tr>
+<td>自定义键位</td>
+<td>无（用默认）</td>
+</tr>
+<tr>
+<td>自动压缩</td>
+<td>窗口 500k，80% 触发</td>
+</tr>
+<tr>
+<td>Effort</td>
+<td><code>xhigh</code></td>
+</tr>
+<tr>
+<td>IDE 扩展</td>
+<td><code>Anthropic.claude-code</code></td>
+</tr>
+<tr>
+<td>Node</td>
+<td>v20.14.0（低于建议的 22，仅警告）</td>
+</tr>
+<tr>
+<td>常用 Python 环境</td>
+<td><code>G:\paddleocrtable\.venv\Scripts\python.exe</code></td>
+</tr>
+</tbody>
+</table>
+<h3>日常最常用的 12 个动作</h3>
+<pre><code class="language-powershell">claude                                  # 进入会话
+claude -c                               # 续上次
+claude -r                               # 挑一个恢复
+claude -p &quot;&lt;任务&gt;&quot;                       # 一次性
+claude plugin details &lt;name&gt;            # 装插件前看成本
+claude doctor                           # 出问题先跑
+</code></pre>
+<pre><code>@file 精确喂上下文
+! cmd 自己执行命令
+# 写进记忆
+/compact 腾上下文
+/context 看占用
+/rewind 回退纠错
+Shift+Tab 切权限模式
+</code></pre>
+<hr />
+<h2>26. 上手路线</h2>
+<h3>第 1 天：建立肌肉记忆</h3>
+<ul>
+<li>只用三件事：<code>claude</code> 进会话、<code>@</code> 引文件、<code>Shift+Tab</code> 切权限</li>
+<li>目标：习惯"描述任务"而不是"描述代码"</li>
+</ul>
+<h3>第 1 周：学会控上下文</h3>
+<ul>
+<li><code>/init</code> 生成本项目的 <code>CLAUDE.md</code></li>
+<li>每次换话题前 <code>/clear</code></li>
+<li>感觉变慢或变笨时 <code>/compact</code></li>
+<li>学会 <code>/rewind</code></li>
+</ul>
+<h3>第 2 周：上工具链</h3>
+<ul>
+<li>装 <code>pyright-lsp</code>（本项目是 Python）</li>
+<li>装 <code>commit-commands</code></li>
+<li>写第一个自己的 skill（比如把 <code>md_to_pdf.py</code> 的流程封装）</li>
+<li>用 <code>-p</code> 把某个重复劳动脚本化</li>
+</ul>
+<h3>第 3 周：上方法论</h3>
+<ul>
+<li>试 <code>superpowers</code> 的 <code>test-driven-development</code></li>
+<li>试 <code>haca-workflow</code> 的 <code>/haca-workflow:haca</code> 走一遍四步</li>
+<li>二选一作为主流程，别同时开</li>
+</ul>
+<h3>第 4 周：控风险</h3>
+<ul>
+<li>写 <code>.claude/settings.json</code> 的 <code>deny</code> 规则</li>
+<li>加一个 <code>PreToolUse</code> hook 拦截危险命令</li>
+<li>用 <code>--restricted</code> 试一次不可信仓库</li>
+</ul>
+<hr />
+<h2>附录 A：与 Copilot 的取舍建议</h2>
+<p><strong>用 Copilot</strong>：
+- 写单个函数、补全、重命名
+- 快速查 API
+- 不想离开编辑器
+- 团队里只有它</p>
+<p><strong>用 Claude Code</strong>：
+- 跨多文件的系统性改动
+- 需要跑测试验证的重构
+- 一次性脚本化任务
+- 从零搭项目骨架
+- 需要 git 操作的收尾工作</p>
+<p><strong>同时用</strong>：
+- Copilot 负责"手"，Claude Code 负责"腿"
+- 或者：Claude Code 里开着 VS Code 扩展（<code>--ide</code>），改完直接在编辑器看 diff</p>
+<hr />
+<h2>附录 B：本文档的可信度说明</h2>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>版本号、全部 CLI 参数、子命令</td>
+<td><code>claude --help</code> 实测</td>
+</tr>
+<tr>
+<td>快捷键与默认绑定</td>
+<td><code>claude.exe</code> 内嵌默认键位表提取</td>
+</tr>
+<tr>
+<td>斜杠命令及描述</td>
+<td><code>claude.exe</code> 内嵌命令表提取</td>
+</tr>
+<tr>
+<td>内置工具清单</td>
+<td><code>claude.exe</code> 工具名提取</td>
+</tr>
+<tr>
+<td>插件清单与版本</td>
+<td><code>claude plugin list</code> / <code>marketplace list</code> 实测</td>
+</tr>
+<tr>
+<td>本机配置</td>
+<td><code>~/.claude/settings.json</code> 实读（令牌已脱敏）</td>
+</tr>
+<tr>
+<td>插件功能描述</td>
+<td>插件仓库 README 原文</td>
+</tr>
+<tr>
+<td>权限模式、hooks、MCP 用法</td>
+<td>CLI help + 官方文档结构</td>
+</tr>
+</tbody>
+</table>
+<p><strong>未能实测的部分</strong>（标注为"应为"或省略）：云会话、远程控制、企业 gateway、部分 beta 参数——本机环境无对应凭据或服务。</p>
+<hr />
+<p><em>文档生成于 2026-11-19，基于 Claude Code v2.1.296。版本迭代较快，命令集请以 <code>/help</code> 为准。</em></p>
+
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<!-- Mermaid -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // KaTeX 渲染
+    if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false}
+            ],
+            throwOnError: false
+        });
+    }
+    // Mermaid 渲染
+    if (typeof mermaid !== 'undefined') {
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        mermaid.run();
+    }
+});
+</script>
+</body>
+</html>
