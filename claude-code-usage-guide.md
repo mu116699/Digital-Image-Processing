@@ -131,6 +131,84 @@ claude doctor
 2. 环境变量
 3. `~/.claude/settings.json` 的 `env` 字段
 
+### 官方推荐配置：VSCode + Claude Code for VSCode + CLI（AI Gateway 手册 §3.2）
+
+> 来源：公司 Confluence《Introduction and Quick User Manual of AI Gateway》第 3.2 节（RECOMMENDED 方案）。
+> 网关地址：`https://llm-api.fuxinsoft.cn`，模型：`glm-5.x`。
+
+**Step 1 — 安装 Claude Code CLI**
+
+```powershell
+npm i -g @anthropic-ai/claude-code
+claude --version
+```
+
+**Step 2 — 配置环境变量注入 CLI，连接网关**
+
+编辑 `C:\Users\<用户名>\.claude\settings.json`（不存在则新建）：
+
+```jsonc
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "your-api-key",          // ← 替换为 AI Gateway 发放的 API Key，勿外传
+    "ANTHROPIC_BASE_URL": "https://llm-api.fuxinsoft.cn",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "ANTHROPIC_MODEL": "glm-5.x",
+    "ANTHROPIC_SMALL_FAST_MODEL": "glm-5.x",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.x",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.x",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.x",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "glm-5.x",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "500000",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "80",
+    "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
+    "CLAUDE_CODE_DISABLE_1M_CONTEXT": "1"
+  },
+  "model": "glm-5.x"
+}
+```
+
+关键字段说明：
+
+| 字段 | 作用 |
+|---|---|
+| `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_BASE_URL` | 网关认证与地址 |
+| `ANTHROPIC_MODEL` + `ANTHROPIC_DEFAULT_*_MODEL` | 主模型及 haiku/sonnet/opus 三档别名全部指向 `glm-5.x` |
+| `CLAUDE_CODE_SUBAGENT_MODEL` | 子代理模型 |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` / `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | 上下文窗口按 50 万计，用量达 80% 触发自动压缩 |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | 关闭遥测等非必要外联（内网环境必设） |
+| `CLAUDE_CODE_DISABLE_1M_CONTEXT` | 禁用 1M 上下文特性 |
+| `CLAUDE_CODE_ATTRIBUTION_HEADER` | 关闭提交署名头 |
+
+**Step 3 — 跳过首次启动引导**
+
+编辑 `C:\Users\<用户名>\.claude.json`，确保：
+
+```json
+{ "hasCompletedOnboarding": true }
+```
+
+（若文件已有其他字段，只需把 `hasCompletedOnboarding` 改为 `true`，不要覆盖整个文件。）
+
+**Step 4 — 安装 VS Code 扩展**
+
+在扩展市场安装 **Claude Code for VS Code**（`anthropic.claude-code`），即可在 VS Code 内使用 Claude Code CLI（侧边栏面板，与终端会话共享配置）。
+
+**Step 5（可选）— 命令行使用**
+
+在项目目录执行 `claude` 启动交互式会话。
+
+**Step 6（可选）— 安装 HACA 人机协作工作流插件**
+
+```powershell
+claude plugin marketplace add git@github.com:binhua-jiang/haca-workflow.git
+claude plugin install haca-workflow@ai-coding-plugin-marketplace
+```
+
+详见 `https://github.com/binhua-jiang/haca-workflow`。
+
+> 本机（`C:\Users\Administrator`）已按上述 §3.2 完成 Step 1–4：CLI v2.1.92、`settings.json` 已写入（API Key 待填）、`hasCompletedOnboarding=true`、扩展已安装。
+
 ### 本机配置（脱敏）
 
 `C:\Users\heju_tian\.claude\settings.json`：

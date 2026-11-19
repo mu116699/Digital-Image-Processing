@@ -1,6 +1,6 @@
 # Digital-Image-Processing
 
-数字图像处理学习笔记与知识速查仓库，涵盖颜色空间理论、色度子采样、图像描述子、经典机器学习算法、CNN / Transformer 原理以及 JPEG / JPEG 2000 压缩原理等主题。每份笔记均提供 Markdown 源文件与对应的 PDF 版本。
+数字图像处理学习笔记与知识速查仓库，涵盖颜色空间理论、色度子采样、图像描述子、经典机器学习算法、CNN / Transformer 原理、JPEG / JPEG 2000 压缩原理以及深度学习经典论文总览等主题。每份笔记均提供 Markdown 源文件与对应的 PDF 版本。
 
 ## 文档目录
 
@@ -14,6 +14,8 @@
 | [形态学图像处理](morphological-image-processing.md) | 系统梳理二值形态学与灰度形态学的全部运算：腐蚀、膨胀、开闭、击中击不中、边界提取、区域填充、细化、骨架化、形态学重建，以及灰度扩展（顶帽、底帽、梯度、平滑、粒度测定），每个运算附原理推导、用途变化与 OpenCV 关键代码。 |
 | [十大机器学习算法详解](machine-learning-ten-algorithms-notes.md) | 围绕"十大机器学习算法"这一经典提法，逐算法讲解原理并给出**每个公式的逐项符号解释**；厘清 ICDM 2008 版与入门教材版的名单差异并补齐扩展项（C4.5、CART、PageRank、神经网络、AdaBoost、EM、Apriori）；落到图像领域应用并补充非图像用途，建立与后续深度学习的对应关系。 |
 | [图割与谱聚类](graph-cut-spectral-clustering-notes.md) | 从零讲透图割（Graph Cut）与谱聚类（Spectral Clustering）：图建模、割与体积 $vol(A)$、拉普拉斯矩阵 $L=D-W$ 的来源、NCut 的完整推导、广义特征系统 $Ly=\lambda Dy$ 的逐步构造、求解 $y$ 后的分割方法，并**重点辨析两张图里 NCut 公式为何写法不同**（$assoc(A,V)=cut(A,V)=vol(A)$）；每个公式附逐项符号解释，面向零基础读者。 |
+| [深度学习经典论文原理总览](deep-learning-papers-principles.md) | 基于《论文总览.xlsx》整理，覆盖 CNN、视觉 Transformer、生成模型、目标检测、对比学习、视频理解、多模态、NLP、分布式训练、GNN、优化理论、新领域应用、CLIP 生态、综述与 2023-2025 大模型进展共 15 大类；146 篇经典论文/工作按「核心思想 → 关键设计 → 影响与意义」逐篇讲解，附录提供按年份与按技术脉络的双索引速查表。 |
+| [Claude Code 使用手册](claude-code-usage-guide.md) | 工具类手册（与图像处理主题无关）：基于本机实测 Claude Code v2.1.296（Windows），覆盖安装配置、模型与网关、权限系统、上下文与记忆、子代理、Skills / Hooks / MCP / 插件、无头模式与故障排查等 26 章。 |
 
 > 各文档的 PDF 版本与同名 Markdown 文件位于同一目录，便于离线阅读与打印。
 > 所有 PDF 均已写入**目录书签（outline）**，可在阅读器的书签面板中按层级跳转。
