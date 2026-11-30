@@ -130,23 +130,5707 @@ hr { border: none; border-top: 1px solid #ddd; margin: 20px 0; }
 /* ── 打印优化 ── */
 h2, h3, h4 { page-break-after: avoid; }
 table, pre, blockquote { page-break-inside: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 22pt;          /* 刻意避开 36/28/24/20，避免被书签脚本误判为标题 */
+    color: #16213e;
+    text-align: center;
+    border-bottom: 2px solid #0f3460;
+    padding-bottom: 8px;
+    margin: 0 0 18px 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 3px 0;
+    font-size: 10.5pt;
+    line-height: 1.5;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 12pt; font-weight: bold; margin-top: 9px; color: #16213e; }
+ul.toc li.lvl2 { font-weight: bold; color: #0f3460; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9.5pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
 <h1>颜色空间理论清单：定义、数学原理、物理基础与使用范围</h1>
-<h2>1. 颜色空间是什么？</h2>
+<blockquote>
+<p class="label"><strong>怎么读这篇文档（新人先看这里）</strong></p>
+<ul>
+<li><strong>想打地基</strong>：第 1 章是全书前置——辐射度学、光度学、色度学三门学科，单位怎么换算，以及颜色空间怎么从这三门学科长出来。读完第 1 章，后面每一章都能找到它的物理出处。</li>
+<li><strong>只想快速建立概念</strong>：读第 1、2、4、18、19 章，再跳到第 17 章“怎么选”。</li>
+<li><strong>想弄清某个颜色空间的公式</strong>：第 5–16 章是正文，每个颜色空间一章，结构统一为「定义 → 数学 → 直觉 → 使用范围」。</li>
+<li><strong>被“亮度”绕晕了</strong>：直接去第 1 章，1.1 有三个问题定坐标，1.23 有一页速查。</li>
+<li><strong>符号约定</strong>：全文 $R,G,B$ 指 <strong>0–1 的线性光</strong>，$R',G',B'$ 指 <strong>伽马编码后的数值</strong>；凡出现 $\int S(\lambda)\cdots d\lambda$，被积函数 $S(\lambda)$ 都是“每纳米的光谱量”。第 6 章会解释为什么必须区分这两种。</li>
+<li>读完第 6 章后再回头看第 3 章，会顺很多：<strong>光谱 → 三刺激值 → 线性 RGB → 编码值</strong> 是一条链，每一环都在丢信息。</li>
+</ul>
+</blockquote>
+<h2>1. 光学基础：辐射度学、光度学、色度学与颜色空间</h2>
+<blockquote>
+<p>颜色空间不是凭空定义的坐标。它下面压着三门学科：<strong>辐射度学</strong>（光有多少能量，单位 W）、<strong>光度学</strong>（人眼觉得有多少光，单位 lm）、<strong>色度学</strong>（这是什么颜色，无量纲）。三门学科各有一套量、一套单位、一套公式，而颜色空间就是把这些量组织成坐标的方式。</p>
+<p>这一章是全书的地基：先把三门学科<strong>分别</strong>讲清楚（1.2–1.4），再讲它们怎么接起来（1.5），然后处理“亮度”这个词在物理量、信号值、感知量三层里的七八种含义（1.7–1.21），最后回到颜色空间本身——哪些是基础空间、哪些是扩展空间、它们和这三门学科是什么关系（1.22），并用一节小结把后面各章串起来（1.24）。</p>
+<p class="label"><strong>按目的跳读：</strong></p>
+<table>
+<thead>
+<tr>
+<th>你的目的</th>
+<th>读哪几节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只想快速分清几个“亮度”词</td>
+<td>1.1 → 1.23 一页速查</td>
+</tr>
+<tr>
+<td>要写论文/做实验，需要公式和单位</td>
+<td>1.2 → 1.3 → 1.4 → 1.5</td>
+</tr>
+<tr>
+<td>做渲染、相机仿真、HDR</td>
+<td>1.2 → 1.3 → 1.7 → 1.12</td>
+</tr>
+<tr>
+<td>调色、做 UI、写颜色描述</td>
+<td>1.10 → 1.11 → 1.19</td>
+</tr>
+<tr>
+<td>读 CV 论文，被 $L$、$I$、$R$ 搞晕</td>
+<td>1.13 → 1.14</td>
+</tr>
+<tr>
+<td>想知道颜色空间从哪来、怎么分类</td>
+<td>1.4 → 1.5 → 1.22 → 1.24</td>
+</tr>
+<tr>
+<td>想知道网上/AI 的说法哪里错</td>
+<td>1.20</td>
+</tr>
+</tbody>
+</table>
+</blockquote>
+<p class="label"><strong>全章结构：</strong></p>
+<pre class="mermaid">graph TD
+    A[&quot;1.1 三个问题定坐标&lt;br/&gt;五分钟入门&quot;] --&gt; B[&quot;1.2 辐射度学&lt;br/&gt;W 系，纯物理&quot;]
+    B --&gt; C[&quot;1.3 光度学&lt;br/&gt;lm 系，加人眼权重&quot;]
+    C --&gt; D[&quot;1.4 色度学&lt;br/&gt;XYZ，无量纲&quot;]
+    D --&gt; E[&quot;1.5 三者的关系&lt;br/&gt;同一束光，三个问题&quot;]
+    E --&gt; F[&quot;1.6 提纲对照&lt;br/&gt;1.7 单位流水线&quot;]
+    F --&gt; G[&quot;1.8–1.12 物理量 → 信号值 → 感知量&quot;]
+    G --&gt; H[&quot;1.13–1.21 图像形成、中文歧义、速查&quot;]
+    H --&gt; I[&quot;1.22 颜色空间与三门学科&lt;br/&gt;基础空间 vs 扩展空间&quot;]
+    I --&gt; J[&quot;1.23–1.24 一页速查 + 本章小结&quot;]
+</pre>
+<h3>1.1 五分钟入门：三个问题定坐标</h3>
+<h4>1.1.1 三个问题</h4>
+<p>拿到任何一个“亮度”，按顺序问三个问题，就能把它归到唯一的一层：</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>问题</th>
+<th>回答“是”</th>
+<th>回答“否”</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>这个数<strong>能用仪器直接测</strong>吗？</td>
+<td><strong>物理量</strong>：radiance、luminance、illuminance、luminous intensity、luminous flux</td>
+<td>进入问题 2</td>
+</tr>
+<tr>
+<td>2</td>
+<td>这个数是<strong>存进文件/码流里的编码值</strong>吗？</td>
+<td><strong>信号量</strong>：$Y'$、$V$、$L$（HSL）、$I$（HSI）、$f$、$c(x)$</td>
+<td>进入问题 3</td>
+</tr>
+<tr>
+<td>3</td>
+<td>这个数描述的是<strong>“看起来多亮”</strong>吗？</td>
+<td><strong>感知量</strong>：brightness（绝对）、lightness（相对白）</td>
+<td>它可能不是亮度，而是对比度、彩度、色温</td>
+</tr>
+</tbody>
+</table>
+<p>三个问题的分界线：</p>
+<ul>
+<li><strong>物理量</strong>与观察者无关，换个人测、换个房间测，数值不变；</li>
+<li><strong>信号量</strong>与设备相关，换个相机、换个编码标准，数值就变；</li>
+<li><strong>感知量</strong>与观察者状态相关，同一个人换个适应状态，判断就变。</li>
+</ul>
+<h4>1.1.2 一张图：光从灯到大脑</h4>
+<pre class="mermaid">graph TD
+    SRC[&quot;光源&lt;br/&gt;Φ_v 光通量 lm&lt;br/&gt;I_v 发光强度 cd&quot;] --&gt;|&quot;距离 d、夹角 θ&quot;| EV[&quot;照度 E_v&lt;br/&gt;lx&quot;]
+    EV --&gt;|&quot;反射率 ρ / 透射率 τ&quot;| LV[&quot;光亮度 L_v&lt;br/&gt;cd/m²&quot;]
+    LV --&gt;|&quot;镜头、光圈、曝光、传感器&quot;| F[&quot;图像强度 f = i·r&quot;]
+    F --&gt;|&quot;响应函数 g&quot;| C[&quot;相机响应 c(x)&lt;br/&gt;像素值&quot;]
+    C --&gt;|&quot;伽马域加权&quot;| LUMA[&quot;luma Y'&quot;]
+    LV --&gt;|&quot;眼睛的光学成像&quot;| RET[&quot;视网膜照度&quot;]
+    RET --&gt;|&quot;视锥/视杆的光谱响应&quot;| NEU[&quot;神经信号&quot;]
+    NEU --&gt;|&quot;大脑解释（含照明估计）&quot;| PERC[&quot;brightness（绝对）&lt;br/&gt;lightness（相对白）&quot;]
+</pre>
+<p>这张图是全节的骨架。<strong>左边是物理，中间是信号，右边是感知</strong>；每跨一条边界，就换一套术语、换一套单位、换一种测法。</p>
+<h4>1.1.3 三个日常场景先建立直觉</h4>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>光路与数值</th>
+<th>关键量</th>
+<th>你会怎么描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>办公室看白纸</td>
+<td>灯 800 lm → 桌面 500 lx → 白纸 $\rho = 0.8$ → $L_v \approx 127$ cd/m²</td>
+<td>$E_v$、$\rho$、$L_v$</td>
+<td>“纸是白的” → 这是 <strong>lightness</strong></td>
+</tr>
+<tr>
+<td>阳光下看手机</td>
+<td>屏幕自发光 $L_v = 300$ nit；环境 $10^5$ lx 在屏幕上反射出上千 cd/m² 的眩光（按 $\rho\approx0.05$ 估算约 $1.6\times10^3$）</td>
+<td>屏幕 $L_v$、反射 $L_v$、对比度</td>
+<td>“屏幕看不清” → 这是<strong>对比度</strong>下降，不是屏幕变暗</td>
+</tr>
+<tr>
+<td>夜晚路灯下的白墙</td>
+<td>路灯 10 lx → 白墙 $\rho = 0.8$ → $L_v \approx 2.5$ cd/m²</td>
+<td>$E_v$、$L_v$</td>
+<td>“墙还是白的” → <strong>lightness 不变</strong>，但 brightness 很低</td>
+</tr>
+</tbody>
+</table>
+<p>三个场景说明同一件事：<strong>同一个物体，物理量可以差几十倍甚至上千倍，而 lightness 判断几乎不变。</strong> 这就是后面所有辨析的出发点。</p>
+<h4>1.1.4 英文定义与中文含义对照</h4>
+<p>中文译名不统一，所以先看英文定义。下表是 CIE 国际照明词汇（CIE S 017）与现代教材用法的<strong>改写</strong>，不是原文引用；第三列给出中文含义，避免只记住一个译名却不知道它到底在说什么。</p>
+<table>
+<thead>
+<tr>
+<th>英文术语</th>
+<th>英文定义（改写）</th>
+<th>中文含义</th>
+<th>关键限定词</th>
+<th>中文术语</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>radiance</strong></td>
+<td>Radiant flux emitted, reflected, transmitted or received per unit projected area per unit solid angle.</td>
+<td>沿某个方向、每单位投影面积、每单位立体角上通过的<strong>辐射功率</strong>。它是纯能量的量，还没按人眼灵敏度加权。</td>
+<td>纯物理，未按人眼加权</td>
+<td>辐射亮度</td>
+</tr>
+<tr>
+<td><strong>luminance</strong></td>
+<td>Luminous flux per unit projected area per unit solid angle, in a given direction; radiance weighted by $V(\lambda)$.</td>
+<td>把 radiance 按人眼视见函数加权后的结果：沿某个方向、每单位投影面积、每单位立体角上有多少“人眼觉得有用的光”。</td>
+<td>物理、有方向、可测</td>
+<td>光亮度</td>
+</tr>
+<tr>
+<td><strong>illuminance</strong></td>
+<td>Luminous flux incident on a surface per unit area.</td>
+<td><strong>落到</strong>单位面积表面上的光通量。它描述“这个面收到多少光”，不描述光源本身朝某方向有多强。</td>
+<td>物理、入射、可测</td>
+<td>照度</td>
+</tr>
+<tr>
+<td><strong>illumination</strong></td>
+<td>The act or condition of lighting; in image formation, the spatially varying incident light field $i(x)$.</td>
+<td>照明的行为或条件；在图像形成模型里，指<strong>空间变化的入射光场</strong>，即每个像素位置上“有多少光落下来”。</td>
+<td>条件/场，不是量</td>
+<td>照明、光照</td>
+</tr>
+<tr>
+<td><strong>illuminant</strong></td>
+<td>A light source with a defined spectral power distribution.</td>
+<td>具有确定<strong>光谱功率分布</strong>的光源定义，例如 D65。它描述“用什么光谱的光在照”，不描述强弱。</td>
+<td>光源的光谱定义</td>
+<td>照明体</td>
+</tr>
+<tr>
+<td><strong>brightness</strong></td>
+<td>The attribute of a visual perception according to which an area appears to emit, transmit or reflect more or less light.</td>
+<td>视觉感受的属性：一个区域<strong>看起来</strong>发出、透过或反射了多少光。它是主观的、绝对的，任何区域都适用。</td>
+<td>感知、绝对、<strong>任何区域</strong></td>
+<td>视亮度</td>
+</tr>
+<tr>
+<td><strong>lightness</strong></td>
+<td>The brightness of an area judged relative to the brightness of a similarly illuminated area that appears white or highly transmitting.</td>
+<td>在<strong>同样照明</strong>条件下，把一个区域的 brightness 与“看起来是白（或高透射）”的区域相比之后得到的<strong>判断</strong>。</td>
+<td>感知、相对白</td>
+<td>明度</td>
+</tr>
+<tr>
+<td><strong>luma</strong></td>
+<td>The weighted sum of gamma-coded $R',G',B'$, used as a video signal that resembles luminance.</td>
+<td>对<strong>伽马编码后</strong>的 $R'$、$G'$、$B'$ 做加权求和得到的视频信号分量。它“像”luminance，但不是物理量。</td>
+<td>信号、非线性</td>
+<td>亮度信号</td>
+</tr>
+<tr>
+<td><strong>value</strong></td>
+<td>The coordinate along the light–dark axis in HSV/HSB or Munsell.</td>
+<td>HSV/HSB 或 Munsell 体系里“从黑到白”这条轴的<strong>坐标</strong>。不同体系公式不同，都不是感知均匀的明度。</td>
+<td>坐标，定义随空间而变</td>
+<td>明度/亮度值</td>
+</tr>
+<tr>
+<td><strong>contrast</strong></td>
+<td>The degree of difference in luminance or lightness between two areas.</td>
+<td>两个区域之间在 luminance 或 lightness 上的<strong>差异程度</strong>。它描述关系，不描述某个区域有多亮。</td>
+<td>关系量，不是亮度</td>
+<td>对比度</td>
+</tr>
+</tbody>
+</table>
+<p>四条最容易读错的限定词：</p>
+<ol>
+<li><strong>brightness 不限于自发光物体。</strong> CIE 的定义是 "an area appears to emit, transmit or reflect"——白纸、墙面、屏幕都适用。说“brightness 只用于光源”是常见的过度简化。</li>
+<li><strong>lightness 不是“反射率的感知”。</strong> 它是“与同样照明下的白相比”的亮度判断。对哑光表面，它与反射率高度相关，但它是<strong>相对亮度判断</strong>，不是反射率读数。</li>
+<li><strong>luminance 不是 brightness 的唯一决定因素。</strong> 它是最主要的物理相关量，但 brightness 还受适应状态、背景、面积、饱和度（Helmholtz–Kohlrausch 效应）影响。</li>
+<li><strong>luminance 不只来自反射。</strong> 自发光（灯、屏幕）、反射（纸、墙）、透射（毛玻璃、雾）都产生 luminance；反射率 $\rho$ 只是反射那一支的系数，且无量纲。</li>
+</ol>
+<p>一句话英文记忆：</p>
+<blockquote>
+<p class="label"><strong>Illuminance goes in, luminance comes out, brightness is what you see, lightness is what you see relative to white.</strong></p>
+</blockquote>
+<p>对应的中文记忆：</p>
+<blockquote>
+<p class="label"><strong>照度是落进来的，光亮度是射出去的；brightness 是眼睛觉得多亮，lightness 是跟白纸比算多亮。</strong></p>
+</blockquote>
+<h3>1.2 辐射度学：只算能量的“光”</h3>
+<p>辐射度学（radiometry）是纯物理的：它只问“有多少能量通过”，完全不考虑人眼。所有量的单位都由 <strong>W（瓦特）</strong> 派生出来，几何因子只有两个——<strong>立体角 sr</strong> 和 <strong>面积 m²</strong>。</p>
+<h4>1.2.1 六个辐射度学量</h4>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>英文</th>
+<th>符号</th>
+<th>公式</th>
+<th>单位</th>
+<th>光路位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射能</td>
+<td>radiant energy</td>
+<td>$Q_e$</td>
+<td>$\int \Phi_e\,dt$</td>
+<td>J</td>
+<td>一段时间内的总能量</td>
+</tr>
+<tr>
+<td>辐射通量</td>
+<td>radiant flux</td>
+<td>$\Phi_e$</td>
+<td>$dQ_e/dt$</td>
+<td>W</td>
+<td>穿过一个面，不分方向</td>
+</tr>
+<tr>
+<td>辐射强度</td>
+<td>radiant intensity</td>
+<td>$I_e$</td>
+<td>$d\Phi_e/d\Omega$</td>
+<td>W/sr</td>
+<td>从光源射向某个方向</td>
+</tr>
+<tr>
+<td>辐照度</td>
+<td>irradiance</td>
+<td>$E_e$</td>
+<td>$d\Phi_e/dA$</td>
+<td>W/m²</td>
+<td>落到表面上（入射）</td>
+</tr>
+<tr>
+<td>辐射出射度</td>
+<td>radiant exitance</td>
+<td>$M_e$</td>
+<td>$d\Phi_e/dA$</td>
+<td>W/m²</td>
+<td>从表面射向整个半球</td>
+</tr>
+<tr>
+<td>辐射亮度</td>
+<td>radiance</td>
+<td>$L_e$</td>
+<td>$d^2\Phi_e/(dA\cos\theta\,d\Omega)$</td>
+<td>W/(sr·m²)</td>
+<td>沿某个方向离开（或到达）某点</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>这六个量是<strong>纯物理</strong>的，与观察者无关。把下标 $e$ 换成 $v$、把 W 换成 lm，就得到 1.3 的光度学版——公式一字不改。</p>
+</blockquote>
+<p class="label"><strong>（1）辐射能 $Q_e$</strong></p>
+<p>$$
+Q_e = \int \Phi_e\,dt \quad [\mathrm{J}]
+$$</p>
+<ul>
+<li>$Q_e$：辐射能，单位焦耳（J）</li>
+<li>$\Phi_e$：辐射通量（W）</li>
+<li>$t$：时间（s）</li>
+<li>实例：1 W 的激光照 1 s，$Q_e = 1$ J</li>
+<li>注意：$Q_e$ 是六个量里唯一带时间维的，其余五个都是“功率”或“功率密度”</li>
+</ul>
+<p class="label"><strong>（2）辐射通量 $\Phi_e$</strong></p>
+<p>$$
+\Phi_e = \frac{dQ_e}{dt} \quad [\mathrm{W}]
+$$</p>
+<ul>
+<li>$\Phi_e$：辐射通量，单位瓦特（W）</li>
+<li>$dQ_e$：$dt$ 时间内通过的能量</li>
+<li>实例：60 W 白炽灯的电功率几乎全部变成辐射功率（大部分在红外），约 53 W；9 W LED 约 2.7 W</li>
+<li>关键：$\Phi_e$ 与面积、方向都无关，是“总量”</li>
+</ul>
+<p class="label"><strong>（3）辐射强度 $I_e$</strong></p>
+<p>$$
+I_e = \frac{d\Phi_e}{d\Omega} \quad [\mathrm{W/sr}]
+$$</p>
+<ul>
+<li>$I_e$：辐射强度，单位 W/sr</li>
+<li>$d\Phi_e$：某个方向上、立体角 $d\Omega$ 内发出的辐射通量</li>
+<li>$d\Omega$：立体角元（sr）；整个球面是 $4\pi$ sr</li>
+<li>实例：各向同性 1 W 光源，$I_e = 1/(4\pi) \approx 0.08$ W/sr</li>
+<li>关键：$I_e$ 是<strong>光源</strong>的属性，<strong>与距离无关</strong></li>
+</ul>
+<p class="label"><strong>（4）辐照度 $E_e$</strong></p>
+<p>$$
+E_e = \frac{d\Phi_e}{dA} \quad [\mathrm{W/m^2}]
+$$</p>
+<ul>
+<li>$E_e$：辐照度，单位 W/m²</li>
+<li>$d\Phi_e$：<strong>入射到</strong>面元 $dA$ 上的辐射通量</li>
+<li>$dA$：面元面积（m²）</li>
+<li>实例：地面太阳辐照度约 1000 W/m²（AM1.5）；大气层顶 1361 W/m²</li>
+<li>关键：$E_e$ 是<strong>被照表面</strong>的属性，<strong>随距离平方衰减</strong></li>
+<li>点光源垂直照射：$E_e = I_e/d^2$；斜射再乘 $\cos\theta$</li>
+</ul>
+<p class="label"><strong>（5）辐射出射度 $M_e$</strong></p>
+<p>$$
+M_e = \frac{d\Phi_e}{dA} \quad [\mathrm{W/m^2}]
+$$</p>
+<ul>
+<li>$M_e$：辐射出射度，单位 W/m²</li>
+<li>$d\Phi_e$：<strong>离开</strong>面元、射向整个半球的总辐射通量</li>
+<li>实例：白纸在 1000 W/m² 下（$\rho = 0.8$）约 800 W/m²</li>
+<li>关键：与 $E_e$ <strong>同量纲但方向相反</strong>——$E_e$ 是“进来的”，$M_e$ 是“出去的总和”</li>
+<li>朗伯面：$M_e = \rho E_e$（反射）或 $M_e = \tau E_e$（透射）</li>
+</ul>
+<p class="label"><strong>（6）辐射亮度 $L_e$</strong></p>
+<p>$$
+L_e = \frac{d^2\Phi_e}{dA\cos\theta\,d\Omega} \quad [\mathrm{W/(sr\cdot m^2)}]
+$$</p>
+<ul>
+<li>$L_e$：辐射亮度，单位 W/(sr·m²)</li>
+<li>$dA\cos\theta$：<strong>投影面积</strong>——斜着看时“看起来”的面积变小</li>
+<li>等价写法：$L_e = dI_e/(dA\cos\theta)$，即“单位投影面积上的辐射强度”</li>
+<li>实例：太阳表面约 $1.5\times10^7$ W/(sr·m²)；白纸在晴天约 255 W/(sr·m²)</li>
+<li>关键性质：<strong>在无吸收、无散射的介质中，$L_e$ 沿光线传播方向不变</strong>——这是渲染方程以它为主角的根本原因（1.12.2）</li>
+</ul>
+<h4>1.2.2 立体角、投影面积与几何因子</h4>
+<p>辐射度学的所有“难”都集中在两个几何因子上：<strong>立体角</strong>和<strong>投影面积</strong>。</p>
+<p class="label"><strong>（1）立体角 $\Omega$</strong></p>
+<p>$$
+\Omega = \frac{A}{r^2}\ \mathrm{sr}
+$$</p>
+<ul>
+<li>$\Omega$：立体角，单位球面度（sr）</li>
+<li>$A$：球面上被截出的面积（m²）</li>
+<li>$r$：球半径（m）</li>
+<li>整个球面：$4\pi$ sr；半球：$2\pi$ sr</li>
+<li>圆锥（半顶角 $\alpha$）：$\Omega = 2\pi(1-\cos\alpha)$；小角度时 $\Omega \approx \pi\alpha^2$</li>
+</ul>
+<p class="label"><strong>（2）投影面积 $dA\cos\theta$</strong></p>
+<ul>
+<li>面元 $dA$ 斜对观察方向时，<strong>看起来</strong>的面积是 $dA\cos\theta$</li>
+<li>$\theta$：面元法线与观察方向的夹角</li>
+<li>这就是 $L_e$ 定义里那个 $\cos\theta$ 的来历：亮度按“看起来多大”算，不按“实际多大”算</li>
+<li>推论：<strong>同一块面，正对着看最亮，斜着看不变暗</strong>——因为 $dA\cos\theta$ 和 $d\Omega$ 同步变小</li>
+</ul>
+<p class="label"><strong>（3）半球积分：$\pi$ 从哪来</strong></p>
+<p>$$
+\int_{\text{半球}}\cos\theta\,d\omega
+= \int_0^{2\pi}\!\!\int_0^{\pi/2}\cos\theta\,\sin\theta\,d\theta\,d\varphi
+= \pi\ \mathrm{sr}
+$$</p>
+<ul>
+<li>$\theta$：与法线的夹角</li>
+<li>$\varphi$：方位角</li>
+<li>$\sin\theta\,d\theta\,d\varphi$：球坐标下的立体角元</li>
+<li>结果 $\pi$ 的量纲是 <strong>sr</strong>，不是无量纲的 3.14</li>
+<li>所以朗伯面 $M_e = \pi L_e$ 里的 $\pi$ 就是“$\pi$ 球面度”</li>
+</ul>
+<h4>1.2.3 公式链：从 Φ_e 一路推到 L_e</h4>
+<p>以“太阳照白纸”为例，全程只用 W 系。</p>
+<p class="label"><strong>第一步：太阳表面有多亮</strong></p>
+<p>$$
+L_e = \frac{E_e}{\Omega_\odot}
+= \frac{1000}{6.8\times10^{-5}}
+\approx 1.5\times10^{7}\ \mathrm{W/(sr\cdot m^2)}
+$$</p>
+<ul>
+<li>$E_e \approx 1000$ W/m²：地面太阳辐照度（AM1.5）</li>
+<li>$\Omega_\odot \approx 6.8\times10^{-5}$ sr：太阳的立体角（角直径 $0.533°$）</li>
+<li>这一步是“W/m² → W/(sr·m²)”，除以立体角</li>
+<li>大气层外按 1361 W/m² 算是 $2.0\times10^7$；地面因大气消光降到 $1.5\times10^7$</li>
+</ul>
+<p class="label"><strong>第二步：白纸收到多少</strong></p>
+<p>$$
+E_e = 1000\ \mathrm{W/m^2}
+$$</p>
+<ul>
+<li>辐照度计读数就是它</li>
+<li>若太阳斜射（天顶角 $z$），$E_e = E_{e,\perp}\cos z$</li>
+</ul>
+<p class="label"><strong>第三步：白纸反射出多少</strong></p>
+<p>$$
+M_e = \rho E_e = 0.8 \times 1000 = 800\ \mathrm{W/m^2}
+$$</p>
+<ul>
+<li>$\rho = 0.8$：白纸反射率（无量纲）</li>
+<li>$M_e$：射向整个半球的辐射出射度</li>
+</ul>
+<p class="label"><strong>第四步：沿视线方向有多亮</strong></p>
+<p>$$
+L_e = \frac{M_e}{\pi} = \frac{800}{\pi} \approx 255\ \mathrm{W/(sr\cdot m^2)}
+$$</p>
+<ul>
+<li>$\pi$：半球积分 $\int\cos\theta\,d\omega = \pi$ sr（1.2.2）</li>
+<li>合并：$L_e = \rho E_e/\pi$</li>
+</ul>
+<p class="label"><strong>整条链：</strong></p>
+<p>$$
+\underbrace{L_{e,\odot}}_{\text{太阳表面}}
+\xrightarrow{\ \times\Omega_\odot\ }
+\underbrace{E_e}_{\text{地面}}
+\xrightarrow{\ \times\rho\ }
+\underbrace{M_e}_{\text{纸面出射}}
+\xrightarrow{\ \div\pi\ }
+\underbrace{L_e}_{\text{纸面亮度}}
+$$</p>
+<ul>
+<li>每一步只做一次乘除，单位里的 sr 和 m² 在积分里进进出出，<strong>W 始终不变</strong></li>
+<li>光度学版见 1.3.3，把 W 换成 lm 即可</li>
+</ul>
+<h4>1.2.4 每个量的实例：它说的是哪一段光路</h4>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>符号</th>
+<th>在光路的哪一段</th>
+<th>具体实例</th>
+<th>它<strong>不是</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射能</td>
+<td>$Q_e$</td>
+<td>一段时间内的总量</td>
+<td>1 W 激光照 1 s = 1 J</td>
+<td>不是功率</td>
+</tr>
+<tr>
+<td>辐射通量</td>
+<td>$\Phi_e$</td>
+<td>穿过某个截面，不分方向</td>
+<td>60 W 白炽灯约 53 W 辐射功率（大部分红外）；9 W LED 约 2.7 W</td>
+<td>不是“亮度”：与面积、方向都无关</td>
+</tr>
+<tr>
+<td>辐射强度</td>
+<td>$I_e$</td>
+<td>从光源射向某个方向</td>
+<td>各向同性 1 W 光源约 0.08 W/sr</td>
+<td>不是辐照度：它是<strong>光源</strong>的属性，与距离无关</td>
+</tr>
+<tr>
+<td>辐照度</td>
+<td>$E_e$</td>
+<td>落到表面上（入射）</td>
+<td>地面太阳 1000 W/m²；大气层顶 1361 W/m²</td>
+<td>不是光源辐射强度：它随距离平方衰减</td>
+</tr>
+<tr>
+<td>辐射出射度</td>
+<td>$M_e$</td>
+<td>从表面射向整个半球</td>
+<td>白纸在 1000 W/m² 下约 800 W/m²</td>
+<td>不是辐射亮度：它把半球所有方向加在一起</td>
+</tr>
+<tr>
+<td>辐射亮度</td>
+<td>$L_e$</td>
+<td>沿某个方向离开（或到达）某点</td>
+<td>太阳表面 $1.5\times10^7$ W/(sr·m²)；白纸约 255 W/(sr·m²)</td>
+<td>不是反射率：自发光、反射、透射都贡献 $L_e$</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一张 A4 白纸放在 1000 W/m² 的阳光下</strong>，五个量分别是多少：</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>计算</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐照度 $E_e$</td>
+<td>辐照度计读数</td>
+<td>1000 W/m²</td>
+</tr>
+<tr>
+<td>落到纸上的辐射通量 $\Phi_e$</td>
+<td>$E_e \times A = 1000 \times 0.0624\ \mathrm{m^2}$</td>
+<td>约 62 W</td>
+</tr>
+<tr>
+<td>反射率 $\rho$</td>
+<td>白纸的物性</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>辐射出射度 $M_e$</td>
+<td>$\rho E_e = 0.8 \times 1000$</td>
+<td>800 W/m²</td>
+</tr>
+<tr>
+<td>辐射亮度 $L_e$</td>
+<td>$M_e/\pi = 800/\pi$</td>
+<td>约 255 W/(sr·m²)</td>
+</tr>
+</tbody>
+</table>
+<p>同一张纸换成黑绒（$\rho = 0.04$）：$E_e$ 仍是 1000 W/m²，$M_e$ 降到 40 W/m²，$L_e$ 降到约 12.7 W/(sr·m²)。<strong>辐照度没变，辐射亮度变了</strong>——这就是 $\rho$ 在公式里的位置。</p>
+<h4>1.2.5 典型量级</h4>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>辐照度 $E_e$</th>
+<th>辐射亮度 $L_e$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>大气层顶（太阳常数）</td>
+<td>1361 W/m²</td>
+<td>—</td>
+</tr>
+<tr>
+<td>晴天正午地面</td>
+<td>约 1000 W/m²</td>
+<td>白纸约 255 W/(sr·m²)</td>
+</tr>
+<tr>
+<td>阴天户外</td>
+<td>约 100–300 W/m²</td>
+<td>—</td>
+</tr>
+<tr>
+<td>办公室（500 lx，$\eta_v \approx 300$）</td>
+<td>约 1.7 W/m²</td>
+<td>白纸约 0.42 W/(sr·m²)</td>
+</tr>
+<tr>
+<td>满月夜（0.25 lx）</td>
+<td>约 $8\times10^{-4}$ W/m²</td>
+<td>—</td>
+</tr>
+<tr>
+<td>星光夜（0.001 lx）</td>
+<td>约 $3\times10^{-6}$ W/m²</td>
+<td>—</td>
+</tr>
+<tr>
+<td>太阳表面</td>
+<td>—</td>
+<td>约 $1.5\times10^7$ W/(sr·m²)</td>
+</tr>
+<tr>
+<td>白炽灯灯丝（2800 K 黑体）</td>
+<td>—</td>
+<td>约 $1.1\times10^6$ W/(sr·m²)</td>
+</tr>
+<tr>
+<td>夜空</td>
+<td>—</td>
+<td>约 $10^{-6}$ W/(sr·m²)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>换算依据：$E_e \approx E_v/\eta_v$，$\eta_v$ 取 300 lm/W（白光 LED）或 100 lm/W（太阳）。数量级用来建立直觉即可，不同资料会有差异。</p>
+</blockquote>
+<h3>1.3 光度学：加了人眼权重的“光”</h3>
+<p>光度学（photometry）在辐射度学上只做了一件事：<strong>按人眼灵敏度加权</strong>。同一个 1 W，555 nm 的绿光值 683 lm，450 nm 的蓝光只值 26 lm。所以光度学的单位不是 W 的简单换算，而是“W × 一条曲线”的积分。</p>
+<h4>1.3.1 视见函数 V(λ) 与 K_m</h4>
+<ul>
+<li><strong>辐射度学（radiometry）</strong>：只算能量，不管人眼。单位 W、W/sr、W/(sr·m²)、W/m²。</li>
+<li><strong>光度学（photometry）</strong>：用视见函数 $V(\lambda)$ 对辐射量加权，换算成“人眼觉得有多少光”。单位 lm、cd、cd/m²、lx。</li>
+</ul>
+<p>两套量的换算公式：</p>
+<p>$$
+X_v = K_m \int_{380}^{780} X_e(\lambda)\, V(\lambda)\, d\lambda
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$X_v$：光度学量（如光通量 $\Phi_v$、光亮度 $L_v$），下标 $v$ 表示 visual</li>
+<li>$X_e(\lambda)$：对应的<strong>光谱</strong>辐射量，即“每纳米波长上有多少能量”，下标 $e$ 表示 energy</li>
+<li>$V(\lambda)$：CIE 明视觉视见函数，无量纲，峰值 1 在 555 nm，两端趋近 0</li>
+<li>$K_m \approx 683$ lm/W：最大光谱光视效能，把瓦特换算成流明的比例常数</li>
+<li>积分区间 380–780 nm：可见光范围，区间外 $V(\lambda) \approx 0$，贡献可忽略</li>
+</ul>
+<p>两个要点：</p>
+<ol>
+<li><strong>同一个辐射功率，不同波长换算出的流明数差很多。</strong> 1 W 的 555 nm 绿光 = 683 lm；1 W 的 450 nm 蓝光只有约 26 lm（$V(450) \approx 0.038$）。</li>
+<li><strong>暗视觉用另一条曲线。</strong> 暗视觉视见函数 $V'(\lambda)$ 峰值在 507 nm，这就是浦肯野效应（暗处蓝色显得更亮）的物理基础。</li>
+</ol>
+<blockquote>
+<p>$V(\lambda)$ 的数值表在 CIE 015 里，1 nm 间隔；工程上常用 5 nm 表。$\int V(\lambda)\,d\lambda \approx 106.9$ nm，这个数在算等能白的光视效能时会用到（1.3.7）。</p>
+</blockquote>
+<h4>1.3.2 六个光度学量</h4>
+<p>先看总表，再逐个展开。</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>英文</th>
+<th>符号</th>
+<th>公式</th>
+<th>单位</th>
+<th>光路位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>光通量</td>
+<td>luminous flux</td>
+<td>$\Phi_v$</td>
+<td>$K_m \int \Phi_e(\lambda) V(\lambda) d\lambda$</td>
+<td>lm</td>
+<td>穿过一个面，不分方向</td>
+</tr>
+<tr>
+<td>发光强度</td>
+<td>luminous intensity</td>
+<td>$I_v$</td>
+<td>$d\Phi_v / d\Omega$</td>
+<td>cd = lm/sr</td>
+<td>从光源射向某个方向</td>
+</tr>
+<tr>
+<td>照度</td>
+<td>illuminance</td>
+<td>$E_v$</td>
+<td>$d\Phi_v / dA$</td>
+<td>lx = lm/m²</td>
+<td>落到表面上（入射）</td>
+</tr>
+<tr>
+<td>光出射度</td>
+<td>luminous exitance</td>
+<td>$M_v$</td>
+<td>$d\Phi_v / dA$</td>
+<td>lm/m²</td>
+<td>从表面射向整个半球</td>
+</tr>
+<tr>
+<td>光亮度</td>
+<td>luminance</td>
+<td>$L_v$</td>
+<td>$d^2\Phi_v / (dA\cos\theta\, d\Omega)$</td>
+<td>cd/m² = nit</td>
+<td>沿某个方向离开（或到达）某点</td>
+</tr>
+<tr>
+<td>反射率</td>
+<td>reflectance</td>
+<td>$\rho$</td>
+<td>$\Phi_{\text{反射}} / \Phi_{\text{入射}}$</td>
+<td>无量纲 0–1</td>
+<td>表面把入射光反射回去的比例</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>这六个量的单位与辐射度学的 W、W/sr、W/m²、W/(sr·m²) 是<strong>一一对应</strong>的：把 $\Phi_v$ 换成 $\Phi_e$、把 lm 换成 W，公式一字不改。对应规则见 1.3.6，它们在渲染管线里怎么串起来见 1.7。</p>
+</blockquote>
+<p class="label"><strong>（1）光通量 $\Phi_v$</strong></p>
+<p>$$
+\Phi_v = K_m \int_{380}^{780} \Phi_e(\lambda)\, V(\lambda)\, d\lambda \quad [\mathrm{lm}]
+$$</p>
+<ul>
+<li>$\Phi_v$：光通量，单位流明（lm），描述“这个光源总共发出多少<strong>人眼能看见</strong>的光”</li>
+<li>$\Phi_e(\lambda)$：光谱辐射通量，单位 W/nm，是纯物理量</li>
+<li>$V(\lambda)$：视见函数，把“能量”折算成“视觉当量”</li>
+<li>$K_m = 683$ lm/W：换算常数</li>
+<li>实例：60 W 白炽灯约 800 lm；9 W LED 灯泡同样 800 lm；投影仪标称 3000 lm；蜡烛约 12 lm</li>
+<li>注意：$\Phi_v$ 与面积、方向都无关，所以它<strong>不是</strong>“亮度”</li>
+</ul>
+<p class="label"><strong>（2）发光强度 $I_v$</strong></p>
+<p>$$
+I_v = \frac{d\Phi_v}{d\Omega} \quad [\mathrm{cd} = \mathrm{lm/sr}]
+$$</p>
+<ul>
+<li>$I_v$：发光强度，单位坎德拉（cd）</li>
+<li>$d\Phi_v$：在某个方向上、立体角 $d\Omega$ 内发出的光通量</li>
+<li>$d\Omega$：立体角元，单位球面度（sr）；整个球面是 $4\pi$ sr</li>
+<li>实例：蜡烛约 1 cd（“1 烛光”的由来）；5 mm 指示 LED 约几十 mcd 到几 cd；手电筒轴向约 $10^4$ cd</li>
+<li>关键：$I_v$ 是<strong>光源</strong>的属性，<strong>与距离无关</strong>。同一个手电筒，在 1 m 和 10 m 处 $I_v$ 都是 $10^4$ cd，变的是照度</li>
+<li>各向同性光源：$I_v = \Phi_v / (4\pi)$</li>
+</ul>
+<p class="label"><strong>（3）照度 $E_v$</strong></p>
+<p>$$
+E_v = \frac{d\Phi_v}{dA} \quad [\mathrm{lx} = \mathrm{lm/m^2}]
+$$</p>
+<ul>
+<li>$E_v$：照度，单位勒克斯（lx）</li>
+<li>$d\Phi_v$：<strong>入射到</strong>面元 $dA$ 上的光通量</li>
+<li>$dA$：面元面积，单位 m²</li>
+<li>实例：晴天户外 $10^5$ lx；阴天 $10^3$–$10^4$ lx；办公室 500 lx；满月夜 0.25 lx；星光夜 0.001 lx</li>
+<li>关键：$E_v$ 是<strong>被照表面</strong>的属性，<strong>随距离平方衰减</strong></li>
+<li>点光源垂直照射时：$E_v = I_v / d^2$；斜射时再乘 $\cos\theta$</li>
+</ul>
+<p class="label"><strong>（4）光出射度 $M_v$</strong></p>
+<p>$$
+M_v = \frac{d\Phi_v}{dA} \quad [\mathrm{lm/m^2}]
+$$</p>
+<ul>
+<li>$M_v$：光出射度，单位 lm/m²</li>
+<li>$d\Phi_v$：<strong>离开</strong>面元、射向整个半球空间的总光通量</li>
+<li>$dA$：面元面积</li>
+<li>实例：白纸在 500 lx 下约 400 lm/m²；LED 面板每平方米出射的光通量</li>
+<li>关键：与 $E_v$ <strong>同量纲但方向相反</strong>——$E_v$ 是“进来的”，$M_v$ 是“出去的总和”</li>
+<li>朗伯面：$M_v = \rho E_v$（反射）或 $M_v = \tau E_v$（透射）</li>
+</ul>
+<p class="label"><strong>（5）光亮度 $L_v$</strong></p>
+<p>$$
+L_v = \frac{d^2\Phi_v}{dA \cos\theta \, d\Omega} \quad [\mathrm{cd/m^2} = \mathrm{nit}]
+$$</p>
+<ul>
+<li>$L_v$：光亮度，单位 cd/m²，工程上也叫 nit</li>
+<li>$d^2\Phi_v$：沿给定方向、在立体角 $d\Omega$ 内、穿过面元 $dA$ 的光通量</li>
+<li>$dA$：面元面积</li>
+<li>$\theta$：面元法线与观察方向的夹角</li>
+<li>$dA\cos\theta$：<strong>投影面积</strong>（projected area）——斜着看时“看起来”的面积变小</li>
+<li>$d\Omega$：观察方向上的立体角元</li>
+<li>等价写法：$L_v = dI_v / (dA\cos\theta)$，即“单位投影面积上的发光强度”</li>
+<li>实例：显示器白 200–300 nit；白纸在 500 lx 下约 127 cd/m²；太阳表面 $1.6\times10^9$ cd/m²；夜空约 $10^{-4}$ cd/m²</li>
+<li>关键性质：<strong>在无吸收、无散射的介质中，$L_v$ 沿光线传播方向不变</strong>。这就是为什么“远处的东西不会因为远而变暗”——变的是它在视网膜上成像的面积，不是 $L_v$</li>
+</ul>
+<p class="label"><strong>（6）反射率 $\rho$</strong></p>
+<p>$$
+\rho = \frac{\Phi_{\text{反射}}}{\Phi_{\text{入射}}} \quad [\text{无量纲}]
+$$</p>
+<ul>
+<li>$\rho$：反射率（reflectance），也叫反照率（albedo）</li>
+<li>$\Phi_{\text{反射}}$：被表面反射回去的光通量</li>
+<li>$\Phi_{\text{入射}}$：落到表面上的光通量</li>
+<li>实例：雪 0.9；白纸 0.8；中性灰卡 0.18；黑绒 0.04</li>
+<li>关键：$\rho$ <strong>不是光度量</strong>，没有 cd/m² 或 lx；它只是公式里的一个系数</li>
+</ul>
+<h4>1.3.3 公式链：从 Φ_v 一路推到 L_v</h4>
+<p>这五个量不是并列的，而是一条链。以“灯泡照桌子”为例，每一步都给出公式和逐项含义。</p>
+<p class="label"><strong>第一步：光源发出多少光</strong></p>
+<p>$$
+\Phi_v = 800\ \mathrm{lm}
+$$</p>
+<p>各向同性光源的发光强度：</p>
+<p>$$
+I_v = \frac{\Phi_v}{4\pi} = \frac{800}{4\pi} \approx 64\ \mathrm{cd}
+$$</p>
+<ul>
+<li>$4\pi$：整个球面的立体角（sr），因为光向所有方向均匀发出</li>
+<li>若灯罩把光聚向前方，则前方 $I_v$ 会远大于 64 cd，但总 $\Phi_v$ 不变</li>
+</ul>
+<p class="label"><strong>第二步：桌面收到多少光</strong></p>
+<p>$$
+E_v = \frac{I_v \cos\theta}{d^2}
+$$</p>
+<ul>
+<li>$E_v$：桌面照度（lx）</li>
+<li>$I_v$：光源在该方向的发光强度（cd）</li>
+<li>$\theta$：桌面法线与入射方向的夹角；垂直照射时 $\cos\theta = 1$</li>
+<li>$d$：光源到桌面的距离（m）</li>
+<li>$d^2$：平方反比律的来源——同样的光通量摊在越来越大的球面上</li>
+</ul>
+<p>假设灯罩把光聚到前方 $I_v = 100$ cd，代入 $d = 2$ m、垂直照射：</p>
+<p>$$
+E_v = \frac{100 \times 1}{2^2} = 25\ \mathrm{lx}
+$$</p>
+<p class="label"><strong>第三步：桌面反射出多少光</strong></p>
+<p>$$
+M_v = \rho E_v
+$$</p>
+<ul>
+<li>$M_v$：光出射度（lm/m²）</li>
+<li>$\rho$：桌面反射率，白纸 0.8</li>
+<li>$E_v$：照度（lx）</li>
+</ul>
+<p>$$
+M_v = 0.8 \times 25 = 20\ \mathrm{lm/m^2}
+$$</p>
+<p class="label"><strong>第四步：沿视线方向有多亮</strong></p>
+<p>朗伯面的关键关系：</p>
+<p>$$
+L_v = \frac{M_v}{\pi}
+$$</p>
+<p>为什么是 $\pi$ 而不是 $2\pi$？因为 $M_v$ 是<strong>所有方向</strong>的出射总和，而每个方向都要乘投影因子 $\cos\theta$：</p>
+<p>$$
+M_v = \int_{\text{半球}} L_v \cos\theta \, d\Omega
+= L_v \int_0^{2\pi}\!\!\int_0^{\pi/2} \cos\theta \sin\theta \, d\theta \, d\varphi
+= L_v \cdot 2\pi \cdot \frac{1}{2}
+= \pi L_v
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$M_v$：光出射度，半球内所有方向的出射光通量密度</li>
+<li>$L_v$：光亮度；朗伯面假设各方向 $L_v$ 相同，所以可以提到积分号外</li>
+<li>$\theta$：出射方向与法线的夹角</li>
+<li>$\cos\theta$：投影因子，斜方向的有效面积是 $dA\cos\theta$</li>
+<li>$d\Omega = \sin\theta \, d\theta \, d\varphi$：球坐标下的立体角元</li>
+<li>积分限 $\theta \in [0, \pi/2]$：只积半球（出射方向）；$\varphi \in [0, 2\pi]$：绕法线一圈</li>
+<li>内层积分 $\int_0^{\pi/2}\cos\theta\sin\theta\,d\theta = 1/2$；外层 $\int_0^{2\pi} d\varphi = 2\pi$</li>
+<li>结果 $\pi L_v$：所以 $L_v = M_v/\pi$</li>
+</ul>
+<p>代入：</p>
+<p>$$
+L_v = \frac{20}{\pi} \approx 6.4\ \mathrm{cd/m^2}
+$$</p>
+<p class="label"><strong>合并成一条公式：</strong></p>
+<p>$$
+L_v = \frac{\rho E_v}{\pi} = \frac{\rho I_v \cos\theta}{\pi d^2}
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$L_v$：观察方向上的光亮度（cd/m²）</li>
+<li>$\rho$：表面反射率（无量纲）</li>
+<li>$E_v$：表面照度（lx）</li>
+<li>$I_v$：光源发光强度（cd）</li>
+<li>$\theta$：表面法线与入射方向夹角</li>
+<li>$d$：光源到表面的距离（m）</li>
+<li>$\pi$：朗伯体半球积分的换算因子</li>
+</ul>
+<p>这条公式把“灯有多强”“离多远”“表面多白”“看起来多亮”串成了一条链。<strong>注意 $\rho$ 只出现在反射这一支</strong>：自发光面（灯、屏幕）和透射面（毛玻璃、雾）的 $L_v$ 不由 $\rho$ 决定。</p>
+<h4>1.3.4 每个量的实例：它说的是哪一段光路</h4>
+<p>同一个“光”，在光路的不同位置有不同的名字。先看位置，再看实例：</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>符号</th>
+<th>在光路的哪一段</th>
+<th>具体实例</th>
+<th>它<strong>不是</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>光通量</td>
+<td>$\Phi_v$</td>
+<td>穿过某个截面，不分方向</td>
+<td>60 W 白炽灯约 800 lm；9 W LED 灯泡同样 800 lm；投影仪标称 3000 lm；蜡烛约 12 lm</td>
+<td>不是“亮度”：与面积、方向都无关</td>
+</tr>
+<tr>
+<td>发光强度</td>
+<td>$I_v$</td>
+<td>从光源射向某个方向</td>
+<td>手电筒轴向约 $10^4$ cd；5 mm 指示 LED 约几十 mcd 到几 cd；蜡烛约 1 cd</td>
+<td>不是照度：它是<strong>光源</strong>的属性，与距离无关</td>
+</tr>
+<tr>
+<td>照度</td>
+<td>$E_v$</td>
+<td>落到表面上（入射）</td>
+<td>晴天户外 $10^5$ lx；办公室 500 lx；满月夜 0.25 lx；星光夜 0.001 lx</td>
+<td>不是光源发光强度：它随距离平方衰减</td>
+</tr>
+<tr>
+<td>光出射度</td>
+<td>$M_v$</td>
+<td>从表面射向整个半球</td>
+<td>白纸在 500 lx 下约 400 lm/m²；LED 面板每平方米出射的光通量</td>
+<td>不是亮度：它把半球所有方向加在一起，不分方向</td>
+</tr>
+<tr>
+<td>光亮度</td>
+<td>$L_v$</td>
+<td>沿某个方向离开（或到达）某点</td>
+<td>显示器白 200–300 nit；白纸在 500 lx 下约 127 cd/m²；太阳表面 $1.6\times10^9$ cd/m²；夜空约 $10^{-4}$ cd/m²</td>
+<td>不是反射率：自发光、反射、透射都贡献 $L_v$</td>
+</tr>
+<tr>
+<td>反射率</td>
+<td>$\rho$</td>
+<td>表面把入射光反射回去的比例</td>
+<td>雪 0.9；白纸 0.8；中性灰卡 0.18；黑绒 0.04</td>
+<td>不是光度量：无量纲，没有 cd/m² 或 lx</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一张 A4 白纸放在 500 lx 的办公室桌面上</strong>，六个量分别是多少：</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>计算</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>照度 $E_v$</td>
+<td>照度计读数</td>
+<td>500 lx</td>
+</tr>
+<tr>
+<td>落到纸上的光通量 $\Phi_v$</td>
+<td>$E_v \times A = 500 \times 0.0624\ \mathrm{m^2}$</td>
+<td>约 31 lm</td>
+</tr>
+<tr>
+<td>反射率 $\rho$</td>
+<td>白纸的物性</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>光出射度 $M_v$</td>
+<td>$\rho E_v = 0.8 \times 500$</td>
+<td>400 lm/m²</td>
+</tr>
+<tr>
+<td>光亮度 $L_v$</td>
+<td>$M_v/\pi = 400/\pi$</td>
+<td>约 127 cd/m²</td>
+</tr>
+<tr>
+<td>brightness</td>
+<td>主观，无法由上面任何一列算出</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>同一张纸换成黑绒（$\rho = 0.04$）：照度仍是 500 lx，$M_v$ 降到 20 lm/m²，$L_v$ 降到约 6.4 cd/m²。<strong>照度没变，光亮度变了</strong>——这就是 $\rho$ 在公式里的位置。</p>
+<h4>1.3.5 典型量级</h4>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>照度 $E_v$</th>
+<th>光亮度 $L_v$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>晴天正午户外</td>
+<td>约 100,000 lx</td>
+<td>白纸约 25,000 cd/m²</td>
+</tr>
+<tr>
+<td>阴天户外</td>
+<td>约 1,000–10,000 lx</td>
+<td>—</td>
+</tr>
+<tr>
+<td>办公室/教室</td>
+<td>约 300–500 lx</td>
+<td>白纸约 80–130 cd/m²</td>
+</tr>
+<tr>
+<td>家居客厅</td>
+<td>约 100–300 lx</td>
+<td>—</td>
+</tr>
+<tr>
+<td>满月夜</td>
+<td>约 0.1–1 lx</td>
+<td>—</td>
+</tr>
+<tr>
+<td>星光夜</td>
+<td>约 0.001 lx</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SDR 显示器白</td>
+<td>—</td>
+<td>80–300 cd/m²</td>
+</tr>
+<tr>
+<td>HDR 显示器峰值</td>
+<td>—</td>
+<td>1,000–4,000 cd/m²</td>
+</tr>
+<tr>
+<td>太阳表面</td>
+<td>—</td>
+<td>约 $1.6 \times 10^9$ cd/m²</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>白纸的数值按 $\rho = 0.8$、$L_v = \rho E_v/\pi$ 估算。数量级用来建立直觉即可，不同资料会有差异。</p>
+</blockquote>
+<h4>1.3.6 辐射度 ↔ 光度：单位是怎么一一对应的</h4>
+<blockquote>
+<p><strong>一句话回答</strong>：1.3.2 的六个公式是“光度学版”，把 $\Phi_v$ 换成 $\Phi_e$、lm 换成 W 就得到辐射度学版；<strong>W/m² 对应的是 $E_e$（辐照度），它的光度学孪生是 lx</strong>；W/(sr·m²) 对应 $L_e$，孪生是 cd/m²。两套单位只差一次 $K_m\int V\,d\lambda$ 加权，几何部分（sr、m²）完全相同。</p>
+</blockquote>
+<p class="label"><strong>（1）一条规则：W → lm，sr 和 m² 原样保留</strong></p>
+<p>$$
+X_v = K_m \int_{380}^{780} X_{e,\lambda}(\lambda)\, V(\lambda)\, d\lambda
+\quad\Longleftrightarrow\quad
+\text{单位里把 W 换成 lm，sr 与 m}^2 \text{ 不动}
+$$</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>辐射度学符号</th>
+<th>辐射度学单位</th>
+<th>光度学符号</th>
+<th>光度学单位</th>
+<th>换算</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射能 / 光能</td>
+<td>$Q_e$</td>
+<td>J</td>
+<td>$Q_v$</td>
+<td>lm·s</td>
+<td>$Q_v = K_m\int Q_{e,\lambda}V\,d\lambda$</td>
+</tr>
+<tr>
+<td>辐射通量 / 光通量</td>
+<td>$\Phi_e$</td>
+<td>W</td>
+<td>$\Phi_v$</td>
+<td>lm</td>
+<td>$K_m\int\Phi_{e,\lambda}V\,d\lambda$</td>
+</tr>
+<tr>
+<td>辐射强度 / 发光强度</td>
+<td>$I_e$</td>
+<td>W/sr</td>
+<td>$I_v$</td>
+<td>cd = lm/sr</td>
+<td>$K_m\int I_{e,\lambda}V\,d\lambda$</td>
+</tr>
+<tr>
+<td>辐照度 / 照度</td>
+<td>$E_e$</td>
+<td>W/m²</td>
+<td>$E_v$</td>
+<td>lx = lm/m²</td>
+<td>$K_m\int E_{e,\lambda}V\,d\lambda$</td>
+</tr>
+<tr>
+<td>辐射出射度 / 光出射度</td>
+<td>$M_e$</td>
+<td>W/m²</td>
+<td>$M_v$</td>
+<td>lm/m²</td>
+<td>$K_m\int M_{e,\lambda}V\,d\lambda$</td>
+</tr>
+<tr>
+<td>辐射亮度 / 光亮度</td>
+<td>$L_e$</td>
+<td>W/(sr·m²)</td>
+<td>$L_v$</td>
+<td>cd/m²</td>
+<td>$K_m\int L_{e,\lambda}V\,d\lambda$</td>
+</tr>
+<tr>
+<td>光谱辐射亮度</td>
+<td>$L_{e,\lambda}$</td>
+<td>W/(sr·m²·nm)</td>
+<td>—</td>
+<td>—</td>
+<td>被积函数，不单独换算</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键一句</strong>：<strong>W/m² 是 $E_e$ 的单位，它的光度学对应物是 lx；W/(sr·m²) 是 $L_e$ 的单位，对应物是 cd/m²。</strong> 所以 1.3.2 里 $E_v = d\Phi_v/dA$ 那条公式，把 $v$ 换成 $e$、lm 换成 W，就是 $E_e = d\Phi_e/dA$ [W/m²]——<strong>同一个公式，两套单位</strong>。</p>
+<p class="label"><strong>（2）sr 是两套系统里唯一“藏起来”的量纲</strong></p>
+<p>$$
+1\ \mathrm{lx} = 1\ \frac{\mathrm{lm}}{\mathrm{m^2}} = 1\ \frac{\mathrm{cd\cdot sr}}{\mathrm{m^2}},
+\qquad
+1\ \frac{\mathrm{cd}}{\mathrm{m^2}} = 1\ \frac{\mathrm{lx}}{\mathrm{sr}}
+$$</p>
+<ul>
+<li>由 $1\ \mathrm{cd} = 1\ \mathrm{lm/sr}$ 得 $1\ \mathrm{lm} = 1\ \mathrm{cd\cdot sr}$</li>
+<li>所以 lx 与 cd/m² <strong>只差一个 sr</strong>：前者是“每平方米收到多少”，后者是“每平方米每球面度发出多少”</li>
+<li>辐射度学那边完全一样：W/m² 与 W/(sr·m²) 也只差一个 sr</li>
+</ul>
+<p>这就是 1.3.3 里 $L_v = M_v/\pi$ 那个 $\pi$ 的来源——半球上 $\int\cos\theta\,d\omega$ 正好等于 $\pi$ <strong>球面度</strong>：</p>
+<p>$$
+\int_{\text{半球}}\cos\theta\,d\omega
+= \int_0^{2\pi}\!\!\int_0^{\pi/2}\cos\theta\,\sin\theta\,d\theta\,d\varphi
+= \pi\ \mathrm{sr}
+$$</p>
+<ul>
+<li>$\theta$：与表面法线的夹角</li>
+<li>$\varphi$：方位角</li>
+<li>$\sin\theta\,d\theta\,d\varphi$：球坐标下的立体角元</li>
+<li>结果 $\pi$ 的量纲是 sr，不是无量纲的 3.14——<strong>“除以 $\pi$”就是“除以 $\pi$ 球面度”</strong></li>
+</ul>
+<p class="label"><strong>（3）683 lm/W 只在 555 nm 成立</strong></p>
+<table>
+<thead>
+<tr>
+<th>波长</th>
+<th>$V(\lambda)$</th>
+<th>1 W 等于多少 lm</th>
+<th>直观</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>380 nm</td>
+<td>0.00004</td>
+<td>0.03 lm</td>
+<td>几乎看不见</td>
+</tr>
+<tr>
+<td>450 nm</td>
+<td>0.038</td>
+<td>26 lm</td>
+<td>深蓝，很暗</td>
+</tr>
+<tr>
+<td>500 nm</td>
+<td>0.323</td>
+<td>221 lm</td>
+<td>青绿</td>
+</tr>
+<tr>
+<td>555 nm</td>
+<td>1.000</td>
+<td><strong>683 lm</strong></td>
+<td>峰值，定义点</td>
+</tr>
+<tr>
+<td>600 nm</td>
+<td>0.631</td>
+<td>431 lm</td>
+<td>橙</td>
+</tr>
+<tr>
+<td>650 nm</td>
+<td>0.107</td>
+<td>73 lm</td>
+<td>红，偏暗</td>
+</tr>
+<tr>
+<td>780 nm</td>
+<td>≈0</td>
+<td>≈0 lm</td>
+<td>几乎看不见</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>所以“1 W = 683 lm”这句话<strong>只在 555 nm 单色光下成立</strong>。对白光、对太阳、对屏幕，这个系数都要按光谱重新算。</p>
+</blockquote>
+<p class="label"><strong>（4）数值例子：同一张白纸，两套单位</strong></p>
+<p>一盏 $\eta_v \approx 300$ lm/W 的灯照在白纸（$\rho = 0.8$）上，照度 500 lx：</p>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>辐射度学</th>
+<th>光度学</th>
+<th>比值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入射</td>
+<td>$E_e = 1.66$ W/m²</td>
+<td>$E_v = 500$ lx</td>
+<td>301 lm/W</td>
+</tr>
+<tr>
+<td>出射（$\rho = 0.8$）</td>
+<td>$M_e = 1.33$ W/m²</td>
+<td>$M_v = 400$ lm/m²</td>
+<td>301 lm/W</td>
+</tr>
+<tr>
+<td>沿视线</td>
+<td>$L_e = 0.42$ W/(sr·m²)</td>
+<td>$L_v = 127$ cd/m²</td>
+<td>302 lm/W</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>三个比值相等，都等于这盏灯的 $\eta_v$</li>
+<li>换一盏灯，三个比值<strong>同时</strong>变；同一盏灯下，它们<strong>永远相等</strong></li>
+<li>这就是“辐射度 → 光度”的全部内容：<strong>一个只与光谱有关、与几何无关的常数</strong></li>
+</ul>
+<h4>1.3.7 光视效能：把整段光谱折成一个数</h4>
+<p class="label"><strong>（1）把整段光谱折成一个数：光视效能</strong></p>
+<p>$$
+\eta_v = \frac{\Phi_v}{\Phi_e}
+= \frac{K_m \int \Phi_{e,\lambda} V(\lambda)\, d\lambda}{\int \Phi_{e,\lambda}\, d\lambda}
+\quad [\mathrm{lm/W}]
+$$</p>
+<ul>
+<li>$\eta_v$：辐射的光视效能（luminous efficacy of radiation, LER）</li>
+<li>分子：加权后的光通量（lm）</li>
+<li>分母：不加权的总辐射通量（W），<strong>包括红外和紫外</strong></li>
+<li>取值范围：0（纯红外/紫外）到 683（555 nm 单色）</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>光源</th>
+<th>$\eta_v$</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>555 nm 单色光</td>
+<td>683 lm/W</td>
+<td>理论上限</td>
+</tr>
+<tr>
+<td>白光 LED</td>
+<td>250–300 lm/W</td>
+<td>光谱集中在可见区</td>
+</tr>
+<tr>
+<td>D65 日光</td>
+<td>约 203 lm/W</td>
+<td>标准日光光谱</td>
+</tr>
+<tr>
+<td>等能白（380–780 nm 均匀）</td>
+<td>约 182 lm/W</td>
+<td>$683 \times 106.9/400$</td>
+</tr>
+<tr>
+<td>太阳（AM1.5，含红外）</td>
+<td>约 100 lm/W</td>
+<td>1000 W/m² ↔ 约 100,000 lx</td>
+</tr>
+<tr>
+<td>白炽灯</td>
+<td>约 15 lm/W</td>
+<td>大部分功率变成红外</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>注意区分两个“光效”：$\eta_v$ 的分母是<strong>辐射功率</strong>（W）；灯具标称的 lm/W 分母是<strong>输入电功率</strong>。白炽灯两者都约 15（电几乎全变成辐射）；LED 电气光效约 90–150 lm/W，而辐射光视效能约 250–300 lm/W，差额是发热。</p>
+</blockquote>
+<h3>1.4 色度学：只关心“什么颜色”的“光”</h3>
+<p>辐射度学和光度学都只给<strong>一个数</strong>：有多少能量、人眼觉得有多少光。但颜色至少需要<strong>三个数</strong>——因为人眼有三种锥细胞。色度学（colorimetry）就是把这“三个数”标准化下来的学科。</p>
+<h4>1.4.1 三刺激值与颜色匹配函数</h4>
+<p>CIE 定义了三刺激值：</p>
+<p>$$
+X = \int S(\lambda)\bar{x}(\lambda)\,d\lambda,\quad
+Y = \int S(\lambda)\bar{y}(\lambda)\,d\lambda,\quad
+Z = \int S(\lambda)\bar{z}(\lambda)\,d\lambda
+$$</p>
+<ul>
+<li>$S(\lambda)$：光谱功率分布（SPD），单位 W/nm（绝对标定）或相对值</li>
+<li>$\bar{x}(\lambda),\bar{y}(\lambda),\bar{z}(\lambda)$：CIE 1931 颜色匹配函数（CMF），无量纲</li>
+<li>$X,Y,Z$：三刺激值</li>
+</ul>
+<p><strong>关键设计</strong>：CIE 特意让 $\bar{y}(\lambda)$ <strong>等于明视觉视见函数 $V(\lambda)$</strong>。于是：</p>
+<p>$$
+Y = \int S(\lambda)\,V(\lambda)\,d\lambda = \frac{\Phi_v}{K_m}
+$$</p>
+<p>也就是说，<strong>$Y$ 就是光度学量</strong>（差一个 $K_m$ 常数）。这是三门学科之间最重要的一条缝——光度学从这条缝钻进了色度学。</p>
+<p>实际计算时积分变成求和：</p>
+<p>$$
+X \approx \sum_i S(\lambda_i)\,\bar{x}(\lambda_i)\,\Delta\lambda
+$$</p>
+<ul>
+<li>$\lambda_i$：第 $i$ 个采样波长</li>
+<li>$\Delta\lambda$：采样间隔（nm），1–5 nm 是常见工程精度</li>
+<li>采样越密越准，但 5 nm 已经够用</li>
+</ul>
+<h4>1.4.2 XYZ 与色度图</h4>
+<p>$X,Y,Z$ 三个数里，<strong>$Y$ 管亮度，$X$ 和 $Z$ 管颜色</strong>。把亮度除掉，就得到纯色度坐标：</p>
+<p>$$
+x = \frac{X}{X+Y+Z},\qquad
+y = \frac{Y}{X+Y+Z},\qquad
+z = 1 - x - y
+$$</p>
+<ul>
+<li>$x,y$：色度坐标，无量纲，$x+y+z=1$</li>
+<li>因为 $z$ 可以由 $x,y$ 算出，所以<strong>颜色只需要两个数 $(x,y)$</strong></li>
+<li>加上亮度 $Y$，就是完整的 $(x,y,Y)$ 表示，即 <strong>xyY</strong></li>
+</ul>
+<p>CIE 1931 色度图就是把所有 $(x,y)$ 画在一张平面图上：马蹄形边界是单色光轨迹，内部是各种混合色，白点在中间。</p>
+<p><strong>白点</strong>：$(x,y)$ 相同的两个颜色，色相和饱和度相同，只有亮度可能不同。所以“白色”也需要定义——D65 是 $(0.3127, 0.3290)$，A 光源是 $(0.4476, 0.4074)$。</p>
+<h4>1.4.3 色度学没有单位</h4>
+<p>这是三门学科里最容易搞混的一点：</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>单位</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$X, Y, Z$</td>
+<td><strong>无量纲</strong></td>
+<td>严格说是“相对值”；只有 $S(\lambda)$ 用绝对单位（W/nm）时，$Y$ 才能换算成 cd/m²</td>
+</tr>
+<tr>
+<td>$x, y$</td>
+<td><strong>无量纲</strong></td>
+<td>纯比值，$x+y+z=1$</td>
+</tr>
+<tr>
+<td>$L^*$、$a^*$、$b^*$</td>
+<td><strong>无量纲</strong></td>
+<td>Lab 的坐标，$L^*$ 取 0–100</td>
+</tr>
+<tr>
+<td>$C^*$、$h_{ab}$</td>
+<td>无量纲 / 度</td>
+<td>彩度、色相角</td>
+</tr>
+</tbody>
+</table>
+<p>对比一下：</p>
+<ul>
+<li>辐射度学：$L_e$ 的单位是 W/(sr·m²)，<strong>有绝对物理意义</strong></li>
+<li>光度学：$L_v$ 的单位是 cd/m²，<strong>有绝对视觉意义</strong></li>
+<li>色度学：$X,Y,Z$ 是<strong>相对值</strong>，只有比值有意义</li>
+</ul>
+<p>所以“这个颜色有多少 XYZ”这句话本身不完整——必须说明 $S(\lambda)$ 的归一化方式（通常归一化到 $Y=100$ 或 $Y=1$）。</p>
+<h4>1.4.4 色度学与光度学的分工</h4>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>光度学</th>
+<th>色度学</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>回答</td>
+<td>有多少光</td>
+<td>什么颜色</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>1 个数</td>
+<td>3 个数（2 色度 + 1 亮度）</td>
+</tr>
+<tr>
+<td>单位</td>
+<td>lm 系</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>加权函数</td>
+<td>$V(\lambda)$</td>
+<td>$\bar{x},\bar{y},\bar{z}$</td>
+</tr>
+<tr>
+<td>与另一门的关系</td>
+<td>$Y = \Phi_v/K_m$</td>
+<td>用 $V$ 当 $\bar{y}$</td>
+</tr>
+</tbody>
+</table>
+<p>一句话：<strong>光度学是色度学的一个分量</strong>。XYZ 里的 $Y$ 就是光度学量，$X$ 和 $Z$ 是色度学为了凑成三维而补上的两个正交方向。</p>
+<blockquote>
+<p>详细推导（三刺激假设、锥细胞、CMF 的来历）见第 3 章；XYZ 作为颜色空间的完整讨论见第 9 章。</p>
+</blockquote>
+<h3>1.5 三者的关系：同一束光，三个问题</h3>
+<h4>1.5.1 一条链：辐射度 → 光度 → 色度</h4>
+<pre class="mermaid">graph TD
+    S[&quot;光谱功率分布 S(λ)&lt;br/&gt;单位 W/nm&quot;] --&gt; R[&quot;辐射度学&lt;br/&gt;∫S dλ → Φ_e [W]&quot;]
+    S --&gt; P[&quot;光度学&lt;br/&gt;K_m∫S·V dλ → Φ_v [lm]&quot;]
+    S --&gt; C[&quot;色度学&lt;br/&gt;∫S·x̄ dλ → X&lt;br/&gt;∫S·ȳ dλ → Y&lt;br/&gt;∫S·z̄ dλ → Z&quot;]
+    R --&gt;|&quot;× η_v&quot;| P
+    P --&gt;|&quot;Y = Φ_v / K_m&quot;| C
+    C --&gt;|&quot;x, y&quot;| XY[&quot;色度坐标 (x, y)&quot;]
+    C --&gt;|&quot;Y&quot;| LUM[&quot;亮度 Y&quot;]
+</pre>
+<p>三条路径的<strong>输入是同一个 $S(\lambda)$</strong>，区别只在加权函数：</p>
+<table>
+<thead>
+<tr>
+<th>学科</th>
+<th>加权函数</th>
+<th>输出</th>
+<th>单位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射度学</td>
+<td>1（不加权）</td>
+<td>$\Phi_e$</td>
+<td>W</td>
+</tr>
+<tr>
+<td>光度学</td>
+<td>$V(\lambda)$</td>
+<td>$\Phi_v$</td>
+<td>lm</td>
+</tr>
+<tr>
+<td>色度学</td>
+<td>$\bar{x},\bar{y},\bar{z}$</td>
+<td>$X,Y,Z$</td>
+<td>无量纲</td>
+</tr>
+</tbody>
+</table>
+<h4>1.5.2 三个学科各自回答什么</h4>
+<table>
+<thead>
+<tr>
+<th>学科</th>
+<th>回答的问题</th>
+<th>典型量</th>
+<th>单位</th>
+<th>维数</th>
+<th>依赖观察者吗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射度学</td>
+<td>有多少能量</td>
+<td>$\Phi_e, E_e, L_e$</td>
+<td>W 系</td>
+<td>1</td>
+<td>否</td>
+</tr>
+<tr>
+<td>光度学</td>
+<td>人眼觉得有多少光</td>
+<td>$\Phi_v, E_v, L_v$</td>
+<td>lm 系</td>
+<td>1</td>
+<td>只依赖标准观察者 $V(\lambda)$</td>
+</tr>
+<tr>
+<td>色度学</td>
+<td>是什么颜色</td>
+<td>$X,Y,Z$ / $x,y$</td>
+<td>无量纲</td>
+<td>3（2 色度 + 1 亮度）</td>
+<td>只依赖标准观察者 CMF</td>
+</tr>
+</tbody>
+</table>
+<p>三句话记住：</p>
+<ul>
+<li><strong>辐射度学</strong>：物理学家关心，与观察者无关</li>
+<li><strong>光度学</strong>：照明工程师关心，只关心“够不够亮”</li>
+<li><strong>色度学</strong>：色彩科学家关心，只关心“是什么颜色”</li>
+</ul>
+<h4>1.5.3 为什么 XYZ 的三个分量来自三门学科</h4>
+<p>这是本章最重要的一条缝：</p>
+<table>
+<thead>
+<tr>
+<th>XYZ 的分量</th>
+<th>来自哪门学科</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$Y$</td>
+<td><strong>光度学</strong></td>
+<td>$\bar{y}(\lambda) \equiv V(\lambda)$，所以 $Y = \Phi_v/K_m$</td>
+</tr>
+<tr>
+<td>$X, Z$</td>
+<td><strong>色度学</strong></td>
+<td>为了把“颜色”补成三维而构造的两个正交方向</td>
+</tr>
+<tr>
+<td>被积函数 $S(\lambda)$ 的绝对标定</td>
+<td><strong>辐射度学</strong></td>
+<td>只有 $S$ 用 W/nm 时，$Y$ 才能换算成 cd/m²</td>
+</tr>
+</tbody>
+</table>
+<p>所以：</p>
+<p>$$
+\underbrace{X,Y,Z}_{\text{色度学坐标}}
+= \underbrace{\int}_{\text{色度学}}
+\underbrace{S(\lambda)}_{\text{辐射度学标定}}
+\underbrace{\bar{x},\bar{y},\bar{z}}_{\bar{y} = V \text{ 来自光度学}}
+$$</p>
+<p><strong>这就是为什么几乎所有颜色空间的“亮度轴”都要回到 XYZ 的 $Y$</strong>：Lab 的 $L^*$ 是 $f(Y/Y_n)$，YCbCr 的 $Y'$ 是伽马编码后的 $R',G',B'$ 按 luma 系数加权，WCAG 的 relative luminance 就是 $Y$。它们都在借用光度学那条缝。</p>
+<h4>1.5.4 三层单位：辐射度 / 光度 / 感知</h4>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>代表量</th>
+<th>单位</th>
+<th>与上一层的关系</th>
+<th>依赖观察者状态吗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射度学</td>
+<td>$L_e$、$E_e$、$\Phi_e$</td>
+<td>W 系</td>
+<td>—</td>
+<td>否</td>
+</tr>
+<tr>
+<td>光度学</td>
+<td>$L_v$、$E_v$、$\Phi_v$</td>
+<td>lm 系</td>
+<td><strong>线性积分</strong> $K_m\int V\,d\lambda$</td>
+<td>只依赖“标准观察者”$V(\lambda)$</td>
+</tr>
+<tr>
+<td>感知</td>
+<td>brightness、lightness</td>
+<td>无</td>
+<td><strong>无闭式公式</strong></td>
+<td>是（适应、背景、色度、面积、时间）</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（1）第一层到第二层：线性，但不可逆</strong></p>
+<ul>
+<li>正向：$X_v = K_m\int X_{e,\lambda}V\,d\lambda$，一个线性泛函</li>
+<li>反向：<strong>不可逆</strong>。同一个 $L_v$ 可以由无数种光谱分布产生（同色异谱），所以从 cd/m² 回不到 W/(sr·m²)</li>
+<li>只有在<strong>已知光谱</strong>时才能反算；单色 555 nm 时系数是 683，其他波长各不相同</li>
+</ul>
+<p class="label"><strong>（2）第二层到第三层：非线性，也不可逆</strong></p>
+<p>没有公式。CIE 只给出了<strong>定义</strong>，不是定律：</p>
+<p>$$
+L^* = \begin{cases}
+116\,(Y/Y_n)^{1/3} - 16, &amp; Y/Y_n \gt 0.008856 \\[4pt]
+903.3\,(Y/Y_n), &amp; \text{否则}
+\end{cases}
+$$</p>
+<ul>
+<li>$L^*$：CIE 1976 明度，0–100</li>
+<li>$Y$：相对亮度（0–1，已线性化）</li>
+<li>$Y_n$：同样照明下白的 $Y$</li>
+<li>立方根是<strong>人为选的</strong>，为了让 $L^*$ 在感知上均匀，不是从物理推出来的</li>
+<li>真正的 brightness 还要过 CIECAM02 那一套（1.10.4）</li>
+</ul>
+<p class="label"><strong>（3）同一个数，四种含义</strong></p>
+<table>
+<thead>
+<tr>
+<th>写法</th>
+<th>层</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$L_e = 100$ W/(sr·m²)</td>
+<td>辐射度</td>
+<td>每球面度每平方米 100 瓦</td>
+</tr>
+<tr>
+<td>$L_v = 100$ cd/m²</td>
+<td>光度</td>
+<td>标准观察者觉得相当于 100 坎德拉每平方米</td>
+</tr>
+<tr>
+<td>$L^* = 100$</td>
+<td>感知</td>
+<td>比同样照明下的白稍暗一点</td>
+</tr>
+<tr>
+<td>像素值 100</td>
+<td>信号</td>
+<td>编码后的数，与上面三者都没有固定关系</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（4）换算速查</strong></p>
+<table>
+<thead>
+<tr>
+<th>想知道</th>
+<th>公式</th>
+<th>需要知道</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W → lm</td>
+<td>$683\int\Phi_{e,\lambda}V\,d\lambda$</td>
+<td>光谱</td>
+</tr>
+<tr>
+<td>W/m² → lx</td>
+<td>$683\int E_{e,\lambda}V\,d\lambda$</td>
+<td>光谱</td>
+</tr>
+<tr>
+<td>W/(sr·m²) → cd/m²</td>
+<td>$683\int L_{e,\lambda}V\,d\lambda$</td>
+<td>光谱</td>
+</tr>
+<tr>
+<td>单色 555 nm 的 W → lm</td>
+<td>×683</td>
+<td>无</td>
+</tr>
+<tr>
+<td>白光的 W → lm</td>
+<td>×$\eta_v$（约 100–300）</td>
+<td>光源类型</td>
+</tr>
+<tr>
+<td>cd/m² → brightness</td>
+<td>无公式</td>
+<td>心理物理实验</td>
+</tr>
+<tr>
+<td>cd/m² → $L^*$</td>
+<td>先算 $Y$，再套立方根</td>
+<td>白点 $Y_n$</td>
+</tr>
+</tbody>
+</table>
+<h3>1.6 与《Light and Color》的对照：覆盖了什么、缺了什么</h3>
+<p>手边这份《Light and Color》（Andy Chish，2022，5 页）是“从光到颜色”的提纲，主干是<strong>辐射度学 → 光度学 → 色度学</strong>。它和本文档的关系是：<strong>主干重合，但停在色度学门口</strong>。</p>
+<p class="label"><strong>（1）它讲了什么，对应本文档哪一节</strong></p>
+<table>
+<thead>
+<tr>
+<th>它的内容</th>
+<th>页</th>
+<th>本文档对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射度学五个量（Q、Φ、E、I、L）与单位</td>
+<td>1–2</td>
+<td>1.2.1、1.12.1</td>
+</tr>
+<tr>
+<td>$E = \Phi/A = \Phi/(4\pi r^2)$</td>
+<td>1</td>
+<td>1.2.3 第二步、1.8.1</td>
+</tr>
+<tr>
+<td>直射与斜射（$\cos\theta$）</td>
+<td>2</td>
+<td>1.2.3 第二步</td>
+</tr>
+<tr>
+<td>立体角与 $I = \Phi/(4\pi)$</td>
+<td>2</td>
+<td>1.2.2（1）、1.3.2（2）</td>
+</tr>
+<tr>
+<td>$L = d^2\Phi/(dA\,d\omega)$</td>
+<td>2</td>
+<td>1.2.1（6）、1.12.1</td>
+</tr>
+<tr>
+<td>SPD 与 XYZ 三元组</td>
+<td>3</td>
+<td>1.4.1、3.1、3.3、9.1</td>
+</tr>
+<tr>
+<td>光度学与 CIE 视见曲线</td>
+<td>3</td>
+<td>1.3.1</td>
+</tr>
+<tr>
+<td>辐射/光度单位对照表</td>
+<td>3</td>
+<td>1.3.6（1）</td>
+</tr>
+<tr>
+<td>亮度实例（HDR、天空、灯泡、太阳）</td>
+<td>3</td>
+<td>1.3.5、1.12.6</td>
+</tr>
+<tr>
+<td>色度学、锥体响应、配色函数</td>
+<td>4</td>
+<td>1.4.1、3.2、3.3</td>
+</tr>
+<tr>
+<td>XYZ、色度坐标、CIE 1931</td>
+<td>4–5</td>
+<td>1.4.2、9.1、9.2.1</td>
+</tr>
+<tr>
+<td>sRGB / DCI-P3 / ACEScg</td>
+<td>5</td>
+<td>6、5.3.1、4.1.2（ACEScg 本文档未展开）</td>
+</tr>
+<tr>
+<td>XYZ ↔ RGB 矩阵</td>
+<td>5</td>
+<td>本文档只讲原理（5.2、9.4），未给具体矩阵</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（2）它简化或需要补充说明的地方</strong></p>
+<table>
+<thead>
+<tr>
+<th>它的写法</th>
+<th>问题</th>
+<th>正确写法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>“Photometry = Radiometric × CIE curve”</td>
+<td>量纲不对：W × 无量纲 = W，不是 lm；而且漏了积分</td>
+<td>$X_v = K_m\int X_{e,\lambda}V\,d\lambda$，$K_m = 683$ lm/W</td>
+</tr>
+<tr>
+<td>$E = \Phi/(4\pi r^2)$</td>
+<td>只对<strong>各向同性点光源</strong>成立</td>
+<td>一般式 $E = \int L\cos\theta\,d\omega$；点光源才是 $I\cos\theta/d^2$</td>
+</tr>
+<tr>
+<td>“60 瓦的灯泡亮度约为 12 万尼特”</td>
+<td>这是<strong>整个灯泡投影面积上的平均值</strong> $L = \Phi/(\pi A)$，不是灯丝亮度</td>
+<td>灯丝约 $2\times10^7$ cd/m²，磨砂外壳约 $2\times10^4$ cd/m²，差两个数量级</td>
+</tr>
+<tr>
+<td>“地平线上的太阳亮度为 60 万尼特”</td>
+<td>这是<strong>大气衰减后</strong>的值</td>
+<td>太阳光球 $1.6\times10^9$ cd/m²；地平线附近被消光降到 $10^5$–$10^6$</td>
+</tr>
+<tr>
+<td>“晴空的亮度约为 8000 尼特”</td>
+<td>天空亮度随天顶角变化很大</td>
+<td>天顶约 3000–5000 cd/m²，地平线附近可达 $10^4$</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（3）它没讲的部分</strong></p>
+<table>
+<thead>
+<tr>
+<th>缺的内容</th>
+<th>本文档在哪补</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>光出射度 $M_v$ 与反射率 $\rho$</td>
+<td>1.3.2（4）（6）、1.3.3</td>
+</tr>
+<tr>
+<td>$E = \int L\cos\theta\,d\omega$（radiance 积分成 irradiance）</td>
+<td>1.7（2）</td>
+</tr>
+<tr>
+<td>渲染方程、BRDF、能量守恒</td>
+<td>1.7（3）（4）</td>
+</tr>
+<tr>
+<td>radiance 沿光线不变</td>
+<td>1.12.2</td>
+</tr>
+<tr>
+<td>相机成像链（像面照度、曝光量、响应函数）</td>
+<td>1.7（6）、1.12.3</td>
+</tr>
+<tr>
+<td>感知层（brightness / lightness / 适应 / H-K 效应）</td>
+<td>1.10、1.11、1.12.4</td>
+</tr>
+<tr>
+<td>中文术语歧义（“亮度”对应八个英文词）</td>
+<td>1.14</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（4）结论</strong></p>
+<ul>
+<li>它把“辐射度 → 光度 → 色度”这条主干讲清楚了，<strong>作为提纲是合格的</strong></li>
+<li>但它停在色度学门口：<strong>渲染传输、成像、感知三层都没进去</strong></li>
+<li>本文档 1.2–1.13 正好补上这三层；1.3.6、1.5.4、1.7 补的是它最含糊的那一步——<strong>单位怎么从 W 走到 cd/m²</strong></li>
+</ul>
+<h3>1.7 从 W 到 cd/m²：全局渲染里的单位流水线</h3>
+<p>先纠正一个常见说法：渲染的起点<strong>不是</strong>“辐照度 W/m²”。起点是两样东西——光源的<strong>辐射通量 $\Phi_e$ [W]</strong>（或直接给辐射亮度），以及贯穿全程的<strong>辐射亮度 $L_e$ [W/(sr·m²)]</strong>。W/m² 是光线打到表面之后<strong>积分出来</strong>的中间量。</p>
+<p class="label"><strong>（1）为什么主角是 radiance 而不是 irradiance</strong></p>
+<ul>
+<li>radiance 沿光线不变（1.12.2），所以可以“带着它走”——光线追踪追的就是它</li>
+<li>irradiance 是“一个面上收到多少”，依赖整个半球，不能沿光线传递</li>
+<li>渲染方程两边都是 radiance，量纲自洽</li>
+</ul>
+<p class="label"><strong>（2）单位阶梯：哪个积分产生哪个单位</strong></p>
+<table>
+<thead>
+<tr>
+<th>从</th>
+<th>到</th>
+<th>积分</th>
+<th>单位演算</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$L_e$</td>
+<td>$E_e$</td>
+<td>$\int_\Omega L_e\cos\theta\,d\omega$</td>
+<td>W/(sr·m²) × sr = W/m²</td>
+</tr>
+<tr>
+<td>$L_e$</td>
+<td>$I_e$</td>
+<td>$\int_A L_e\cos\theta\,dA$</td>
+<td>W/(sr·m²) × m² = W/sr</td>
+</tr>
+<tr>
+<td>$L_e$</td>
+<td>$\Phi_e$</td>
+<td>$\iint L_e\cos\theta\,dA\,d\omega$</td>
+<td>W/(sr·m²) × m² × sr = W</td>
+</tr>
+<tr>
+<td>$E_e$</td>
+<td>$\Phi_e$</td>
+<td>$\int_A E_e\,dA$</td>
+<td>W/m² × m² = W</td>
+</tr>
+<tr>
+<td>$I_e$</td>
+<td>$\Phi_e$</td>
+<td>$\int_\Omega I_e\,d\omega$</td>
+<td>W/sr × sr = W</td>
+</tr>
+<tr>
+<td>$E_e$</td>
+<td>$L_e$</td>
+<td>$\div \pi$（朗伯面）</td>
+<td>W/m² ÷ sr = W/(sr·m²)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>这张表就是“单位怎么转换”的全部答案：<strong>sr 和 m² 在积分里进进出出，W 始终不变</strong>。光度学版把 W 换成 lm，其余一模一样。</p>
+</blockquote>
+<p class="label"><strong>（3）渲染方程与量纲自洽</strong></p>
+<p>$$
+L_o(x,\omega_o) = L_e(x,\omega_o) + \int_{\Omega^+} f_r(x,\omega_i,\omega_o)\, L_i(x,\omega_i)\, (\mathbf{n}\cdot\omega_i)\, d\omega_i
+$$</p>
+<ul>
+<li>$L_o$：出射辐射亮度，W/(sr·m²)</li>
+<li>$L_e$：自发光项，同单位</li>
+<li>$f_r$：BRDF，单位 <strong>1/sr</strong>——最容易被忽略的单位</li>
+<li>$L_i$：入射辐射亮度，W/(sr·m²)</li>
+<li>$\mathbf{n}\cdot\omega_i = \cos\theta_i$：投影因子，无量纲</li>
+<li>$d\omega_i$：立体角元，sr</li>
+<li>$\Omega^+$：法线所在的半球</li>
+</ul>
+<p>量纲检查：</p>
+<p>$$
+\frac{1}{\mathrm{sr}} \times \frac{\mathrm{W}}{\mathrm{sr\cdot m^2}} \times 1 \times \mathrm{sr}
+= \frac{\mathrm{W}}{\mathrm{sr\cdot m^2}}
+$$</p>
+<ul>
+<li>一个 sr 来自 $d\omega_i$，一个 sr 来自 $f_r$ 的分母，正好抵消</li>
+<li>所以 <strong>BRDF 的单位必须是 1/sr</strong>，否则渲染方程两边对不上</li>
+</ul>
+<p class="label"><strong>（4）朗伯面：$\pi$ 从哪来</strong></p>
+<p>$$
+f_r = \frac{\rho}{\pi}\ \left[\frac{1}{\mathrm{sr}}\right],
+\qquad
+L_o = \frac{\rho E}{\pi},
+\qquad
+M = \pi L_o
+$$</p>
+<ul>
+<li>$\rho$：反射率，无量纲</li>
+<li>$\pi$：半球上 $\int\cos\theta\,d\omega = \pi$ sr</li>
+<li>三个式子互为逆运算：$E \to L$ 除以 $\pi$，$L \to M$ 乘以 $\pi$</li>
+<li>能量守恒：$\int_\Omega f_r\cos\theta\,d\omega = \rho \le 1$</li>
+</ul>
+<p class="label"><strong>（5）光源的四种给法与单位</strong></p>
+<table>
+<thead>
+<tr>
+<th>光源类型</th>
+<th>渲染器里给什么</th>
+<th>单位</th>
+<th>怎么变成 radiance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>点光源</td>
+<td>总功率 $\Phi_e$</td>
+<td>W</td>
+<td>$I_e = \Phi_e/(4\pi)$，再 $E_e = I_e\cos\theta/d^2$</td>
+</tr>
+<tr>
+<td>聚光灯</td>
+<td>功率 + 配光曲线 $D(\omega)$</td>
+<td>W</td>
+<td>$I_e(\omega) = \Phi_e D(\omega)/(4\pi)$</td>
+</tr>
+<tr>
+<td>面光源</td>
+<td>辐射亮度 $L_e$</td>
+<td>W/(sr·m²)</td>
+<td>直接用；朗伯面 $L_e = \Phi_e/(A\pi)$</td>
+</tr>
+<tr>
+<td>环境贴图</td>
+<td>每个方向的 $L_e$</td>
+<td>W/(sr·m²)</td>
+<td>直接用</td>
+</tr>
+<tr>
+<td>太阳</td>
+<td>辐照度 $E_e$</td>
+<td>W/m²</td>
+<td>$L_e = E_e/\Omega_\odot$</td>
+</tr>
+</tbody>
+</table>
+<p>太阳那一行值得单独算一遍，因为它是“W/m² → W/(sr·m²)”最常用的换算：</p>
+<ul>
+<li>地面太阳辐照度 $E_e \approx 1000$ W/m²（AM1.5）</li>
+<li>太阳立体角 $\Omega_\odot = \pi(\theta/2)^2$，$\theta = 0.533° = 9.3\times10^{-3}$ rad，得 $\Omega_\odot \approx 6.8\times10^{-5}$ sr</li>
+<li>所以 $L_e = 1000/6.8\times10^{-5} \approx 1.5\times10^7$ W/(sr·m²)</li>
+<li>光度学版：$L_v \approx 1.6\times10^9$ cd/m²，乘回去 $1.6\times10^9 \times 6.8\times10^{-5} \approx 1.1\times10^5$ lx——正好是晴天户外照度</li>
+<li>两边的比值 $1.6\times10^9/1.5\times10^7 \approx 107$ lm/W，与 1.3.6 表里太阳的 $\eta_v \approx 100$ 一致</li>
+</ul>
+<p class="label"><strong>（6）完整流水线：从 800 lm 到像素值</strong></p>
+<pre class="mermaid">graph TD
+    P[&quot;灯泡 Φ_v = 800 lm&lt;br/&gt;η_v ≈ 300 lm/W&lt;br/&gt;Φ_e = 2.7 W&quot;] --&gt;|&quot;÷ 4π&quot;| INT[&quot;I_v = 64 cd&lt;br/&gt;I_e = 0.21 W/sr&quot;]
+    INT --&gt;|&quot;÷ d²，d = 0.357 m&quot;| E[&quot;E_v = 500 lx&lt;br/&gt;E_e = 1.66 W/m²&quot;]
+    E --&gt;|&quot;× ρ = 0.8&quot;| M[&quot;M_v = 400 lm/m²&lt;br/&gt;M_e = 1.33 W/m²&quot;]
+    M --&gt;|&quot;÷ π sr&quot;| L[&quot;L_v = 127 cd/m²&lt;br/&gt;L_e = 0.42 W/(sr·m²)&quot;]
+    L --&gt;|&quot;π/4 · T/N²&quot;| ES[&quot;像面照度 5.6 lx&quot;]
+    ES --&gt;|&quot;× t = 1/60 s&quot;| H[&quot;曝光量 0.094 lx·s&quot;]
+    H --&gt;|&quot;响应函数 g&quot;| DN[&quot;像素值 DN&quot;]
+</pre>
+<table>
+<thead>
+<tr>
+<th>步</th>
+<th>量</th>
+<th>辐射度学</th>
+<th>光度学</th>
+<th>公式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>光源总输出</td>
+<td>$\Phi_e = 2.7$ W</td>
+<td>$\Phi_v = 800$ lm</td>
+<td>$\Phi_e = \Phi_v/\eta_v$</td>
+</tr>
+<tr>
+<td>2</td>
+<td>朝某方向</td>
+<td>$I_e = 0.21$ W/sr</td>
+<td>$I_v = 64$ cd</td>
+<td>$I = \Phi/(4\pi)$</td>
+</tr>
+<tr>
+<td>3</td>
+<td>桌面收到</td>
+<td>$E_e = 1.66$ W/m²</td>
+<td>$E_v = 500$ lx</td>
+<td>$E = I/d^2$</td>
+</tr>
+<tr>
+<td>4</td>
+<td>纸面发出</td>
+<td>$M_e = 1.33$ W/m²</td>
+<td>$M_v = 400$ lm/m²</td>
+<td>$M = \rho E$</td>
+</tr>
+<tr>
+<td>5</td>
+<td>沿视线</td>
+<td>$L_e = 0.42$ W/(sr·m²)</td>
+<td>$L_v = 127$ cd/m²</td>
+<td>$L = M/\pi$</td>
+</tr>
+<tr>
+<td>6</td>
+<td>像面照度</td>
+<td>—</td>
+<td>$E_{v,\text{像}} = 5.6$ lx</td>
+<td>$\frac{\pi}{4}\frac{L_v}{N^2}T$</td>
+</tr>
+<tr>
+<td>7</td>
+<td>曝光量</td>
+<td>—</td>
+<td>$H_v = 0.094$ lx·s</td>
+<td>$H = E\,t$</td>
+</tr>
+<tr>
+<td>8</td>
+<td>像素值</td>
+<td>—</td>
+<td>DN</td>
+<td>$c = g(H)$</td>
+</tr>
+</tbody>
+</table>
+<p>第 6 步的符号：</p>
+<ul>
+<li>$N = 4$：光圈 f 数</li>
+<li>$T = 0.9$：镜头透过率</li>
+<li>$\pi/4$：出瞳立体角折出来的常数</li>
+<li>完整形式还要乘 $\cos^4\alpha$（$\alpha$ 是像点离轴角），这就是“四角变暗”的来源</li>
+</ul>
+<p>第 6、7 步可以用标准曝光方程反查，验证数字是否自洽：</p>
+<p>$$
+\frac{N^2}{t} = \frac{L_v S}{K}
+$$</p>
+<ul>
+<li>$N$：光圈 f 数</li>
+<li>$t$：曝光时间（s）</li>
+<li>$L_v$：被摄体光亮度（cd/m²）</li>
+<li>$S$：ISO 感光度</li>
+<li>$K \approx 12.5$：相机标定常数</li>
+</ul>
+<p>代入 $N = 4$、$t = 1/60$ s、$L_v = 127$ cd/m²：$S = 16 \times 60 \times 12.5/127 \approx 94$，正好是 ISO 100。<strong>这说明前面每一步的单位换算都没有错。</strong></p>
+<p class="label"><strong>（7）光度学在渲染里什么时候才出现</strong></p>
+<ul>
+<li>渲染内部：全程用辐射度学（W 系），因为要保证能量守恒和线性叠加</li>
+<li>光源标称：常给 lm（灯具）或 W（灯泡），需要 $\eta_v$ 换算</li>
+<li>显示端：屏幕给 cd/m²，人眼看的是这个</li>
+<li>中间不要来回换：每换一次都要知道光谱，而 RGB 渲染器里根本没有光谱</li>
+</ul>
+<blockquote>
+<p>这就是“基于物理的渲染”和“看起来对”的分界线：<strong>RGB 渲染器里没有 W，只有相对值</strong>；一旦要标定绝对亮度（HDR 显示、照明设计、相机仿真），就必须把 W 系补回来。</p>
+</blockquote>
+<h3>1.8 物理层（二）：三组最容易说错的对比</h3>
+<p>上一节把六个量摆开了，这一节专门处理<strong>最常被说混的三组</strong>。每组都按“错在哪 → 正确是什么 → 实例”三步走。</p>
+<h4>1.8.1 illuminance ≠ 光源的发光强度</h4>
+<p><strong>错在哪</strong>：把“照度”说成“光源有多亮”。这两个量分属光路的两端，一个是<strong>光源</strong>的属性，一个是<strong>被照表面</strong>的属性。</p>
+<p class="label"><strong>正确是什么：</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>发光强度 $I_v$</th>
+<th>照度 $E_v$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>属于谁</td>
+<td>光源</td>
+<td>被照表面</td>
+</tr>
+<tr>
+<td>定义</td>
+<td>单位立体角内的光通量</td>
+<td>单位面积上的入射光通量</td>
+</tr>
+<tr>
+<td>单位</td>
+<td>cd = lm/sr</td>
+<td>lx = lm/m²</td>
+</tr>
+<tr>
+<td>随距离变吗</td>
+<td><strong>不变</strong></td>
+<td><strong>按 $1/d^2$ 衰减</strong></td>
+</tr>
+<tr>
+<td>测量仪器</td>
+<td>配光曲线测量仪</td>
+<td>照度计</td>
+</tr>
+</tbody>
+</table>
+<p>两者的桥梁：</p>
+<p>$$
+E_v = \frac{I_v \cos\theta}{d^2}
+$$</p>
+<ul>
+<li>$E_v$：被照表面的照度（lx）</li>
+<li>$I_v$：光源在该方向的发光强度（cd）</li>
+<li>$\theta$：表面法线与入射方向的夹角</li>
+<li>$d$：光源到表面的距离（m）</li>
+</ul>
+<p><strong>实例</strong>：同一个灯泡，$I_v = 100$ cd 固定不变，但桌面照度随距离迅速下降：</p>
+<table>
+<thead>
+<tr>
+<th>距离 $d$</th>
+<th>照度 $E_v = I_v/d^2$</th>
+<th>灯泡的 $I_v$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 m</td>
+<td>100 lx</td>
+<td>100 cd</td>
+</tr>
+<tr>
+<td>2 m</td>
+<td>25 lx</td>
+<td>100 cd</td>
+</tr>
+<tr>
+<td>3 m</td>
+<td>11 lx</td>
+<td>100 cd</td>
+</tr>
+</tbody>
+</table>
+<p>判断口诀：<strong>单位是 cd，说的是光源朝某方向有多强；单位是 lx，说的是某个面收到多少。</strong> 换灯泡会改 $I_v$，挪桌子只改 $E_v$。</p>
+<h4>1.8.2 luminance ≠ 反射率</h4>
+<p><strong>错在哪</strong>：把 luminance 说成“反射出来的光”，甚至等同于反射率。$L_v$ 有单位 cd/m²，$\rho$ 是无量纲比例，两者不是一回事；而且反射只是 $L_v$ 的三个来源之一。</p>
+<p><strong>正确是什么</strong>：$L_v$ 是“沿某方向、每单位投影面积、每单位立体角的光通量”，三个来源都算：</p>
+<table>
+<thead>
+<tr>
+<th>来源</th>
+<th>例子</th>
+<th>$L_v$ 由什么决定</th>
+<th>$\rho$ 起作用吗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自发光 emission</td>
+<td>LED、OLED 屏幕、灯丝、太阳</td>
+<td>驱动电流、温度、材料</td>
+<td>不起作用</td>
+</tr>
+<tr>
+<td>反射 reflection</td>
+<td>纸、墙、月球、桌面</td>
+<td>照度 × 反射率，再按方向分布</td>
+<td>起作用（朗伯面 $L_v = \rho E_v/\pi$）</td>
+</tr>
+<tr>
+<td>透射 transmission</td>
+<td>毛玻璃、雾、LCD 背光穿过面板</td>
+<td>背光亮度 × 透射率 $\tau$</td>
+<td>不起作用，用 $\tau$</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>实例：</strong></p>
+<ul>
+<li>手机屏幕在暗室里 $L_v = 300$ nit，此时环境照度接近 0，$\rho E_v/\pi \approx 0$——屏幕的 $L_v$ 完全来自自发光，与 $\rho$ 无关；</li>
+<li>同一块屏幕在阳光下，屏幕<strong>反射</strong>环境光又叠加了约 $1.6\times10^3$ cd/m² 的 $L_v$（按 $\rho\approx0.05$ 估算），这部分才与 $\rho$ 有关；</li>
+<li>磨砂玻璃后面的灯：$L_v$ 由背光亮度乘透射率 $\tau$ 决定，$\rho$ 完全用不上。</li>
+</ul>
+<p>所以：</p>
+<ul>
+<li>说“luminance 是反射的物理量”不准确——<strong>自发光面和透射面也有 luminance</strong>；</li>
+<li>说“luminance 就是反射率”更错——<strong>一个是 cd/m²，一个是 0–1 的比例</strong>；</li>
+<li>即使是反射面，$L_v$ 也不只由 $\rho$ 决定：镜面反射时 $L_v$ 强烈依赖观察方向，同一块玻璃换个角度看，$L_v$ 能差几个数量级。</li>
+</ul>
+<h4>1.8.3 “入射 / 出射”要说到具体是哪一段</h4>
+<p><strong>错在哪</strong>：用“入射/出射”两个字概括所有量。实际上只有 $E_v$、$M_v$、$L_v$ 能用这两个词粗略描述，$\Phi_v$ 和 $I_v$ 都不在表面上。</p>
+<p class="label"><strong>正确是什么：</strong></p>
+<table>
+<thead>
+<tr>
+<th>想说的话</th>
+<th>该用的量</th>
+<th>精确表述</th>
+<th>单位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>这个光源总共发了多少光</td>
+<td>$\Phi_v$</td>
+<td>光通量</td>
+<td>lm</td>
+</tr>
+<tr>
+<td>这个光源朝那个方向有多强</td>
+<td>$I_v$</td>
+<td>发光强度</td>
+<td>cd</td>
+</tr>
+<tr>
+<td>有多少光落到这个面上</td>
+<td>$E_v$</td>
+<td>照度</td>
+<td>lx</td>
+</tr>
+<tr>
+<td>这个面总共往外发了多少光</td>
+<td>$M_v$</td>
+<td>光出射度</td>
+<td>lm/m²</td>
+</tr>
+<tr>
+<td>这个面朝观察者方向有多亮</td>
+<td>$L_v$</td>
+<td>光亮度</td>
+<td>cd/m²</td>
+</tr>
+<tr>
+<td>这个面把入射光反射回多少比例</td>
+<td>$\rho$</td>
+<td>反射率</td>
+<td>无量纲</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实例</strong>：描述同一盏台灯照在书上，六句话对应六个量：</p>
+<ol>
+<li>“这盏灯总共发 800 lm” → $\Phi_v$</li>
+<li>“它朝桌面方向是 100 cd” → $I_v$</li>
+<li>“书页上收到 500 lx” → $E_v$</li>
+<li>“书页总共往外发 400 lm/m²” → $M_v$</li>
+<li>“书页朝我眼睛方向是 127 cd/m²” → $L_v$</li>
+<li>“书页反射了 80% 的入射光” → $\rho$</li>
+</ol>
+<blockquote>
+<p>记忆句：<strong>$\Phi$ 是总量，$I$ 朝方向，$E$ 落上来，$M$ 全出去，$L$ 沿视线，$\rho$ 是比例。</strong></p>
+</blockquote>
+<h3>1.9 信号层：luma、灰度、V、L、I</h3>
+<p>这些是“存进文件里的数”，不是物理亮度，也不是感知明度。</p>
+<table>
+<thead>
+<tr>
+<th>记号</th>
+<th>名称</th>
+<th>公式</th>
+<th>范围</th>
+<th>出现在</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$Y'$</td>
+<td>luma（亮度信号）</td>
+<td>$0.299R' + 0.587G' + 0.114B'$（BT.601）</td>
+<td>16–235（8 bit 视频，有限范围）</td>
+<td>JPEG、MPEG、H.264</td>
+</tr>
+<tr>
+<td>$Y$</td>
+<td>relative luminance（相对亮度）</td>
+<td>$0.2126R_{lin} + 0.7152G_{lin} + 0.0722B_{lin}$</td>
+<td>0–1</td>
+<td>sRGB、WCAG</td>
+</tr>
+<tr>
+<td>$V$</td>
+<td>value（HSV/HSB）</td>
+<td>$\max(R,G,B)$</td>
+<td>0–1</td>
+<td>调色板、颜色选择器</td>
+</tr>
+<tr>
+<td>$L$</td>
+<td>lightness（HSL）</td>
+<td>$(\max + \min)/2$</td>
+<td>0–1</td>
+<td>CSS、设计软件</td>
+</tr>
+<tr>
+<td>$I$</td>
+<td>intensity（HSI）</td>
+<td>$(R+G+B)/3$</td>
+<td>0–1</td>
+<td>图像分割、阈值</td>
+</tr>
+<tr>
+<td>$L^*$</td>
+<td>lightness（CIELAB）</td>
+<td>$116f(Y/Y_n) - 16$</td>
+<td>0–100</td>
+<td>色差、色彩管理</td>
+</tr>
+<tr>
+<td>—</td>
+<td>gray level（灰度）</td>
+<td>量化后的 $Y'$ 或 $Y$</td>
+<td>0–255</td>
+<td>灰度图、直方图</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>$Y'$ 与 $Y$ 的详细区别（为什么码流里存的是 $Y'$）见《YUV 家族与色度子采样》第 2 节。</p>
+</blockquote>
+<h4>1.9.1 同一个黄色，五个“亮度”给出五个答案</h4>
+<p>以纯黄 $(R,G,B)=(1,1,0)$ 和纯蓝 $(0,0,1)$ 为例：</p>
+<table>
+<thead>
+<tr>
+<th>表示</th>
+<th>纯黄</th>
+<th>纯蓝</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HSV 的 $V$</td>
+<td>1.00</td>
+<td>1.00</td>
+<td>两者都“最亮”，完全分不出差别</td>
+</tr>
+<tr>
+<td>HSL 的 $L$</td>
+<td>0.50</td>
+<td>0.50</td>
+<td>两者都“中等”，也分不出</td>
+</tr>
+<tr>
+<td>HSI 的 $I$</td>
+<td>0.67</td>
+<td>0.33</td>
+<td>有差别，但不是感知亮度</td>
+</tr>
+<tr>
+<td>luma $Y'$（8 bit）</td>
+<td>226</td>
+<td>29</td>
+<td>接近视频里的观感</td>
+</tr>
+<tr>
+<td>相对亮度 $Y$</td>
+<td>0.928</td>
+<td>0.072</td>
+<td>线性光加权，差约 13 倍</td>
+</tr>
+<tr>
+<td>CIELAB $L^*$</td>
+<td>97</td>
+<td>32</td>
+<td>感知明度，差 65</td>
+</tr>
+</tbody>
+</table>
+<p>结论：</p>
+<ul>
+<li><strong>$V$ 和 $L$ 只是 RGB 的几何变换，不是明度</strong>。纯黄和纯蓝在 HSV/HSL 里“一样亮”，但人眼看到的是天壤之别。</li>
+<li><strong>$Y'$ 比 $V/L$ 更接近感知</strong>，因为它在伽马域加权，权重来自人眼灵敏度。</li>
+<li><strong>$L^*$ 才是感知均匀的明度</strong>，它做了立方根压缩，让“数值差 = 感觉差”。</li>
+</ul>
+<h4>1.9.2 灰度 128 不是 50% 亮度</h4>
+<p>sRGB 的编码值经过伽马校正，编码 128 对应的线性相对亮度只有约 <strong>21.6%</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>表示</th>
+<th>编码值</th>
+<th>相对亮度 $Y$</th>
+<th>明度 $L^*$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sRGB 中灰</td>
+<td>128</td>
+<td>21.6%</td>
+<td>53.6</td>
+</tr>
+<tr>
+<td>18% 灰卡</td>
+<td>约 118</td>
+<td>18.0%</td>
+<td>49.5</td>
+</tr>
+<tr>
+<td>线性光 50%</td>
+<td>—</td>
+<td>50.0%</td>
+<td>76.1</td>
+</tr>
+</tbody>
+</table>
+<p>所以：</p>
+<ul>
+<li>摄影里的“中灰”是 <strong>18% 反射率</strong>，对应 sRGB 约 <strong>118</strong>、$L^* = 50$；</li>
+<li>软件里的“128 中灰”是<strong>编码中点</strong>，不是感知中点，也不是光强中点；</li>
+<li>把 sRGB 128 当“50% 亮度”去做线性混合，结果一定偏暗。</li>
+</ul>
+<blockquote>
+<p>这也是为什么亮度调整、alpha 混合、光照计算都应该在<strong>线性空间</strong>做，而不是直接在 sRGB 编码值上做。</p>
+</blockquote>
+<h3>1.10 感知层（一）：brightness 与 lightness</h3>
+<h4>1.10.1 定义</h4>
+<p>CIE 的定义可以意译成：</p>
+<ul>
+<li><strong>brightness（亮度/视亮度）</strong>：一个区域看起来发出、透过或反射了多少光的<strong>主观属性</strong>。</li>
+<li><strong>lightness（明度）</strong>：在<strong>同样照明</strong>条件下，一个区域的 brightness 相对于“看起来是白色（或高透射）”的区域的<strong>判断</strong>。</li>
+</ul>
+<p>差别就在“<strong>同样照明</strong>”和“<strong>相对于白</strong>”这两个限定：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>brightness</th>
+<th>lightness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>参照</td>
+<td>无（绝对感受）</td>
+<td>同样照明下的白</td>
+</tr>
+<tr>
+<td>会不会随照明变化</td>
+<td>会</td>
+<td>基本不变（明度恒常性）</td>
+</tr>
+<tr>
+<td>典型量</td>
+<td>CIECAM02 的 $Q$</td>
+<td>CIELAB 的 $L^*$、CIECAM02 的 $J$</td>
+</tr>
+<tr>
+<td>中文</td>
+<td>亮度、视亮度</td>
+<td>明度</td>
+</tr>
+</tbody>
+</table>
+<h4>1.10.2 棋盘阴影：luminance 相同，lightness 不同</h4>
+<p>Adelson 的棋盘阴影错觉里，标为 A 的“黑格”和标为 B 的“白格”在屏幕上的<strong>像素值完全相同</strong>（luminance 相同），但 B 看起来明显更亮（lightness 更高）。</p>
+<p>原因：视觉系统先估计了“阴影”这个照明条件，再把 B 的亮度“除以”阴影的衰减，得到它作为“白格”的明度。这说明：</p>
+<ul>
+<li><strong>luminance 是物理量（在屏幕上近似正比于线性化后的像素值），lightness 是大脑解释后的结果</strong>；</li>
+<li>两者之间隔着一个“照明估计”（illumination estimation）；</li>
+<li>图像处理里的 Retinex、同态滤波，做的就是显式估计并分离这个照明分量。</li>
+</ul>
+<h4>1.10.3 恒常性与效应</h4>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>英文</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>亮度恒常性</td>
+<td>brightness constancy</td>
+<td>照明变化时，主观亮度保持相对稳定</td>
+</tr>
+<tr>
+<td>明度恒常性</td>
+<td>lightness constancy</td>
+<td>照明变化时，物体明度判断保持稳定</td>
+</tr>
+<tr>
+<td>同时对比</td>
+<td>simultaneous contrast</td>
+<td>同一灰度放在不同背景上显得不同亮</td>
+</tr>
+<tr>
+<td>亥姆霍兹–科尔劳施效应</td>
+<td>Helmholtz–Kohlrausch effect</td>
+<td>同等 luminance 下，高饱和颜色显得更亮</td>
+</tr>
+<tr>
+<td>亨特效应</td>
+<td>Hunt effect</td>
+<td>亮度升高时，感知彩度升高</td>
+</tr>
+<tr>
+<td>史蒂文斯效应</td>
+<td>Stevens effect</td>
+<td>亮度升高时，感知对比度升高</td>
+</tr>
+<tr>
+<td>浦肯野效应</td>
+<td>Purkinje shift</td>
+<td>暗视觉下光谱灵敏度向蓝移（555 nm → 507 nm）</td>
+</tr>
+<tr>
+<td>贝佐尔德–布吕克偏移</td>
+<td>Bezold–Brücke shift</td>
+<td>亮度变化引起感知色相偏移</td>
+</tr>
+</tbody>
+</table>
+<p>这些效应说明：<strong>brightness 不是 luminance 的单一函数</strong>，还受饱和度、背景、适应状态、照明估计影响。</p>
+<h4>1.10.4 CIECAM02 里的 Q 与 J</h4>
+<p>CIECAM02 把感知量拆得更细：</p>
+<ul>
+<li>$Q$：brightness（亮度），绝对感知量；</li>
+<li>$J$：lightness（明度），相对白点的感知量；</li>
+<li>$M$ / $C$：colorfulness / chroma（色彩度/彩度）；</li>
+<li>$s$：saturation（饱和度）。</li>
+</ul>
+<p>当观察区域就是“白”时，$J = 100$；$Q$ 则随适应亮度变化。这正好对应“lightness 相对、brightness 绝对”。</p>
+<h3>1.11 感知层（二）：具体感受的实例</h3>
+<p>前面讲的是定义，这一节讲<strong>怎么用身体验证</strong>，以及<strong>这些感受在图像处理里落到哪一步</strong>。下面十个观察都能在几分钟内自己复现，每一行同时给出两件事：它说明哪个感知概念，以及它在图像处理里对应哪一类操作。</p>
+<h4>1.11.1 十个可复现的观察，以及它们在图像处理里的落点</h4>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>怎么做</th>
+<th>你看到的</th>
+<th>物理量怎么变</th>
+<th>说明哪个概念</th>
+<th>图像处理里对应什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>看 Adelson 棋盘阴影图</td>
+<td>A、B 两格像素值相同，B 看起来更亮</td>
+<td>luminance 相同</td>
+<td><strong>lightness</strong> 依赖照明估计</td>
+<td>照明–反射分解：Retinex、同态滤波、本征图像</td>
+</tr>
+<tr>
+<td>2</td>
+<td>白纸先在室内看，再拿到阳光下看</td>
+<td>室内暗、室外亮，但两次都判断“这是白纸”</td>
+<td>$L_v$ 差约 100 倍</td>
+<td><strong>brightness 变，lightness 不变</strong></td>
+<td>自动曝光、自动白平衡、HDR</td>
+</tr>
+<tr>
+<td>3</td>
+<td>关灯的一瞬间</td>
+<td>一切变黑，但你仍知道墙是白的</td>
+<td>$L_v \to 0$</td>
+<td>lightness constancy 的极限</td>
+<td>黑电平扣除、噪声底标定</td>
+</tr>
+<tr>
+<td>4</td>
+<td>同一块灰卡放在黑底和白底上</td>
+<td>黑底上显得更亮</td>
+<td>灰卡 $L_v$ 完全不变</td>
+<td><strong>同时对比</strong></td>
+<td>局部色调映射、CLAHE、USM</td>
+</tr>
+<tr>
+<td>5</td>
+<td>把纯黄和纯蓝并排放在 HSV 取色器里</td>
+<td>黄看起来亮得多，但 $V$ 都是 1</td>
+<td>$V$ 相同</td>
+<td><strong>$V$ 不是 brightness</strong></td>
+<td>亮度一律用 $Y$ 或 $L^*$，不用 $V$</td>
+</tr>
+<tr>
+<td>6</td>
+<td>白底上写高饱和红字</td>
+<td>字有“发光”感</td>
+<td>红字 $L_v$ 并不高</td>
+<td><strong>Helmholtz–Kohlrausch 效应</strong></td>
+<td>色域映射要补偿感知亮度</td>
+</tr>
+<tr>
+<td>7</td>
+<td>同一部手机先在电影院看，再在白天户外看</td>
+<td>电影院刺眼，白天平淡</td>
+<td>屏幕 $L_v$ 相同</td>
+<td><strong>适应（adaptation）</strong></td>
+<td>显示 EOTF、环境光自适应</td>
+</tr>
+<tr>
+<td>8</td>
+<td>黄昏时看花园里的红花和蓝花</td>
+<td>蓝花比白天显得更亮</td>
+<td>光谱没变</td>
+<td><strong>浦肯野效应</strong>（暗视觉峰值 507 nm）</td>
+<td>Bayer 阵列 2×G、夜间模式降蓝</td>
+</tr>
+<tr>
+<td>9</td>
+<td>看一张逆光人像</td>
+<td>脸很暗，但仍认得出肤色</td>
+<td>脸部 $L_v$ 很低</td>
+<td><strong>lightness constancy + 照明估计</strong></td>
+<td>先降噪再提亮、guided filter 分离 base/detail</td>
+</tr>
+<tr>
+<td>10</td>
+<td>打开手机自动亮度，从暗房走到窗边</td>
+<td>屏幕变亮，但你觉得“还是那个亮度”</td>
+<td>屏幕 $L_v$ 升高</td>
+<td><strong>brightness 匹配</strong></td>
+<td>跨设备感知亮度匹配（CIECAM02 / CAM16）</td>
+</tr>
+</tbody>
+</table>
+<p>这十个观察的共同结论：<strong>物理量相同，感知可以不同；物理量不同，感知可以相同。</strong> 所以感知量必须单独定义、单独测量。</p>
+<p>右列说明另一件事：<strong>图像处理里每一个“亮度”操作，都是在某一层上做手脚</strong>——要么改物理量，要么改编码值，要么改感知量。分不清在哪一层，就会写出“看起来对、量起来错”的代码。</p>
+<h4>1.11.2 这十条在代码里怎么做、做错会怎样</h4>
+<p>1.11.1 的最后一列只给了技术方向。这一节给出具体做法和失败模式——每一条“看起来不对”的 bug，基本都能追到其中一行。</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>观察</th>
+<th>具体做法</th>
+<th>忽略的后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>棋盘阴影</td>
+<td>对数域 $\log f = \log i + \log r$，低通估 $\log i$ 再减掉（Retinex、同态滤波、intrinsic image）</td>
+<td>直接对像素值做阈值/分割，阴影区被当成“暗物体”</td>
+</tr>
+<tr>
+<td>2</td>
+<td>白纸室内 vs 阳光下</td>
+<td>按 18% 灰卡测光；AWB 用灰世界/白块估计色温</td>
+<td>同一物体跨帧像素值差约 100 倍，跟踪与检测失效</td>
+</tr>
+<tr>
+<td>3</td>
+<td>关灯一瞬间</td>
+<td>减 optical black 电平；暗场标定</td>
+<td>黑电平偏移 → 整体发灰；暗部噪声被当成内容</td>
+</tr>
+<tr>
+<td>4</td>
+<td>灰卡在黑底/白底</td>
+<td>用局部均值归一化，而不是全局直方图</td>
+<td>全局均衡化把照明梯度放大成光晕</td>
+</tr>
+<tr>
+<td>5</td>
+<td>纯黄/纯蓝 $V$ 都是 1</td>
+<td>要亮度就用 $Y$（线性光加权）或 Lab $L^*$，不用 $V$</td>
+<td>用 $V$ 做亮度阈值，黄和蓝被判成一样亮</td>
+</tr>
+<tr>
+<td>6</td>
+<td>高饱和红字发光感</td>
+<td>提饱和度会同时提感知亮度；gamut mapping 要补偿</td>
+<td>只调饱和度不改亮度，用户仍觉得“变亮了”</td>
+</tr>
+<tr>
+<td>7</td>
+<td>手机在电影院/户外</td>
+<td>SDR 用 sRGB 传递函数、HDR 用 PQ（SMPTE ST 2084）或 HLG（BT.2100）；环境光传感器调背光</td>
+<td>同一张图在暗环境和亮环境观感完全不同，UI 对比度不达标</td>
+</tr>
+<tr>
+<td>8</td>
+<td>浦肯野效应</td>
+<td>Bayer CFA 用 2×G；暗光下蓝通道噪声最大；夜间模式降蓝</td>
+<td>暗光下把三通道等权处理，噪声与色偏一起放大</td>
+</tr>
+<tr>
+<td>9</td>
+<td>逆光人像</td>
+<td>先降噪再提亮；用 guided filter 做 base/detail 分离</td>
+<td>直接对暗部做 gamma 提亮，噪声被放大成彩色斑块</td>
+</tr>
+<tr>
+<td>10</td>
+<td>自动亮度</td>
+<td>保持感知亮度而非像素值；用 CIECAM02/CAM16 做匹配</td>
+<td>换设备后“看起来不一样亮”，印刷品偏暗</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>图像处理流水线里，每一步动的是哪个“亮度”</strong></p>
+<pre class="mermaid">graph TD
+    A[&quot;场景辐射亮度 L_e（W/(sr·m²)）&quot;] --&gt; B[&quot;镜头 + 曝光 t、N、ISO&lt;br/&gt;→ 传感器辐照度 E&quot;]
+    B --&gt; C[&quot;黑电平 → 去马赛克 → 白平衡&lt;br/&gt;（估计 illuminant）&quot;]
+    C --&gt; D[&quot;色彩矩阵 camera RGB → XYZ → sRGB&lt;br/&gt;→ OETF 线性转编码&quot;]
+    D --&gt; E[&quot;色调映射 HDR → LDR&lt;br/&gt;→ 量化 8/10 bit&quot;]
+    E --&gt; F[&quot;显示 EOTF&lt;br/&gt;→ luminance L_v&quot;]
+    F --&gt; G[&quot;眼睛 + 适应&lt;br/&gt;→ brightness / lightness&quot;]
+</pre>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>动的是哪个量</th>
+<th>常见操作</th>
+<th>出错表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>曝光</td>
+<td>场景 radiance → 传感器辐照度</td>
+<td>快门、光圈、ISO</td>
+<td>过曝削顶，高光信息不可恢复</td>
+</tr>
+<tr>
+<td>黑电平</td>
+<td>传感器偏置</td>
+<td>减 optical black</td>
+<td>整体发灰，或暗部被截断</td>
+</tr>
+<tr>
+<td>白平衡</td>
+<td>illuminant 估计</td>
+<td>灰世界、白块、色温查表</td>
+<td>偏色，且“白”不再是 lightness 的锚点</td>
+</tr>
+<tr>
+<td>色彩矩阵</td>
+<td>三刺激值</td>
+<td>3×3 矩阵 + 饱和度调整</td>
+<td>矩阵不准 → 同一 luminance 下色相偏移</td>
+</tr>
+<tr>
+<td>传递函数</td>
+<td>线性光 → 编码值</td>
+<td>sRGB OETF、gamma 2.2</td>
+<td>在编码空间做平均/插值 → 边缘发暗</td>
+</tr>
+<tr>
+<td>色调映射</td>
+<td>高动态范围 → 可显示范围</td>
+<td>Reinhard、ACES、局部算子</td>
+<td>全局算子 → 光晕；局部算子 → 梯度反转</td>
+</tr>
+<tr>
+<td>显示</td>
+<td>编码值 → luminance</td>
+<td>EOTF、背光、环境光补偿</td>
+<td>同一文件在不同设备上亮度不一致</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>三个最常见的代码级陷阱</strong></p>
+<ol>
+<li><strong>在 gamma 空间做算术。</strong> 8 位 sRGB 值不是线性光。两张图各取 50% 混合，正确做法是先线性化、再平均、再编码；直接在编码值上平均，结果偏暗。同理，缩放、模糊、抗锯齿都应在<strong>线性光</strong>下做。</li>
+<li><strong>用 $V$ 或 $\max(R,G,B)$ 当亮度。</strong> HSV 的 $V$ 是三个通道的最大值，不是亮度。要“看起来多亮”用 $Y$（线性光加权）或 $L^*$（感知明度）；要“物理上多亮”用 $L_v$。</li>
+<li><strong>用全局算子处理有照明梯度的图。</strong> 全局直方图均衡化假设全图照明均匀。有阴影或渐晕时，它会把照明梯度当成内容放大。改用局部算子（CLAHE、Retinex、guided filter）并限制增益。</li>
+</ol>
+<p>一句话：<strong>图像处理里所有“亮度”操作，都要先问清楚自己动的是 radiance、luminance、编码值，还是感知量。</strong></p>
+<h4>1.11.3 感知量的标尺：怎么把感受变成数</h4>
+<p>感知量不能直接用仪器读，但可以用三种心理物理方法间接测量：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>做法</th>
+<th>得到什么</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>阈值法</td>
+<td>每次改变一点点，问被试“看出来了吗”</td>
+<td>最小可觉差 JND</td>
+<td>求辨别阈、Weber 定律</td>
+</tr>
+<tr>
+<td>匹配法</td>
+<td>调一个参考刺激，直到“看起来一样”</td>
+<td>等感曲线</td>
+<td>亮度匹配、明度匹配</td>
+</tr>
+<tr>
+<td>量表法</td>
+<td>让被试给主观强度打分</td>
+<td>幂律指数</td>
+<td>Stevens 幂律</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Stevens 幂律</strong>把“感受”写成物理刺激的幂函数：</p>
+<p>$$
+S = k\,(I - I_0)^n
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$S$：主观感受强度（被试报告的量表值）</li>
+<li>$I$：物理刺激强度（例如 luminance，cd/m²）</li>
+<li>$I_0$：阈值，低于它感受为 0</li>
+<li>$k$：比例常数，由量纲和实验设置决定</li>
+<li>$n$：幂指数，决定“感受增长得比刺激快还是慢”；$n&lt;1$ 表示感受被压缩（刺激翻倍时感受增加不到一倍），$n&gt;1$ 表示扩张</li>
+<li>亮度（brightness，暗背景中的点光源）$n$ 常见约 0.3–0.5</li>
+<li>明度（lightness，反射色样）$n$ 常见约 0.5；CIELAB 的立方根相当于 $n \approx 1/3$，是工程简化</li>
+<li>电击 $n \approx 3.5$：$2^{3.5} \approx 11$，刺激翻倍，感受增加约 11 倍</li>
+</ul>
+<blockquote>
+<p><strong>注意事项：幂指数随实验条件变化很大。</strong> 背景亮度、观察者、刺激大小都会改变 $n$，同一类刺激在不同研究里从 0.3 到 0.7 的报道都有。所以不要把 “0.33 是亮度、0.5 是明度” 当成固定常数；<strong>真正稳定的是 $L^*$ 的立方根结构</strong>（由 CIE 规定），而不是某一个实验测出的指数。</p>
+</blockquote>
+<p><strong>CIELAB 的明度公式</strong>是幂律的工程化版本：</p>
+<p>$$
+L^* = 116\, f\!\left(\frac{Y}{Y_n}\right) - 16,
+\qquad
+f(t) =
+\begin{cases}
+t^{1/3}, &amp; t \gt \left(\frac{6}{29}\right)^3 \\[4pt]
+\frac{1}{3}\left(\frac{29}{6}\right)^2 t + \frac{4}{29}, &amp; t \le \left(\frac{6}{29}\right)^3
+\end{cases}
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$L^*$：明度，0（黑）到 100（白）</li>
+<li>$Y$：颜色的相对亮度（0–1，线性光加权）</li>
+<li>$Y_n$：白点的相对亮度；三刺激值归一到“白点 $Y_n=100$”时，这里取 1（即 100/100），$Y$ 也取相对值</li>
+<li>$Y/Y_n$：相对于白的比例，这就是“lightness 相对白”的数学体现</li>
+<li>$116$ 和 $-16$：让 $Y/Y_n = 1$ 时 $L^* = 100$、$Y/Y_n = 0$ 时 $L^* = 0$ 的标定常数</li>
+<li>$t^{1/3}$：立方根压缩，对应亮度（brightness）幂律的 $n \approx 1/3$</li>
+<li>分段点 $(6/29)^3 \approx 0.008856$：暗端改用线性段，避免立方根在 0 附近斜率无穷大</li>
+<li>线性段系数 $\frac{1}{3}\left(\frac{29}{6}\right)^2 \approx 7.787$：保证分段点处函数值与斜率都连续</li>
+</ul>
+<p>代入几个值：</p>
+<table>
+<thead>
+<tr>
+<th>$Y/Y_n$</th>
+<th>$L^*$</th>
+<th>直观</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.00</td>
+<td>100</td>
+<td>纯白</td>
+</tr>
+<tr>
+<td>0.80</td>
+<td>92</td>
+<td>白纸</td>
+</tr>
+<tr>
+<td>0.18</td>
+<td>49.5</td>
+<td>中性灰卡</td>
+</tr>
+<tr>
+<td>0.04</td>
+<td>24</td>
+<td>黑绒</td>
+</tr>
+<tr>
+<td>0.00</td>
+<td>0</td>
+<td>纯黑</td>
+</tr>
+</tbody>
+</table>
+<h4>1.11.4 为什么感知量不能由物理量直接算出</h4>
+<p>brightness 至少依赖六个输入：</p>
+<p>$$
+Q = F\big(L_v,\ A,\ C,\ S,\ t,\ \text{任务}\big)
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$Q$：brightness（绝对感知亮度）</li>
+<li>$L_v$：光亮度（物理输入）</li>
+<li>$A$：适应亮度水平（眼睛当前适应的平均亮度）</li>
+<li>$C$：空间上下文（背景亮度、邻近区域、边框）</li>
+<li>$S$：色度（饱和度、色相，通过 H-K 效应影响亮度感）</li>
+<li>$t$：时间（暗适应/明适应需要几十秒到几十分钟）</li>
+<li>任务：被试在做什么判断（检测、匹配、排序），不同任务给出不同结果</li>
+</ul>
+<p>$F$ 没有闭式解，只能用色貌模型（CIECAM02、CAM16）近似。而 lightness 因为有“相对白”这个锚点，反而可以用 $L^*$ 这样的闭式公式近似——<strong>这正是 lightness 比 brightness 更好用的原因</strong>。</p>
+<h3>1.12 辐射亮度 radiance：它和 lightness / brightness 是什么关系</h3>
+<p>这是全节最容易被跳过、也最容易搞错的一节。radiance 是整条链的<strong>起点</strong>，但它和 lightness / brightness 之间隔着好几层，不能直接换算。</p>
+<h4>1.12.1 radiance 的定义与公式</h4>
+<p>$$
+L_e = \frac{d^2\Phi_e}{dA \cos\theta \, d\Omega}
+\quad \left[\mathrm{W/(sr \cdot m^2)}\right]
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$L_e$：radiance，辐射亮度，单位 W/(sr·m²)</li>
+<li>$d^2\Phi_e$：在给定方向上、立体角 $d\Omega$ 内、穿过面元 $dA$ 的<strong>辐射通量</strong>（W）</li>
+<li>$dA$：面元面积（m²）</li>
+<li>$\theta$：面元法线与观察方向的夹角</li>
+<li>$dA\cos\theta$：<strong>投影面积</strong>，斜着看时有效面积变小</li>
+<li>$d\Omega$：观察方向上的立体角元（sr）</li>
+<li>二阶微分 $d^2$：因为同时对面积和立体角求导</li>
+</ul>
+<p>光谱形式（每纳米波长的 radiance）：</p>
+<p>$$
+L_{e,\lambda} = \frac{dL_e}{d\lambda}
+\quad \left[\mathrm{W/(sr \cdot m^2 \cdot nm)}\right]
+$$</p>
+<ul>
+<li>$L_{e,\lambda}$：光谱辐射亮度</li>
+<li>$dL_e$：在波长区间 $d\lambda$ 内的 radiance</li>
+<li>$d\lambda$：波长区间宽度（nm）</li>
+</ul>
+<p><strong>radiance 与 luminance 的关系</strong>就是一次人眼加权：</p>
+<p>$$
+L_v = K_m \int_{380}^{780} L_{e,\lambda}(\lambda)\, V(\lambda)\, d\lambda
+$$</p>
+<ul>
+<li>$L_v$：luminance（cd/m²）</li>
+<li>$L_{e,\lambda}$：光谱 radiance</li>
+<li>$V(\lambda)$：视见函数</li>
+<li>$K_m = 683$ lm/W</li>
+</ul>
+<p>所以：<strong>luminance 是 radiance 的“人眼版”，radiance 是 luminance 的“物理版”。</strong> 两者都是物理量，都与观察者无关（只要方向定了）。</p>
+<h4>1.12.2 radiance 的三个关键性质</h4>
+<p class="label"><strong>（1）沿光线传播方向不变</strong></p>
+<p>在无吸收、无散射的介质中，radiance 沿一条光线是常数。这就是“亮度守恒”：</p>
+<p>$$
+L_e(x_1, \omega) = L_e(x_2, \omega)
+$$</p>
+<ul>
+<li>$x_1, x_2$：同一条光线上的两点</li>
+<li>$\omega$：光线方向</li>
+</ul>
+<p><strong>实例</strong>：看远处的一堵白墙和近处的一堵白墙，如果材质和照明相同，它们的 radiance 相同。你觉得远处“小”，是因为它在视网膜上占的面积小，不是因为它的 radiance 低。</p>
+<p class="label"><strong>（2）与距离无关</strong></p>
+<p>$$
+L_e \ne f(d)
+$$</p>
+<ul>
+<li>$d$：观察者到表面的距离</li>
+</ul>
+<p><strong>实例</strong>：太阳表面 radiance 约 $2\times10^7$ W/(sr·m²)，无论你在地球还是火星，这个值不变；变的是太阳在视野里占的立体角。</p>
+<p class="label"><strong>（3）可加</strong></p>
+<p>多个光源照到同一点，radiance 直接相加：</p>
+<p>$$
+L_e^{\text{total}} = \sum_i L_{e,i}
+$$</p>
+<ul>
+<li>$L_{e,i}$：第 $i$ 个光源贡献的 radiance</li>
+</ul>
+<p><strong>实例</strong>：房间里两盏灯同时开，墙面的 radiance 是一盏灯时的两倍（假设线性）。</p>
+<p>这三条性质让 radiance 成为<strong>渲染方程和相机成像模型的核心量</strong>：它沿光线不变，所以可以“追踪光线”；它与距离无关，所以可以“预计算环境贴图”；它可加，所以可以“多光源叠加”。</p>
+<h4>1.12.3 从 radiance 到 brightness 的完整链条</h4>
+<pre class="mermaid">graph TD
+    LE[&quot;radiance L_e&lt;br/&gt;W/(sr·m²)&lt;br/&gt;纯物理&quot;] --&gt;|&quot;V(λ) 加权 × K_m&quot;| LV[&quot;luminance L_v&lt;br/&gt;cd/m²&lt;br/&gt;物理 + 人眼&quot;]
+    LV --&gt;|&quot;镜头、光圈、曝光&quot;| F[&quot;图像强度 f&lt;br/&gt;无量纲&quot;]
+    F --&gt;|&quot;响应函数 g&quot;| C[&quot;相机响应 c(x)&lt;br/&gt;DN&quot;]
+    LV --&gt;|&quot;眼睛光学成像&quot;| RET[&quot;视网膜照度&quot;]
+    RET --&gt;|&quot;视锥/视杆 + 适应&quot;| NEU[&quot;神经信号&quot;]
+    NEU --&gt;|&quot;大脑解释&quot;| Q[&quot;brightness Q&lt;br/&gt;绝对感知&quot;]
+    NEU --&gt;|&quot;除以照明估计&quot;| J[&quot;lightness J / L*&lt;br/&gt;相对感知&quot;]
+</pre>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>量</th>
+<th>公式</th>
+<th>单位</th>
+<th>怎么测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射源</td>
+<td>radiance $L_e$</td>
+<td>$d^2\Phi_e/(dA\cos\theta\,d\Omega)$</td>
+<td>W/(sr·m²)</td>
+<td>光谱辐射计</td>
+</tr>
+<tr>
+<td>人眼加权</td>
+<td>luminance $L_v$</td>
+<td>$K_m\int L_{e,\lambda}V\,d\lambda$</td>
+<td>cd/m²</td>
+<td>亮度计</td>
+</tr>
+<tr>
+<td>相机成像</td>
+<td>图像强度 $f$</td>
+<td>$f \approx k\,L_v\,t/N^2$</td>
+<td>无量纲</td>
+<td>读像素</td>
+</tr>
+<tr>
+<td>编码</td>
+<td>响应 $c$</td>
+<td>$c = g(f)$</td>
+<td>DN</td>
+<td>读像素</td>
+</tr>
+<tr>
+<td>感知（绝对）</td>
+<td>brightness $Q$</td>
+<td>无闭式公式</td>
+<td>—</td>
+<td>心理物理实验</td>
+</tr>
+<tr>
+<td>感知（相对）</td>
+<td>lightness $J$</td>
+<td>近似 $f(Y/Y_n)$</td>
+<td>0–100</td>
+<td>心理物理实验</td>
+</tr>
+</tbody>
+</table>
+<p>表中 $f \approx k L_v t / N^2$ 的符号：</p>
+<ul>
+<li>$k$：由传感器量子效率、镜头透过率、像素面积决定的常数</li>
+<li>$L_v$：被摄表面的 luminance</li>
+<li>$t$：曝光时间（s）</li>
+<li>$N$：光圈 f 数（$N = f_{\text{焦距}}/D_{\text{孔径}}$）</li>
+<li>$N^2$ 在分母：f 数越大（光圈越小），进光量按平方减少</li>
+</ul>
+<h4>1.12.4 radiance / luminance / brightness / lightness 四者对照</h4>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>radiance $L_e$</th>
+<th>luminance $L_v$</th>
+<th>brightness</th>
+<th>lightness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本质</td>
+<td>物理辐射量</td>
+<td>物理光度量</td>
+<td>主观感知（绝对）</td>
+<td>主观判断（相对白）</td>
+</tr>
+<tr>
+<td>单位</td>
+<td>W/(sr·m²)</td>
+<td>cd/m²</td>
+<td>无</td>
+<td>无（或 0–100）</td>
+</tr>
+<tr>
+<td>按人眼加权</td>
+<td>否</td>
+<td>是</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>与观察者无关</td>
+<td>是</td>
+<td>是</td>
+<td>否</td>
+<td>否</td>
+</tr>
+<tr>
+<td>随距离变</td>
+<td>不变</td>
+<td>不变</td>
+<td>不变</td>
+<td>不变</td>
+</tr>
+<tr>
+<td>随照明变</td>
+<td>变</td>
+<td>变</td>
+<td>变</td>
+<td><strong>基本不变</strong></td>
+</tr>
+<tr>
+<td>随背景变</td>
+<td>不变</td>
+<td>不变</td>
+<td><strong>变</strong></td>
+<td><strong>变</strong></td>
+</tr>
+<tr>
+<td>随色度变</td>
+<td>不变</td>
+<td>不变</td>
+<td><strong>变</strong>（H-K 效应）</td>
+<td>略变</td>
+</tr>
+<tr>
+<td>仪器直读</td>
+<td>能</td>
+<td>能</td>
+<td>不能</td>
+<td>不能</td>
+</tr>
+<tr>
+<td>参照</td>
+<td>无</td>
+<td>人眼 $V(\lambda)$</td>
+<td>无（绝对感受）</td>
+<td>同样照明下的白</td>
+</tr>
+<tr>
+<td>典型符号</td>
+<td>$L_e$</td>
+<td>$L_v$</td>
+<td>$Q$</td>
+<td>$J$、$L^*$</td>
+</tr>
+</tbody>
+</table>
+<p>一句话区分：</p>
+<ul>
+<li><strong>radiance 问“有多少辐射能量沿这个方向走”</strong>——与观察者完全无关。</li>
+<li><strong>luminance 问“这些能量里，人眼觉得有用的有多少”</strong>——仍然与观察者无关，只与“标准观察者”有关。</li>
+<li><strong>brightness 问“这个观察者此刻觉得多亮”</strong>——依赖适应、背景、色度、面积、时间。</li>
+<li><strong>lightness 问“相对于同样照明下的白，这个表面有多亮”</strong>——依赖照明估计，主要反映反射率。</li>
+</ul>
+<h4>1.12.5 为什么 radiance 不能直接换算成 brightness</h4>
+<p>因为 brightness 至少是六个变量的函数：</p>
+<p>$$
+Q = F\big(L_v,\ A,\ C,\ S,\ t,\ \text{任务}\big)
+$$</p>
+<p>五个反例，每个都保持 $L_v$ 不变、只改一个变量：</p>
+<table>
+<thead>
+<tr>
+<th>反例</th>
+<th>保持不变的</th>
+<th>改变的</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>电影院 vs 白天看同一屏幕</td>
+<td>屏幕 $L_v$</td>
+<td>适应亮度 $A$</td>
+<td>电影院刺眼，白天平淡</td>
+</tr>
+<tr>
+<td>灰块放黑底 vs 白底</td>
+<td>灰块 $L_v$</td>
+<td>背景 $C$</td>
+<td>黑底上显得更亮</td>
+</tr>
+<tr>
+<td>高饱和红 vs 同亮度灰</td>
+<td>$L_v$</td>
+<td>色度 $S$</td>
+<td>红显得更亮（H-K）</td>
+</tr>
+<tr>
+<td>小光点 vs 大面积同亮度面</td>
+<td>$L_v$</td>
+<td>面积</td>
+<td>大面积显得更亮</td>
+</tr>
+<tr>
+<td>闪光 vs 持续光</td>
+<td>$L_v$</td>
+<td>时间 $t$</td>
+<td>闪光显得更亮（Broca–Sulzer）</td>
+</tr>
+</tbody>
+</table>
+<p>但 radiance 是<strong>必要条件</strong>：radiance 为 0，就没有光进入眼睛，brightness 必为 0。所以关系是：</p>
+<blockquote>
+<p class="label"><strong>radiance 决定 brightness 的“上限”和“必要条件”，但不决定它的具体数值。</strong></p>
+</blockquote>
+<h4>1.12.6 数值例子：同一块灰卡在三种照明下</h4>
+<p>灰卡 $\rho = 0.18$，放在三种照明下：</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>照度 $E_v$</th>
+<th>灰卡 $L_v = \rho E_v/\pi$</th>
+<th>radiance $L_e$</th>
+<th>brightness</th>
+<th>lightness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>昏暗室内</td>
+<td>50 lx</td>
+<td>2.9 cd/m²</td>
+<td>同比例低</td>
+<td>很暗</td>
+<td>中灰 $L^* \approx 50$</td>
+</tr>
+<tr>
+<td>办公室</td>
+<td>500 lx</td>
+<td>28.6 cd/m²</td>
+<td>中</td>
+<td>中等</td>
+<td>中灰 $L^* \approx 50$</td>
+</tr>
+<tr>
+<td>晴天户外</td>
+<td>50,000 lx</td>
+<td>2865 cd/m²</td>
+<td>同比例高</td>
+<td>刺眼</td>
+<td>中灰 $L^* \approx 50$</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>radiance 与 luminance 在同一光谱下成固定比例，所以两者同比例变化（差 1000 倍）</li>
+<li>brightness 随 $L_v$ 大幅变化</li>
+<li><strong>lightness 几乎不变</strong>——因为 $\rho$ 没变</li>
+</ul>
+<p>反过来，固定照明 500 lx，只改反射率：</p>
+<table>
+<thead>
+<tr>
+<th>表面</th>
+<th>$\rho$</th>
+<th>$L_v$（cd/m²）</th>
+<th>$L^*$</th>
+<th>直观</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>雪</td>
+<td>0.90</td>
+<td>143</td>
+<td>96</td>
+<td>接近白</td>
+</tr>
+<tr>
+<td>白纸</td>
+<td>0.80</td>
+<td>127</td>
+<td>92</td>
+<td>白</td>
+</tr>
+<tr>
+<td>中性灰卡</td>
+<td>0.18</td>
+<td>28.6</td>
+<td>50</td>
+<td>中灰</td>
+</tr>
+<tr>
+<td>黑绒</td>
+<td>0.04</td>
+<td>6.4</td>
+<td>24</td>
+<td>接近黑</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>结论：</strong></p>
+<ul>
+<li><strong>radiance / luminance 随“照明 × 反射率”变</strong>；</li>
+<li><strong>brightness 随 luminance 变，但还受适应和背景影响</strong>；</li>
+<li><strong>lightness 主要随反射率变，几乎不受照明影响</strong>。</li>
+</ul>
+<p>这就是为什么在颜色科学里描述“颜色有多亮”用 lightness，而在照明工程里描述“这个面有多亮”用 luminance。</p>
+<h4>1.12.7 三句话总结</h4>
+<blockquote>
+<ul>
+<li><strong>radiance / luminance 回答“有多少光沿这个方向走”</strong>——物理量，与观察者无关。</li>
+<li><strong>brightness 回答“这个观察者此刻觉得多亮”</strong>——感知量，随适应、背景、色度、面积、时间变。</li>
+<li><strong>lightness 回答“相对于同样照明下的白，这个表面有多亮”</strong>——感知量，主要随反射率变。</li>
+</ul>
+<p>关系链：<code>radiance → luminance →（眼睛/相机）→ brightness</code>；<code>luminance + 照明估计 → lightness</code>。</p>
+</blockquote>
+<h3>1.13 图像形成：illumination / illuminant / illuminance / luminance</h3>
+<h4>1.13.1 四个词</h4>
+<p>这四个词长得像，含义完全不同：</p>
+<table>
+<thead>
+<tr>
+<th>英文</th>
+<th>中文</th>
+<th>词性</th>
+<th>含义</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>illumination</strong></td>
+<td>照明、光照</td>
+<td>过程/条件/场</td>
+<td>用光照射物体的行为、环境，或空间变化的入射光场</td>
+<td>室内照明、同态滤波里的 $i(x,y)$</td>
+</tr>
+<tr>
+<td><strong>illuminant</strong></td>
+<td>照明体、光源</td>
+<td>名词（光谱）</td>
+<td>具有特定光谱功率分布的光</td>
+<td>D65、A、F2</td>
+</tr>
+<tr>
+<td><strong>illuminance</strong></td>
+<td>照度</td>
+<td>物理量</td>
+<td>入射到单位面积的光通量，lx</td>
+<td>桌面 500 lx</td>
+</tr>
+<tr>
+<td><strong>luminance</strong></td>
+<td>光亮度</td>
+<td>物理量</td>
+<td>沿某方向、单位投影面积、单位立体角的光通量，cd/m²</td>
+<td>屏幕 300 nit</td>
+</tr>
+</tbody>
+</table>
+<p>记忆：</p>
+<ul>
+<li><strong>-ance 结尾的是量</strong>（illuminance、luminance、radiance、irradiance）；</li>
+<li><strong>-ation 结尾的是过程/条件/场</strong>（illumination）；</li>
+<li><strong>-ant 结尾的是光源</strong>（illuminant）。</li>
+</ul>
+<h4>1.13.2 在图像处理里：三套字母，同一个乘法模型</h4>
+<p>“照明 × 反射率”这个模型只有一套，但三支文献给了它三套完全不同的字母。先把三套并排摆出来，再逐个拆开——<strong>读论文时踩的坑几乎全在字母上，不在模型上</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>传统</th>
+<th>观测/输出</th>
+<th>照明</th>
+<th>反射率</th>
+<th>相机常数</th>
+<th>模型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Forsyth &amp; Ponce</td>
+<td>$C(x)$</td>
+<td>$I(x)$</td>
+<td>$\rho(x)$</td>
+<td>$k_c$</td>
+<td>$C = k_c I \rho$</td>
+</tr>
+<tr>
+<td>同态滤波（Gonzalez &amp; Woods）</td>
+<td>$f(x,y)$</td>
+<td>$i(x,y)$</td>
+<td>$r(x,y)$</td>
+<td>—</td>
+<td>$f = i \cdot r$</td>
+</tr>
+<tr>
+<td>Retinex（Land；Jobson 等）</td>
+<td>$I(x,y)$</td>
+<td>$L(x,y)$</td>
+<td>$R(x,y)$</td>
+<td>—</td>
+<td>$I = R \cdot L$</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（1）Forsyth &amp; Ponce：$C(x) = k_c I(x) \rho(x)$</strong></p>
+<p>F&amp;P《Computer Vision: A Modern Approach》在讨论表面颜色与图像形成时，写的是<strong>相机响应</strong>形式：</p>
+<p>$$
+C(x) = k_c \, I(x) \, \rho(x)
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$C(x)$ 是<strong>相机响应（camera response）</strong>，即该像素记录到的值，是模型里的观测量</li>
+<li>$k_c$ 是<strong>相机常数</strong>，下标 $c$ 指 camera；把增益、曝光时间、光圈等与场景无关的因子折成一个常数</li>
+<li>$I(x)$ 是<strong>照明（illumination）</strong>，落到该点的入射光</li>
+<li>$\rho(x)$ 是<strong>反射率（reflectance / albedo）</strong>，表面对入射光的反射比例，无量纲 0–1</li>
+<li>$x$ 是像素坐标</li>
+</ul>
+<p>F&amp;P 紧接着就取对数，因为乘法在对数域变加法：</p>
+<p>$$
+\log C(x) = \log k_c + \log I(x) + \log \rho(x)
+$$</p>
+<p>这一步是后面所有“照明–反射分离”算法的起点：$\log k_c$ 是常数，$\log I$ 空间变化缓慢（低频），$\log \rho$ 含边缘与纹理（高频），于是可以按频率把两者分开。</p>
+<p class="label"><strong>（2）同态滤波：$f(x,y) = i(x,y) \cdot r(x,y)$</strong></p>
+<p>图像处理教材（Gonzalez &amp; Woods《Digital Image Processing》的 “Homomorphic filtering” 一节，源头是 Oppenheim–Schafer–Stockham 1968）用的是另一套字母：</p>
+<p>$$
+f(x,y) = i(x,y) \cdot r(x,y)
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$f(x,y)$ 是<strong>图像（image）</strong>，即输入的那张图</li>
+<li>$i(x,y)$ 是<strong>照明分量（illumination component）</strong>，$0 &lt; i(x,y) &lt; \infty$</li>
+<li>$r(x,y)$ 是<strong>反射分量（reflectance component）</strong>，$0 &lt; r(x,y) &lt; 1$</li>
+<li>两个不等式是 G&amp;W 明确写出的约束：照明恒正、反射率落在 0 与 1 之间</li>
+</ul>
+<p>同态滤波的完整流程，就是把这个乘法变成加法、滤完再变回来：</p>
+<p>$$
+\begin{aligned}
+\ln f &amp;\;\xrightarrow{\text{DFT}}\; F = I + R \\
+&amp;\;\xrightarrow{\;H(u,v)\;}\; Z = H \cdot F \\
+&amp;\;\xrightarrow{\text{IDFT}}\; z \;\xrightarrow{\;\exp\;}\; g
+\end{aligned}
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$\ln$ 是自然对数，把乘法变加法：$\ln f = \ln i + \ln r$</li>
+<li>$\text{DFT}$ / $\text{IDFT}$ 是离散傅里叶变换与反变换</li>
+<li>$F$、$I$、$R$ 分别是 $\ln f$、$\ln i$、$\ln r$ 的频谱——<strong>注意这里的 $I$、$R$ 是频域的量，又是一次字母重载</strong></li>
+<li>$H(u,v)$ 是同态滤波器，通常是<strong>高频提升</strong>（high-frequency emphasis）：低频增益 $&lt; 1$ 压照明，高频增益 $&gt; 1$ 提反射</li>
+<li>$Z$ 是滤波后的频谱，$z$ 是它反变换回的空间域图像</li>
+<li>$g$ 是最终输出，$\exp$ 把对数域变回原域</li>
+</ul>
+<blockquote>
+<p>注意：这里被取对数的是<strong>图像 $f$</strong>，不是 luminance。同态滤波从头到尾没有出现过 cd/m²。</p>
+</blockquote>
+<p class="label"><strong>（3）本文档的写法：$f = i \cdot r$ 与 $c = g(f)$</strong></p>
+<p>本文档沿用同态滤波那套字母，但把“线性强度”和“编码后的像素值”分开：</p>
+<p>$$
+f(x) = i(x) \cdot r(x), \qquad c(x) = g\big(f(x)\big) = g\big(i(x) \cdot r(x)\big)
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$f(x)$ 是<strong>图像强度（image intensity）</strong>，即该点记录到的光量，是模型里的观测量</li>
+<li>$i(x)$ 是<strong>照明场（illumination）</strong>，空间变化缓慢</li>
+<li>$r(x)$ 是<strong>反射率（reflectance / albedo）</strong>，包含边缘和纹理</li>
+<li>$c(x)$ 是<strong>相机响应（camera response）</strong>，也就是我们真正读到的像素值</li>
+<li>$g(\cdot)$ 是相机的响应函数（response function），单调但通常非线性</li>
+<li>对<strong>线性相机</strong>（linear camera），$g$ 是恒等映射，于是 $c = f = i \cdot r$</li>
+</ul>
+<p><strong>与 F&amp;P 的对应</strong>：F&amp;P 的 $C$ 就是这里的 $c$，F&amp;P 的 $k_c$ 是折进 $g$ 的相机常数。F&amp;P 默认线性相机，所以 $C = k_c I \rho$ 相当于 $c = k_c \cdot f$——只差一个常数因子。</p>
+<blockquote>
+<p>关键：$f$ 和 $c(x)$ 都是<strong>图像强度/响应值</strong>，不是 luminance。它们与 luminance 之间还差着镜头渐晕、曝光时间、光圈、传感器光谱响应、伽马编码。把 $f$ 直接叫“亮度”或“luminance”，是图像处理教材里最常见的符号滥用。</p>
+</blockquote>
+<p>完整的物理链条是：</p>
+<pre class="mermaid">graph LR
+    EV[&quot;照度 E_v&lt;br/&gt;lx&quot;] --&gt;|&quot;反射率 ρ&quot;| LV[&quot;光亮度 L_v&lt;br/&gt;cd/m²&quot;]
+    LV --&gt;|&quot;镜头 + 曝光&quot;| F[&quot;图像强度 f&lt;br/&gt;i·r&quot;]
+    F --&gt;|&quot;响应函数 g&quot;| C[&quot;相机响应 c(x)&lt;br/&gt;像素值&quot;]
+</pre>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>符号</th>
+<th>是什么</th>
+<th>单位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入射光</td>
+<td>$E_v$</td>
+<td>照度</td>
+<td>lx</td>
+</tr>
+<tr>
+<td>表面反射</td>
+<td>$\rho$</td>
+<td>反射率</td>
+<td>0–1</td>
+</tr>
+<tr>
+<td>出射光</td>
+<td>$L_v$</td>
+<td>光亮度</td>
+<td>cd/m²</td>
+</tr>
+<tr>
+<td>传感器接收</td>
+<td>$f$</td>
+<td>图像强度</td>
+<td>与曝光相关</td>
+</tr>
+<tr>
+<td>相机输出</td>
+<td>$c$</td>
+<td>响应值</td>
+<td>DN / 0–255</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>（4）Retinex：$I = R \cdot L$</strong></p>
+<p>Retinex 文献（Land &amp; McCann 1971 起，到 Jobson–Rahman–Woodell 的 SSR / MSR / MSRCR）用的是第三套字母，标准形式是：</p>
+<p>$$
+I(x,y) = R(x,y) \cdot L(x,y)
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$I(x,y)$ 是<strong>观测图像（observed image）</strong>，等价于上面的 $f$</li>
+<li>$R(x,y)$ 是<strong>反射率分量（reflectance）</strong>，Retinex 要恢复的目标</li>
+<li>$L(x,y)$ 是<strong>照明分量（illumination）</strong>，待求解的未知量</li>
+<li>乘法可交换，所以写成 $I = R \cdot L$ 还是 $I = L \cdot R$ <strong>完全等价</strong>——顺序不重要，重要的是字母各指什么</li>
+</ul>
+<p><strong>为什么用 $L$ 而不是 $i$。</strong> 两个原因：</p>
+<ol>
+<li>Retinex 文献里 $I$ 已经固定表示<strong>图像</strong>（$I = R \cdot L$ 的左边），照明必须另找一个字母；$L$ 是 Light / iLlumination 的首字母，从 Land 时代起就这么写，后来成了事实标准。</li>
+<li>代价是 $L$ 同时撞上三样东西：luminance $L_v$、CIELAB 的明度 $L^*$、以及 lightness 这个词本身。<strong>Retinex 的 $L$ 与这三者都无关</strong>——它只是一个与图像同量纲的照明场。</li>
+</ol>
+<p>顺带说清另一处更隐蔽的碰撞：<strong>F&amp;P 的 $I$ 是照明，Retinex 的 $I$ 是图像</strong>。同一个大写 $I$，一个在等号右边，一个在等号左边。读文献时先看等号哪边是观测量，就能定住 $I$ 的身份。</p>
+<p><strong>$L$ 到底是什么量。</strong> 由 $I = R \cdot L$ 得</p>
+<p>$$
+L(x,y) = \frac{I(x,y)}{R(x,y)}
+$$</p>
+<p>也就是说，$L$ 是“<strong>如果该点表面是理想白（$R = 1$），图像会长成什么样</strong>”。所以：</p>
+<ul>
+<li>$L$ 与 $I$ <strong>同量纲</strong>（都停在图像强度那一层），不是 cd/m² 的 luminance；</li>
+<li>$L$ 也不是 0–100 的 $L^*$，更不是 lightness——它没有经过任何视觉模型；</li>
+<li>物理上 $L$ 对应“照度 × 曝光 × 镜头”，但文献里通常不把它换算成 lx，只当作一个待估的场。</li>
+</ul>
+<p><strong>标准解法（对数域）。</strong> 乘法取对数变加法：</p>
+<p>$$
+\log I = \log R + \log L \quad\Longrightarrow\quad \log R = \log I - \log L
+$$</p>
+<p>用低通滤波估计 $\log L$（等价于 $L \approx I * G_\sigma$），减掉就得到 $\log R$。Jobson–Rahman–Woodell 的单尺度 Retinex（SSR）把它写成：</p>
+<p>$$
+R_{\text{SSR}}(x,y) = \log I(x,y) - \log\big(F(x,y) * I(x,y)\big)
+$$</p>
+<p>其中：</p>
+<ul>
+<li>$R_{\text{SSR}}$ 是 Retinex 的<strong>输出</strong>（对数域的反射率估计）。注意这里的 $R$ 已经是“结果”，不再是乘法模型里那个待乘的因子——<strong>同一个字母 $R$ 在 Retinex 内部就有两种用法</strong>；</li>
+<li>$F$ 是归一化高斯环绕函数（$\iint F = 1$），$\sigma$ 控制“环绕”的范围；</li>
+<li>$*$ 是卷积；</li>
+<li>多尺度版本 MSR 把几个不同 $\sigma$ 的 SSR 加权求和（权重和为 1）；MSRCR 再乘一个色彩恢复因子，抑制灰化。</li>
+</ul>
+<p><strong>（5）三套字母怎么互相翻译。</strong> 同一个模型，三套字母：</p>
+<table>
+<thead>
+<tr>
+<th>含义</th>
+<th>Retinex</th>
+<th>Forsyth &amp; Ponce</th>
+<th>同态滤波 / 本文档</th>
+<th>量纲</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>观测图像 / 响应值</td>
+<td>$I$</td>
+<td>$C$</td>
+<td>$f$（线性）/ $c$（编码后）</td>
+<td>与曝光相关</td>
+</tr>
+<tr>
+<td>照明</td>
+<td>$L$</td>
+<td>$I$</td>
+<td>$i$</td>
+<td>与观测图像相同</td>
+</tr>
+<tr>
+<td>反射率</td>
+<td>$R$</td>
+<td>$\rho$</td>
+<td>$r$</td>
+<td>0–1（无量纲）</td>
+</tr>
+<tr>
+<td>相机常数</td>
+<td>—</td>
+<td>$k_c$</td>
+<td>折进 $g$</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>本文档正文统一用 $f = i \cdot r$ 与 $c = g(f)$，引用 F&amp;P 时写 $C = k_c I \rho$，引用 Retinex 时写 $I = R \cdot L$，并在首次出现处注明对应关系。</p>
+<p><strong>最后一点概念上的连接。</strong> Retinex 的 $R$ 是<strong>物理量</strong>（反射率），lightness 是<strong>感知量</strong>。Land 的假设是：视觉系统通过比较图像各处的强度比值把照明除掉，估计出反射率，而这个估计就是 lightness。于是三者的分工是：</p>
+<ul>
+<li>$L$（Retinex 照明）——要<strong>除掉</strong>的东西；</li>
+<li>$R$（Retinex 反射率）——要<strong>保留</strong>的东西，是 lightness 的物理代理；</li>
+<li>lightness——$R$ 的感知对应物。</li>
+</ul>
+<p>所以 $L$ 既不是 lightness，也不是 luminance。看到 $I = R \cdot L$ 里的 $L$，第一反应应该是“照明场”，而不是“亮度”。</p>
+<h4>1.13.3 符号对照：同一个字母在不同文献里指什么</h4>
+<p>这是读论文时最容易踩的坑。同一个 $L$、$I$、$R$，在不同传统里指完全不同的东西：</p>
+<table>
+<thead>
+<tr>
+<th>文献传统</th>
+<th>观测图像</th>
+<th>照明</th>
+<th>反射率</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Forsyth &amp; Ponce《Computer Vision: A Modern Approach》</td>
+<td>$C(x)$</td>
+<td>$I(x)$</td>
+<td>$\rho(x)$</td>
+<td>$C = k_c I \rho$，随即取对数；$k_c$ 是相机常数</td>
+</tr>
+<tr>
+<td>同态滤波（Gonzalez &amp; Woods）</td>
+<td>$f(x,y)$</td>
+<td>$i(x,y)$</td>
+<td>$r(x,y)$</td>
+<td>$0 &lt; i &lt; \infty$，$0 &lt; r &lt; 1$；本文档沿用这套</td>
+</tr>
+<tr>
+<td>Horn《Robot Vision》</td>
+<td>$I(x,y)$</td>
+<td>—</td>
+<td>—</td>
+<td>用 $I$ 表示图像强度；lightness 一章讨论如何从 $I$ 恢复 lightness</td>
+</tr>
+<tr>
+<td>Retinex（Land；Jobson 等）</td>
+<td>$I(x,y)$</td>
+<td>$L(x,y)$</td>
+<td>$R(x,y)$</td>
+<td>$I = R \cdot L$；<strong>$L$ 是照明场，不是 luminance</strong>（详见 1.13.2）</td>
+</tr>
+<tr>
+<td>现代本征图像分解（intrinsic images）</td>
+<td>$I$</td>
+<td>$S$（shading）</td>
+<td>$R$（reflectance / albedo）</td>
+<td>$I = S \cdot R$，$S$ 含 shading 与阴影</td>
+</tr>
+<tr>
+<td>色度学 / 光度学</td>
+<td>—</td>
+<td>$E_v$（照度）</td>
+<td>$\rho$</td>
+<td>输出是 $L_v$（光亮度，cd/m²）</td>
+</tr>
+</tbody>
+</table>
+<p>三条读法规则：</p>
+<ol>
+<li><strong>看到 $L$ 先问：是 luminance 还是 illumination？</strong> 有 cd/m² 就是 luminance；出现在 $I = R \cdot L$ 里就是照明场。</li>
+<li><strong>看到 $I$ 先问：是图像还是照明？</strong> 在 Retinex 的 $I = R \cdot L$ 里是图像；在 F&amp;P 的 $C = k_c I \rho$ 里是照明；在 HSI 三元组 $(H,S,I)$ 里是 $(R+G+B)/3$。</li>
+<li><strong>看到 $R$ 先问：是反射率还是红色通道？</strong> 出现在乘法分解里是反射率；出现在 $(R,G,B)$ 里是红色。</li>
+</ol>
+<blockquote>
+<p>本文档统一用 $f(x) = i(x) \cdot r(x)$ 与 $c(x) = g(f(x))$，因为 $i$/$r$ 不会和 luminance $L_v$、红色通道 $R$ 撞车。引用 F&amp;P 时写 $C = k_c I \rho$，引用 Retinex 原文时写 $I = R \cdot L$ 并注明“原文用 $L$ 表示照明”。</p>
+</blockquote>
+<h3>1.14 中文术语的歧义对照</h3>
+<h4>1.14.1 “亮度”可能对应八个英文词</h4>
+<table>
+<thead>
+<tr>
+<th>中文</th>
+<th>可能对应</th>
+<th>怎么判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>亮度</td>
+<td><strong>luminance</strong></td>
+<td>有单位 cd/m²、nit；屏幕/投影/纸张参数；XYZ 的 Y</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>brightness</strong></td>
+<td>无单位；描述主观感受；“亮度滑块”</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>luma</strong></td>
+<td>视频/JPEG 的 Y' 分量；有 16–235 的范围</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>value</strong></td>
+<td>HSV/HSB 的 V；Photoshop 的“明度”滑块</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>intensity</strong></td>
+<td>HSI 的 I；图像处理教材里的“亮度分量”</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>illuminance</strong></td>
+<td>有单位 lx；“桌面亮度”口语；照度计</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>image intensity $f$</strong></td>
+<td>出现在 $f = i \cdot r$ 里；是模型观测量，不是物理量</td>
+</tr>
+<tr>
+<td>亮度</td>
+<td><strong>camera response $c(x)$</strong></td>
+<td>出现在 $c = g(f)$ 里；是编码后的像素值</td>
+</tr>
+</tbody>
+</table>
+<h4>1.14.2 “明度”也不是唯一译法</h4>
+<table>
+<thead>
+<tr>
+<th>中文</th>
+<th>英文</th>
+<th>出现场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>明度</td>
+<td>lightness</td>
+<td>CIELAB $L^*$、HSL $L$、CIE 术语</td>
+</tr>
+<tr>
+<td>明度</td>
+<td>value</td>
+<td>Munsell $V$、HSV/HSB $V$、Photoshop HSB</td>
+</tr>
+<tr>
+<td>明度</td>
+<td>brightness</td>
+<td>少数教材把 HSV 的 V 叫 brightness</td>
+</tr>
+<tr>
+<td>辉度</td>
+<td>luminance</td>
+<td>日文、台湾地区用语；大陆少用</td>
+</tr>
+<tr>
+<td>视亮度</td>
+<td>brightness</td>
+<td>强调“主观感受”时的严谨译法</td>
+</tr>
+<tr>
+<td>光亮度</td>
+<td>luminance</td>
+<td>强调“物理量”时的严谨译法</td>
+</tr>
+</tbody>
+</table>
+<h4>1.14.3 其他容易混的中文词</h4>
+<table>
+<thead>
+<tr>
+<th>中文</th>
+<th>英文</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>明暗</td>
+<td>light and shade</td>
+<td>艺术/摄影用语，不是量</td>
+</tr>
+<tr>
+<td>影调</td>
+<td>tonality</td>
+<td>画面明暗分布结构（高调/低调/中间调）</td>
+</tr>
+<tr>
+<td>色阶</td>
+<td>levels / gray levels</td>
+<td>灰度等级；Photoshop 的“色阶”是直方图拉伸工具</td>
+</tr>
+<tr>
+<td>灰度</td>
+<td>gray level / grayscale</td>
+<td>单通道编码值，不是 luminance</td>
+</tr>
+<tr>
+<td>色调</td>
+<td>hue / tone</td>
+<td><strong>歧义</strong>：色彩语境指 hue，摄影语境指 tone</td>
+</tr>
+<tr>
+<td>反差</td>
+<td>contrast</td>
+<td>摄影/胶片语境，等同对比度</td>
+</tr>
+<tr>
+<td>深浅</td>
+<td>—</td>
+<td>口语，通常指明度或饱和度，需看语境</td>
+</tr>
+<tr>
+<td>浓淡</td>
+<td>—</td>
+<td>口语，多指饱和度/浓度，不是亮度</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>写文档时的建议：<strong>首次出现时写“英文（中文）”</strong>，例如 “luminance（光亮度）”、“lightness（明度）”，后面再简写。只写“亮度”一定会被误读。</p>
+</blockquote>
+<h3>1.15 对比度家族</h3>
+<p>对比度不是“亮度”，而是<strong>两个区域之间明暗差异的程度</strong>——它描述关系，不描述某个区域的亮度水平，所以不能和 luminance / brightness / lightness 并列成“第四种亮度”。不同场景用不同公式，数值不能直接比较。</p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>公式</th>
+<th>适用场景</th>
+<th>范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>韦伯对比度</td>
+<td>$C_W = \frac{L_t - L_b}{L_b}$</td>
+<td>小目标在均匀背景上</td>
+<td>$-1$ 到 $\infty$</td>
+</tr>
+<tr>
+<td>迈克尔逊对比度</td>
+<td>$C_M = \frac{L_{max} - L_{min}}{L_{max} + L_{min}}$</td>
+<td>周期条纹、光栅</td>
+<td>$0$ 到 $1$</td>
+</tr>
+<tr>
+<td>RMS 对比度</td>
+<td>$C_{RMS} = \frac{\sigma_I}{\bar{I}}$</td>
+<td>自然图像整体统计</td>
+<td>$0$ 到 $\infty$</td>
+</tr>
+<tr>
+<td>WCAG 对比度比</td>
+<td>$R = \frac{L_1 + 0.05}{L_2 + 0.05}$</td>
+<td>网页文字可读性</td>
+<td>$1$ 到 $21$</td>
+</tr>
+<tr>
+<td>显示器静态对比度</td>
+<td>$L_{white} / L_{black}$</td>
+<td>屏幕规格</td>
+<td>例如 $1000:1$</td>
+</tr>
+<tr>
+<td>动态范围</td>
+<td>$\log_2 \frac{L_{max}}{L_{min}}$</td>
+<td>相机/HDR</td>
+<td>以 stop 计</td>
+</tr>
+</tbody>
+</table>
+<p>其中：</p>
+<ul>
+<li>$L_t$ 是目标亮度，$L_b$ 是背景亮度</li>
+<li>$L_{max}, L_{min}$ 是画面中的最大/最小亮度</li>
+<li>$\sigma_I$ 是像素强度标准差，$\bar{I}$ 是均值</li>
+<li>$L_1, L_2$ 是两种颜色的相对亮度（0–1），$+0.05$ 避免除零</li>
+</ul>
+<p>要点：</p>
+<ul>
+<li><strong>韦伯对比度</strong>描述“目标比背景亮多少”，适合小目标检测；</li>
+<li><strong>迈克尔逊对比度</strong>描述“条纹的调制深度”，最大值 1；</li>
+<li><strong>WCAG 比值</strong>是网页无障碍标准，$4.5:1$ 是正文的常见门槛；</li>
+<li><strong>显示器对比度</strong>是白/黑亮度比，和感知对比度不是一回事；</li>
+<li><strong>动态范围</strong>是全局跨度，<strong>对比度</strong>是局部差异，两者不能互换。</li>
+</ul>
+<h4>1.15.1 同时对比</h4>
+<p>同一块灰色放在黑底上显得亮，放在白底上显得暗。这叫<strong>同时对比（simultaneous contrast）</strong>，说明“对比度”不仅是物理量，也是感知现象。做 UI 配色时，背景会改变前景的 apparent lightness。</p>
+<h3>1.16 其他相关术语速查</h3>
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>中文</th>
+<th>含义</th>
+<th>与亮度的关系</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>radiance</td>
+<td>辐射亮度</td>
+<td>单位投影面积、单位立体角的辐射通量，W/(sr·m²)</td>
+<td>luminance 的物理前身</td>
+</tr>
+<tr>
+<td>spectral radiance</td>
+<td>光谱辐射亮度</td>
+<td>每纳米波长的 radiance，W/(sr·m²·nm)</td>
+<td>色度计算的输入</td>
+</tr>
+<tr>
+<td>irradiance</td>
+<td>辐照度</td>
+<td>入射到单位面积的辐射通量，W/m²</td>
+<td>illuminance 的物理前身</td>
+</tr>
+<tr>
+<td>radiosity</td>
+<td>辐射出射度</td>
+<td>离开单位面积的辐射通量，W/m²</td>
+<td>光出射度的辐射度量版</td>
+</tr>
+<tr>
+<td>luminous exitance</td>
+<td>光出射度</td>
+<td>单位面积发出的光通量，lm/m²</td>
+<td>与 luminance 差一个 $\pi$（朗伯体）</td>
+</tr>
+<tr>
+<td>exposure</td>
+<td>曝光量</td>
+<td>$H = E_v t$，lx·s</td>
+<td>照度对时间的积分</td>
+</tr>
+<tr>
+<td>exposure value</td>
+<td>曝光值</td>
+<td>$\mathrm{EV} = \log_2(N^2/t)$</td>
+<td>由光圈和快门组合出的对数刻度</td>
+</tr>
+<tr>
+<td>luminous efficacy</td>
+<td>发光效率</td>
+<td>lm/W</td>
+<td>把辐射功率换算成光通量</td>
+</tr>
+<tr>
+<td>luminous efficiency</td>
+<td>视见效率</td>
+<td>无量纲，0–1</td>
+<td>$V(\lambda)$ 的归一化值</td>
+</tr>
+<tr>
+<td>reflectance</td>
+<td>反射率</td>
+<td>反射光通量/入射光通量</td>
+<td>决定同一照度下的 luminance</td>
+</tr>
+<tr>
+<td>transmittance</td>
+<td>透射率</td>
+<td>透射光通量/入射光通量</td>
+<td>透明介质的“亮度”</td>
+</tr>
+<tr>
+<td>optical density</td>
+<td>光学密度</td>
+<td>$D = -\log_{10} T$</td>
+<td>胶片/滤光片的阻光程度</td>
+</tr>
+<tr>
+<td>gamma</td>
+<td>伽马</td>
+<td>编码值与线性光的幂律关系</td>
+<td>决定“亮度值”与光强的映射</td>
+</tr>
+<tr>
+<td>tone mapping</td>
+<td>色调映射</td>
+<td>把 HDR 亮度压到显示范围</td>
+<td>改的是 luminance 的映射，不是 lightness</td>
+</tr>
+<tr>
+<td>dynamic range</td>
+<td>动态范围</td>
+<td>最亮/最暗的可分辨范围</td>
+<td>与对比度相关但不同</td>
+</tr>
+<tr>
+<td>white point</td>
+<td>白点</td>
+<td>定义为“白”的三刺激值</td>
+<td>lightness 的参照</td>
+</tr>
+<tr>
+<td>adaptation luminance</td>
+<td>适应亮度</td>
+<td>眼睛当前适应的平均亮度</td>
+<td>决定 brightness 的绝对水平</td>
+</tr>
+<tr>
+<td>photopic / scotopic / mesopic</td>
+<td>明视觉/暗视觉/中间视觉</td>
+<td>三种适应状态，视见函数不同</td>
+<td>同一 radiance 在不同状态下 brightness 不同</td>
+</tr>
+<tr>
+<td>color temperature</td>
+<td>色温</td>
+<td>光源光谱对应的黑体温度，K</td>
+<td>描述照明体，不描述亮度</td>
+</tr>
+<tr>
+<td>CRI</td>
+<td>显色指数</td>
+<td>光源还原物体颜色的能力</td>
+<td>描述照明质量，不描述亮度</td>
+</tr>
+<tr>
+<td>glare</td>
+<td>眩光</td>
+<td>过亮光源引起的视觉不适</td>
+<td>亮度对比过大的后果</td>
+</tr>
+<tr>
+<td>veiling glare</td>
+<td>杂散光眩光</td>
+<td>镜头内散射造成的对比度下降</td>
+<td>让暗部“发灰”</td>
+</tr>
+<tr>
+<td>black level</td>
+<td>黑电平</td>
+<td>传感器无光时的输出偏置</td>
+<td>影响暗部 $f$，不影响 lightness 定义</td>
+</tr>
+<tr>
+<td>adaptation</td>
+<td>适应</td>
+<td>眼睛对亮度水平的调节</td>
+<td>改变 brightness 的绝对感受</td>
+</tr>
+<tr>
+<td>whiteness</td>
+<td>白度</td>
+<td>白色物体的偏白程度</td>
+<td>与 lightness 相关但含色相因素</td>
+</tr>
+<tr>
+<td>Bril</td>
+<td>布里尔</td>
+<td>亮度的主观单位（非 SI）</td>
+<td>只在心理物理实验里用</td>
+</tr>
+<tr>
+<td>Troland</td>
+<td>特罗兰</td>
+<td>视网膜照度单位</td>
+<td>把瞳孔面积算进去的“有效刺激”</td>
+</tr>
+</tbody>
+</table>
+<h3>1.17 判断流程与常见误用</h3>
+<h4>1.17.1 五步判断</h4>
+<p>拿到一个“亮度”，按顺序问：</p>
+<ol>
+<li><strong>有单位吗？</strong></li>
+<li>W/(sr·m²) → <strong>radiance</strong></li>
+<li>cd/m²、nit → <strong>luminance</strong></li>
+<li>lx → <strong>illuminance</strong></li>
+<li>lm → <strong>luminous flux</strong></li>
+<li>lm/m² → <strong>luminous exitance</strong>（与 lx 同量纲，但一个是出射、一个是入射）</li>
+<li>cd → <strong>luminous intensity</strong></li>
+<li>无单位 → 继续</li>
+<li><strong>是视频/JPEG 的 Y' 分量吗？</strong> → <strong>luma</strong></li>
+<li><strong>是 HSV 的 V、HSL 的 L、HSI 的 I 吗？</strong> → <strong>value / lightness / intensity</strong>（都不是感知明度）</li>
+<li><strong>是“相对于白”的判断吗？</strong> → <strong>lightness</strong></li>
+<li><strong>是“眼睛觉得多亮”吗？</strong> → <strong>brightness</strong></li>
+</ol>
+<h4>1.17.2 常见误用</h4>
+<table>
+<thead>
+<tr>
+<th>误用</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>把 $Y'$ 叫 luminance</td>
+<td>$Y'$ 是伽马域加权，不是线性光</td>
+<td>$Y'$ 是 luma；$Y$ 是 relative luminance（相对亮度），$L_v$ 才是 luminance（光亮度）</td>
+</tr>
+<tr>
+<td>把 HSV 的 $V$ 当明度</td>
+<td>$V = \max(R,G,B)$，纯黄和纯蓝都是 1</td>
+<td>$V$ 是 value，明度看 $L^*$</td>
+</tr>
+<tr>
+<td>把投影仪“流明”当亮度</td>
+<td>lm 是光通量，不是 cd/m²</td>
+<td>投影仪标称亮度是光通量；画面实际光亮度还要除以屏幕面积并考虑增益</td>
+</tr>
+<tr>
+<td>把照度当亮度</td>
+<td>lx 是入射量，cd/m² 是出射量</td>
+<td>一个测“照到多少”，一个测“发出多少”</td>
+</tr>
+<tr>
+<td>把 brightness 和 lightness 混用</td>
+<td>一个绝对、一个相对</td>
+<td>有“同样照明下的白”参照就是 lightness</td>
+</tr>
+<tr>
+<td>把对比度当亮度</td>
+<td>对比度是比值，无量纲</td>
+<td>对比度高不等于整体亮</td>
+</tr>
+<tr>
+<td>把 luminosity 当 luminance</td>
+<td>luminosity 在天文里是总功率</td>
+<td>色彩学里不要用 luminosity 代替 luminance</td>
+</tr>
+<tr>
+<td>在 sRGB 编码值上做线性运算</td>
+<td>编码值不是线性光</td>
+<td>先逆伽马，再计算，再编码</td>
+</tr>
+<tr>
+<td>把“128 灰”当 50% 亮度</td>
+<td>128 只有约 21.6% 相对亮度</td>
+<td>18% 灰卡约 118，$L^*=50$</td>
+</tr>
+<tr>
+<td>把 $f$ 或 $c(x)$ 叫 luminance</td>
+<td>$f$ 是图像强度，$c$ 是相机响应，都还没换算成 cd/m²</td>
+<td>$f = i \cdot r$，$c = g(f)$；luminance 是 $L_v$</td>
+</tr>
+<tr>
+<td>说 brightness 只用于自发光物体</td>
+<td>CIE 定义包含 emit / transmit / reflect</td>
+<td>白纸、墙面也有 brightness</td>
+</tr>
+<tr>
+<td>把 illumination 只当“过程”</td>
+<td>图像形成里它还是空间变化的场</td>
+<td>illumination 既是条件，也是 $i(x)$</td>
+</tr>
+<tr>
+<td>把 lightness 当“反射率感知”</td>
+<td>它是相对同样照明下白的判断</td>
+<td>哑光表面下与 $\rho$ 高度相关，但不等同</td>
+</tr>
+<tr>
+<td>把照度说成“光源的发光强度”</td>
+<td>发光强度是 $I_v$（cd），照度是 $E_v$（lx），一个属光源一个属表面</td>
+<td>照度是落到单位面积的光通量，随距离平方衰减</td>
+</tr>
+<tr>
+<td>把 luminance 说成“反射量”或“反射率”</td>
+<td>自发光、反射、透射都产生 $L_v$；$\rho$ 是无量纲比例</td>
+<td>$L_v$ 是沿方向的光亮度（cd/m²），$\rho$ 只是反射那一支的系数</td>
+</tr>
+<tr>
+<td>把 radiance 直接当 brightness</td>
+<td>radiance 是物理量，brightness 还受适应、背景、色度影响</td>
+<td>radiance 是必要条件，不是充分条件</td>
+</tr>
+<tr>
+<td>认为 radiance 随距离变暗</td>
+<td>radiance 沿光线不变</td>
+<td>变的是立体角/成像面积，不是 radiance</td>
+</tr>
+</tbody>
+</table>
+<h3>1.18 全术语总表</h3>
+<table>
+<thead>
+<tr>
+<th>英文</th>
+<th>中文</th>
+<th>层</th>
+<th>符号</th>
+<th>单位/范围</th>
+<th>感知均匀</th>
+<th>一句话</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>radiant flux</td>
+<td>辐射通量</td>
+<td>物理</td>
+<td>$\Phi_e$</td>
+<td>W</td>
+<td>—</td>
+<td>纯能量</td>
+</tr>
+<tr>
+<td>radiant intensity</td>
+<td>辐射强度</td>
+<td>物理</td>
+<td>$I_e$</td>
+<td>W/sr</td>
+<td>—</td>
+<td>每立体角能量</td>
+</tr>
+<tr>
+<td>radiance</td>
+<td>辐射亮度</td>
+<td>物理</td>
+<td>$L_e$</td>
+<td>W/(sr·m²)</td>
+<td>—</td>
+<td>每投影面积每立体角能量</td>
+</tr>
+<tr>
+<td>spectral radiance</td>
+<td>光谱辐射亮度</td>
+<td>物理</td>
+<td>$L_{e,\lambda}$</td>
+<td>W/(sr·m²·nm)</td>
+<td>—</td>
+<td>每纳米波长的 radiance</td>
+</tr>
+<tr>
+<td>irradiance</td>
+<td>辐照度</td>
+<td>物理</td>
+<td>$E_e$</td>
+<td>W/m²</td>
+<td>—</td>
+<td>入射能量密度</td>
+</tr>
+<tr>
+<td>radiosity</td>
+<td>辐射出射度</td>
+<td>物理</td>
+<td>$M_e$</td>
+<td>W/m²</td>
+<td>—</td>
+<td>出射能量密度</td>
+</tr>
+<tr>
+<td>luminous flux</td>
+<td>光通量</td>
+<td>物理</td>
+<td>$\Phi_v$</td>
+<td>lm</td>
+<td>—</td>
+<td>人眼加权后的总光</td>
+</tr>
+<tr>
+<td>luminous intensity</td>
+<td>发光强度</td>
+<td>物理</td>
+<td>$I_v$</td>
+<td>cd</td>
+<td>—</td>
+<td>每立体角光通量</td>
+</tr>
+<tr>
+<td>luminance</td>
+<td>光亮度</td>
+<td>物理</td>
+<td>$L_v$</td>
+<td>cd/m²</td>
+<td>—</td>
+<td>沿方向每投影面积每立体角光通量</td>
+</tr>
+<tr>
+<td>illuminance</td>
+<td>照度</td>
+<td>物理</td>
+<td>$E_v$</td>
+<td>lx</td>
+<td>—</td>
+<td>入射光通量密度</td>
+</tr>
+<tr>
+<td>luminous exitance</td>
+<td>光出射度</td>
+<td>物理</td>
+<td>$M_v$</td>
+<td>lm/m²</td>
+<td>—</td>
+<td>出射光通量密度</td>
+</tr>
+<tr>
+<td>exposure</td>
+<td>曝光量</td>
+<td>物理</td>
+<td>$H$</td>
+<td>lx·s</td>
+<td>—</td>
+<td>照度×时间</td>
+</tr>
+<tr>
+<td>relative luminance</td>
+<td>相对亮度</td>
+<td>信号</td>
+<td>$Y$</td>
+<td>0–1</td>
+<td>否</td>
+<td>线性 RGB 加权</td>
+</tr>
+<tr>
+<td>luma</td>
+<td>亮度信号</td>
+<td>信号</td>
+<td>$Y'$</td>
+<td>16–235（视频）/0–255（全范围）</td>
+<td>近似</td>
+<td>伽马域加权</td>
+</tr>
+<tr>
+<td>gray level</td>
+<td>灰度</td>
+<td>信号</td>
+<td>—</td>
+<td>0–255</td>
+<td>否</td>
+<td>量化编码值</td>
+</tr>
+<tr>
+<td>value</td>
+<td>明度/亮度值</td>
+<td>信号</td>
+<td>$V$</td>
+<td>0–1</td>
+<td>否</td>
+<td>HSV 的 max</td>
+</tr>
+<tr>
+<td>lightness (HSL)</td>
+<td>明度</td>
+<td>信号</td>
+<td>$L$</td>
+<td>0–1</td>
+<td>否</td>
+<td>$(\max+\min)/2$</td>
+</tr>
+<tr>
+<td>intensity (HSI)</td>
+<td>强度/亮度</td>
+<td>信号</td>
+<td>$I$</td>
+<td>0–1</td>
+<td>否</td>
+<td>RGB 平均</td>
+</tr>
+<tr>
+<td>image intensity</td>
+<td>图像强度</td>
+<td>信号</td>
+<td>$f$</td>
+<td>设备相关</td>
+<td>否</td>
+<td>$f = i \cdot r$ 的观测量</td>
+</tr>
+<tr>
+<td>camera response</td>
+<td>相机响应</td>
+<td>信号</td>
+<td>$c(x)$</td>
+<td>0–255 / 0–1</td>
+<td>否</td>
+<td>$c = g(f)$ 的输出</td>
+</tr>
+<tr>
+<td>illumination field</td>
+<td>照明场</td>
+<td>物理</td>
+<td>$i(x)$</td>
+<td>与照度同量纲</td>
+<td>—</td>
+<td>空间变化的入射光；Retinex 里记作 $L$</td>
+</tr>
+<tr>
+<td>reflectance / albedo</td>
+<td>反射率/反照率</td>
+<td>物理</td>
+<td>$r(x)$, $\rho$</td>
+<td>0–1</td>
+<td>—</td>
+<td>表面反射比例</td>
+</tr>
+<tr>
+<td>lightness (Lab)</td>
+<td>明度</td>
+<td>感知</td>
+<td>$L^*$</td>
+<td>0–100</td>
+<td>是</td>
+<td>立方根压缩</td>
+</tr>
+<tr>
+<td>brightness</td>
+<td>亮度/视亮度</td>
+<td>感知</td>
+<td>$Q$</td>
+<td>无</td>
+<td>—</td>
+<td>主观绝对亮度</td>
+</tr>
+<tr>
+<td>lightness (CIE)</td>
+<td>明度</td>
+<td>感知</td>
+<td>$J$</td>
+<td>0–100</td>
+<td>是</td>
+<td>相对白的亮度</td>
+</tr>
+<tr>
+<td>value (Munsell)</td>
+<td>明度</td>
+<td>感知</td>
+<td>$V$</td>
+<td>0–10</td>
+<td>是</td>
+<td>经验明度阶</td>
+</tr>
+<tr>
+<td>contrast</td>
+<td>对比度</td>
+<td>感知/物理</td>
+<td>$C$</td>
+<td>无量纲</td>
+<td>—</td>
+<td>亮度比值</td>
+</tr>
+<tr>
+<td>dynamic range</td>
+<td>动态范围</td>
+<td>物理</td>
+<td>—</td>
+<td>stop/dB</td>
+<td>—</td>
+<td>最亮/最暗跨度</td>
+</tr>
+<tr>
+<td>luminosity</td>
+<td>光度</td>
+<td>天文</td>
+<td>$L$</td>
+<td>W</td>
+<td>—</td>
+<td>天体总功率，勿混用</td>
+</tr>
+</tbody>
+</table>
+<h3>1.19 各类颜色语境里该用 lightness 还是 brightness</h3>
+<p>结论：<strong>在颜色科学和颜色空间里，绝大多数场合用 lightness；brightness 只在需要“绝对感知亮度”时才用。</strong> 下面按语境拆开。</p>
+<h4>1.19.1 按语境查表</h4>
+<table>
+<thead>
+<tr>
+<th>语境</th>
+<th>该用的词</th>
+<th>符号</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CIELAB / CIELUV</td>
+<td><strong>lightness</strong></td>
+<td>$L^*$</td>
+<td>定义就是相对白点的明度，0（黑）–100（白）</td>
+</tr>
+<tr>
+<td>CIECAM02 / CAM16</td>
+<td>两个都要</td>
+<td>$J$（lightness）、$Q$（brightness）</td>
+<td>模型显式区分相对与绝对</td>
+</tr>
+<tr>
+<td>Munsell</td>
+<td><strong>value</strong></td>
+<td>$V$</td>
+<td>0–10 的经验明度阶，不叫 lightness 也不叫 brightness</td>
+</tr>
+<tr>
+<td>HSL</td>
+<td><strong>lightness</strong></td>
+<td>$L$</td>
+<td>名字就叫 lightness，但公式是 $(\max+\min)/2$，非感知均匀</td>
+</tr>
+<tr>
+<td>HSV / HSB</td>
+<td><strong>value</strong>（软件常标 brightness）</td>
+<td>$V$</td>
+<td>$V = \max(R,G,B)$；Photoshop 的 B 滑块就是它</td>
+</tr>
+<tr>
+<td>HSI</td>
+<td><strong>intensity</strong></td>
+<td>$I$</td>
+<td>$(R+G+B)/3$，既不是 lightness 也不是 brightness</td>
+</tr>
+<tr>
+<td>显示器 / 照明工程</td>
+<td><strong>luminance</strong>（物理）、<strong>brightness</strong>（感知）</td>
+<td>$L_v$</td>
+<td>规格书写 cd/m²；主观评价写 brightness</td>
+</tr>
+<tr>
+<td>摄影</td>
+<td><strong>brightness</strong>（曝光/整体明暗）、<strong>luminance</strong>（测光）</td>
+<td>—</td>
+<td>“调亮一点”是 brightness；“测光表读 luminance”</td>
+</tr>
+<tr>
+<td>计算机视觉</td>
+<td><strong>intensity</strong> $f$、<strong>luminance</strong>、<strong>luma</strong> $Y'$</td>
+<td>$f$, $L_v$, $Y'$</td>
+<td>看具体在哪一层，见 1.13.3</td>
+</tr>
+<tr>
+<td>网页无障碍（WCAG）</td>
+<td><strong>relative luminance</strong></td>
+<td>$Y$</td>
+<td>0–1 线性加权，用来算对比度比</td>
+</tr>
+<tr>
+<td>绘画 / 设计</td>
+<td><strong>value</strong></td>
+<td>—</td>
+<td>美术里的“明度/色价”，指黑到白的深浅</td>
+</tr>
+<tr>
+<td>日常颜色描述</td>
+<td><strong>lightness</strong>（浅/深）、<strong>chroma</strong>（鲜艳/暗淡）</td>
+<td>—</td>
+<td>见 1.19.3</td>
+</tr>
+</tbody>
+</table>
+<h4>1.19.2 五条判断规则</h4>
+<ol>
+<li><strong>有 $L^*$、$J$、HSL 的 $L$、Munsell 的 $V$ 吗？</strong> → 都是 lightness 家族（Munsell 叫 value）。</li>
+<li><strong>有 $Q$ 吗？</strong> → brightness（CIECAM02 的绝对量）。</li>
+<li><strong>软件里写 “Brightness” 滑块，但底层是 HSV 的 $V$ 吗？</strong> → 那是 value，不是 CIE brightness。Photoshop 的 “Brightness” 调整是加性偏移，也不是 brightness。</li>
+<li><strong>在说“这个颜色浅/深”吗？</strong> → lightness（或 value）。</li>
+<li><strong>在说“这个颜色鲜艳/灰暗”吗？</strong> → 那是 chroma / saturation，不是 brightness。</li>
+</ol>
+<h4>1.19.3 英文颜色描述词对应哪个维度</h4>
+<p>这是最实用的一张表：英文里说一个颜色“亮”，可能指三个不同维度。</p>
+<table>
+<thead>
+<tr>
+<th>英文说法</th>
+<th>对应维度</th>
+<th>例子</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>light / dark</td>
+<td><strong>lightness</strong></td>
+<td>light blue, dark red</td>
+<td>浅蓝、深红</td>
+</tr>
+<tr>
+<td>pale / deep</td>
+<td><strong>lightness + chroma</strong></td>
+<td>pale pink, deep blue</td>
+<td>淡粉、深蓝</td>
+</tr>
+<tr>
+<td>bright / dull</td>
+<td><strong>chroma</strong>（多数情况）</td>
+<td>bright red, dull green</td>
+<td>鲜红、暗绿</td>
+</tr>
+<tr>
+<td>vivid / muted</td>
+<td><strong>chroma / saturation</strong></td>
+<td>vivid orange, muted teal</td>
+<td>鲜艳橙、灰调青</td>
+</tr>
+<tr>
+<td>luminous / dim</td>
+<td><strong>luminance / brightness</strong></td>
+<td>luminous screen, dim lamp</td>
+<td>明亮的屏幕、昏暗的灯</td>
+</tr>
+<tr>
+<td>high-key / low-key</td>
+<td><strong>tone 分布</strong></td>
+<td>high-key portrait</td>
+<td>高调/低调人像</td>
+</tr>
+<tr>
+<td>pastel</td>
+<td><strong>lightness 高 + chroma 低</strong></td>
+<td>pastel yellow</td>
+<td>粉彩黄</td>
+</tr>
+<tr>
+<td>neon</td>
+<td><strong>chroma 极高 + luminance 高</strong></td>
+<td>neon green</td>
+<td>荧光绿</td>
+</tr>
+</tbody>
+</table>
+<p>关键陷阱：<strong>“bright red” 通常不是“明度高的红”，而是“彩度高的红”。</strong> 纯红 $L^* \approx 53$，并不亮；它 “bright” 是因为 chroma 接近最大。同理 “bright color” 在设计语境里多指高饱和，而不是高明度。</p>
+<h4>1.19.4 一组例子：同一个红</h4>
+<table>
+<thead>
+<tr>
+<th>说法</th>
+<th>变化的是</th>
+<th>大致 $L^*$</th>
+<th>大致 $C^*$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>light red（浅红）</td>
+<td>lightness ↑</td>
+<td>70</td>
+<td>40</td>
+</tr>
+<tr>
+<td>dark red（深红）</td>
+<td>lightness ↓</td>
+<td>30</td>
+<td>45</td>
+</tr>
+<tr>
+<td>bright red（鲜红）</td>
+<td>chroma ↑</td>
+<td>53</td>
+<td>80</td>
+</tr>
+<tr>
+<td>pale red（淡红）</td>
+<td>lightness ↑、chroma ↓</td>
+<td>80</td>
+<td>20</td>
+</tr>
+<tr>
+<td>deep red（深浓红）</td>
+<td>lightness ↓、chroma ↑</td>
+<td>35</td>
+<td>60</td>
+</tr>
+<tr>
+<td>dull red（暗红）</td>
+<td>chroma ↓</td>
+<td>50</td>
+<td>25</td>
+</tr>
+</tbody>
+</table>
+<p>所以：<strong>要改“明暗”就说 lightness，要改“鲜艳”就说 chroma。</strong> 混着说就会出现“把颜色调亮”到底是加白还是加饱和的歧义。</p>
+<h3>1.20 对常见 AI 答案的核对</h3>
+<p>网上（包括 AI 生成）关于这组词的流行解释，有一部分是对的，有一部分是过度简化。逐条核对：</p>
+<table>
+<thead>
+<tr>
+<th>流行说法</th>
+<th>判定</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分三个层面：物理刺激 / 主观感知 / 派生关系</td>
+<td>✅ 对</td>
+<td>这是最有用的框架，本文 1.1.2 采用同样的分层</td>
+</tr>
+<tr>
+<td>luminance 是物理量，brightness / lightness 是心理量，仪器读不出</td>
+<td>✅ 对</td>
+<td>心理量只能通过心理物理实验（匹配、阈值、量表）间接测量</td>
+</tr>
+<tr>
+<td>illuminance 是入射量，luminance 是出射量</td>
+<td>⚠️ 大体对</td>
+<td>方向性是好记的区分；但 luminance 也可以描述到达观察者的光，“出射”只是最常见情形</td>
+</tr>
+<tr>
+<td>illumination 是过程，illuminance 是结果</td>
+<td>⚠️ 不完整</td>
+<td>在图像形成里 illumination 还是空间变化的场 $i(x)$，不只是“过程”</td>
+</tr>
+<tr>
+<td>brightness 通常用于自发光物体</td>
+<td>❌ 过度简化</td>
+<td>CIE 定义包含 emit / transmit / reflect；白纸、墙面都有 brightness</td>
+</tr>
+<tr>
+<td>lightness 本质是对反射率的感知</td>
+<td>⚠️ 不精确</td>
+<td>它是“相对同样照明下白”的亮度判断；对哑光表面与 $\rho$ 高度相关，但不是反射率读数</td>
+</tr>
+<tr>
+<td>luminance 是 brightness 的物理对应物</td>
+<td>⚠️ 过度简化</td>
+<td>是主要相关量，但 brightness 还受适应、背景、面积、饱和度影响</td>
+</tr>
+<tr>
+<td>illuminance 是“光源的发光强度”</td>
+<td>❌ 错</td>
+<td>发光强度是 $I_v$（cd），照度是 $E_v$（lx）；前者属光源，后者属被照表面</td>
+</tr>
+<tr>
+<td>luminance 是“反射出来的光”</td>
+<td>⚠️ 不完整</td>
+<td>自发光、反射、透射都贡献 $L_v$；$\rho$ 只决定反射那一支</td>
+</tr>
+<tr>
+<td>radiance 就是亮度感受</td>
+<td>❌ 错</td>
+<td>radiance 是物理量，与观察者无关；brightness 才是感受</td>
+</tr>
+<tr>
+<td>radiance 越远越暗</td>
+<td>❌ 错</td>
+<td>radiance 沿光线不变；变的是立体角与成像面积</td>
+</tr>
+<tr>
+<td>白纸在室内 brightness 低、lightness 高；到阳光下 brightness 升、lightness 不变</td>
+<td>✅ 对</td>
+<td>这是 lightness constancy 的标准例子</td>
+</tr>
+<tr>
+<td>对比度是关系量，不能和 lightness / brightness 并列</td>
+<td>✅ 对</td>
+<td>对比度描述两个区域的差异，不是某个区域的亮度水平</td>
+</tr>
+<tr>
+<td>中文“亮度”在不同语境可能指 luminance / brightness / lightness</td>
+<td>✅ 对</td>
+<td>这正是翻译混乱的根源</td>
+</tr>
+<tr>
+<td>辉度 = luminance</td>
+<td>⚠️ 地区用法</td>
+<td>大陆标准术语是“光亮度”，工程口语简写“亮度”；“辉度”多见于日文与台湾地区文献</td>
+</tr>
+<tr>
+<td>brightness 偏绝对、偏光源；lightness 偏相对、偏表面</td>
+<td>⚠️ 启发式</td>
+<td>作为记忆钩子好用，但不能当定义</td>
+</tr>
+</tbody>
+</table>
+<p>一句话评价：<strong>分层框架和“入射/出射”“绝对/相对”两组对照是对的；把 brightness 限定为自发光、把 illuminance 说成光源发光强度、把 radiance 当成亮度感受、把 radiance 说成越远越暗，是四处明确的错误；把 lightness 等同于反射率感知、把 luminance 说成反射量，则是需要加限定的过度简化。</strong></p>
+<h3>1.21 英文例句与常见搭配</h3>
+<h4>1.21.1 例句</h4>
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>例句</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>radiance</td>
+<td>The <strong>radiance</strong> of the sky is nearly uniform on an overcast day.</td>
+<td>阴天时天空的辐射亮度几乎是均匀的。</td>
+</tr>
+<tr>
+<td>luminance</td>
+<td>The display reaches a peak <strong>luminance</strong> of 1000 cd/m².</td>
+<td>这块屏幕峰值光亮度 1000 cd/m²。</td>
+</tr>
+<tr>
+<td>illuminance</td>
+<td>The desk <strong>illuminance</strong> should be at least 500 lx for reading.</td>
+<td>阅读时桌面照度应不低于 500 lx。</td>
+</tr>
+<tr>
+<td>illumination</td>
+<td>Changing the <strong>illumination</strong> changed the shadows but not the paper's lightness.</td>
+<td>改变照明只改变了阴影，没改变纸的明度。</td>
+</tr>
+<tr>
+<td>illuminant</td>
+<td>D65 is the standard <strong>illuminant</strong> for sRGB.</td>
+<td>D65 是 sRGB 的标准照明体。</td>
+</tr>
+<tr>
+<td>brightness</td>
+<td>The lamp's <strong>brightness</strong> was uncomfortable at night.</td>
+<td>夜里这盏灯的亮度让人不适。</td>
+</tr>
+<tr>
+<td>lightness</td>
+<td>The two patches have the same luminance but different <strong>lightness</strong>.</td>
+<td>两块色块光亮度相同，但明度不同。</td>
+</tr>
+<tr>
+<td>luma</td>
+<td>Convert RGB to <strong>luma</strong> before subsampling chroma.</td>
+<td>先把 RGB 转成亮度信号，再对色度下采样。</td>
+</tr>
+<tr>
+<td>value</td>
+<td>In HSV, <strong>value</strong> is the maximum of R, G and B.</td>
+<td>HSV 里 V 是 R、G、B 的最大值。</td>
+</tr>
+<tr>
+<td>contrast</td>
+<td>WCAG requires a <strong>contrast</strong> ratio of at least 4.5:1 for body text.</td>
+<td>WCAG 要求正文对比度至少 4.5:1。</td>
+</tr>
+</tbody>
+</table>
+<h4>1.21.2 常见搭配</h4>
+<table>
+<thead>
+<tr>
+<th>搭配</th>
+<th>含义</th>
+<th>注意</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>spectral radiance</td>
+<td>光谱辐射亮度</td>
+<td>单位 W/(sr·m²·nm)</td>
+</tr>
+<tr>
+<td>peak luminance</td>
+<td>峰值光亮度</td>
+<td>显示器规格，单位 nit</td>
+</tr>
+<tr>
+<td>ambient illuminance</td>
+<td>环境照度</td>
+<td>单位 lx</td>
+</tr>
+<tr>
+<td>illumination condition</td>
+<td>照明条件</td>
+<td>实验/拍摄设置</td>
+</tr>
+<tr>
+<td>standard illuminant</td>
+<td>标准照明体</td>
+<td>A、D65、F 系列</td>
+</tr>
+<tr>
+<td>perceived brightness</td>
+<td>感知亮度</td>
+<td>明确是主观量</td>
+</tr>
+<tr>
+<td>relative brightness</td>
+<td>相对亮度</td>
+<td>需要说明参照</td>
+</tr>
+<tr>
+<td>lightness constancy</td>
+<td>明度恒常性</td>
+<td>经典视觉现象</td>
+</tr>
+<tr>
+<td>brightness constancy</td>
+<td>亮度恒常性</td>
+<td>与 lightness constancy 常混用，严格说参照不同</td>
+</tr>
+<tr>
+<td>luma component</td>
+<td>亮度信号分量</td>
+<td>Y'，不是 luminance</td>
+</tr>
+<tr>
+<td>tone mapping</td>
+<td>色调映射</td>
+<td>把 HDR luminance 压到显示范围</td>
+</tr>
+<tr>
+<td>exposure compensation</td>
+<td>曝光补偿</td>
+<td>改的是 $f$，不是 lightness</td>
+</tr>
+<tr>
+<td>white balance</td>
+<td>白平衡</td>
+<td>改的是 illuminant 估计</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>写作建议：<strong>在英文里，只要能用 cd/m² 或 lx 描述，就用 luminance / illuminance；只要在说“看起来多亮”，就用 brightness；只要在说“相对于白有多亮”，就用 lightness。</strong> 三者不要互相替代。</p>
+</blockquote>
+<h3>1.22 颜色空间与这三门学科：基础空间与扩展空间</h3>
+<p>前面二十节讲的是“光”。这一节回到“坐标”：<strong>颜色空间和这三门学科是什么关系？哪些是基础空间，哪些是扩展空间？</strong></p>
+<h4>1.22.1 三门学科各自产出什么坐标</h4>
+<table>
+<thead>
+<tr>
+<th>学科</th>
+<th>产出</th>
+<th>维数</th>
+<th>能不能直接当颜色空间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>辐射度学</td>
+<td>$L_e$（一个绝对量）</td>
+<td>1</td>
+<td>不能——只有“多亮”，没有“什么颜色”</td>
+</tr>
+<tr>
+<td>光度学</td>
+<td>$L_v = Y$（一个绝对量）</td>
+<td>1</td>
+<td>不能——同上，但它是所有“亮度轴”的源头</td>
+</tr>
+<tr>
+<td>色度学</td>
+<td>$X,Y,Z$（三个相对量）</td>
+<td>3</td>
+<td><strong>能</strong>——这就是 XYZ</td>
+</tr>
+</tbody>
+</table>
+<p>所以：<strong>XYZ 是唯一一个“直接由学科定义”的颜色空间</strong>。其他所有颜色空间，要么是它的变换，要么是设备原色的组合。</p>
+<h4>1.22.2 基础颜色空间</h4>
+<p><strong>判据</strong>：坐标直接对应物理量或设备原色，中间没有“为了某个目的”而加的变换。</p>
+<table>
+<thead>
+<tr>
+<th>空间</th>
+<th>基础是什么</th>
+<th>为什么算基础</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>XYZ</strong></td>
+<td>色度学的三刺激值</td>
+<td>设备无关、绝对、由 CIE 标准观察者定义</td>
+</tr>
+<tr>
+<td><strong>RGB</strong></td>
+<td>显示设备的三个原色</td>
+<td>加色法的物理起点，所有显示设备的原生坐标</td>
+</tr>
+<tr>
+<td><strong>Gray</strong></td>
+<td>单一亮度通道</td>
+<td>1 维退化情形，是 RGB 的等权特例</td>
+</tr>
+</tbody>
+</table>
+<p>三个基础空间对应三种“起点”：</p>
+<ul>
+<li><strong>XYZ</strong>：从“人眼看到什么”出发（色度学）</li>
+<li><strong>RGB</strong>：从“设备发出什么”出发（加色法）</li>
+<li><strong>Gray</strong>：从“只要亮度”出发（降维）</li>
+</ul>
+<h4>1.22.3 扩展颜色空间</h4>
+<p><strong>判据</strong>：由基础空间经过某种变换得到。按变换类型分六族：</p>
+<table>
+<thead>
+<tr>
+<th>族</th>
+<th>变换类型</th>
+<th>成员</th>
+<th>基础</th>
+<th>目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>标准化</strong></td>
+<td>白点 + 基色 + 传递函数</td>
+<td>sRGB、Rec.709、DCI-P3、ACEScg</td>
+<td>RGB</td>
+<td>让“同一个 RGB 值”在不同设备上一致</td>
+</tr>
+<tr>
+<td><strong>感知均匀化</strong></td>
+<td>非线性点变换</td>
+<td>Lab、Luv、LCh</td>
+<td>XYZ</td>
+<td>让“数值差 = 感觉差”</td>
+</tr>
+<tr>
+<td><strong>信号/传输</strong></td>
+<td>线性矩阵 + 子采样</td>
+<td>YUV、YCbCr、YIQ、YPbPr</td>
+<td>R'G'B'</td>
+<td>亮度色度分离，便于压缩</td>
+</tr>
+<tr>
+<td><strong>直觉重参数化</strong></td>
+<td>非线性重参数化</td>
+<td>HSV、HSL、HSI</td>
+<td>RGB</td>
+<td>让“调色”符合人的直觉</td>
+</tr>
+<tr>
+<td><strong>减色/印刷</strong></td>
+<td>逐通道取补 + 黑版</td>
+<td>CMY、CMYK</td>
+<td>RGB</td>
+<td>描述油墨的吸收</td>
+</tr>
+<tr>
+<td><strong>经验标定</strong></td>
+<td>实验数据</td>
+<td>Munsell</td>
+<td>—（不来自 XYZ）</td>
+<td>用真实色样建立感知标尺</td>
+</tr>
+</tbody>
+</table>
+<p>还有一族<strong>容器</strong>，它们不产生新坐标，只改变“怎么解释已有坐标”：</p>
+<table>
+<thead>
+<tr>
+<th>容器</th>
+<th>作用</th>
+<th>底层坐标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Indexed</td>
+<td>查表</td>
+<td>任意（通常是 RGB）</td>
+</tr>
+<tr>
+<td>ICCBased</td>
+<td>用 ICC profile 解释</td>
+<td>任意</td>
+</tr>
+<tr>
+<td>CalRGB / CalGray</td>
+<td>带标定参数的 RGB / Gray</td>
+<td>RGB / Gray</td>
+</tr>
+<tr>
+<td>Separation / DeviceN</td>
+<td>专色 / 多通道</td>
+<td>任意</td>
+</tr>
+</tbody>
+</table>
+<h4>1.22.4 基础与扩展的关系</h4>
+<table>
+<thead>
+<tr>
+<th>颜色空间</th>
+<th>基础</th>
+<th>变换</th>
+<th>可逆</th>
+<th>感知均匀</th>
+<th>设备相关</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>XYZ</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>否</td>
+<td>否</td>
+</tr>
+<tr>
+<td>RGB</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Gray</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>sRGB</td>
+<td>RGB</td>
+<td>白点 + 基色 + 传递函数</td>
+<td>是</td>
+<td>否</td>
+<td>否（标准化）</td>
+</tr>
+<tr>
+<td>CMY</td>
+<td>RGB</td>
+<td>逐通道取补</td>
+<td>是</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>CMYK</td>
+<td>CMY</td>
+<td>加 K（欠定）</td>
+<td><strong>否</strong>（K 不唯一）</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Lab</td>
+<td>XYZ</td>
+<td>非线性点变换</td>
+<td>是</td>
+<td><strong>是</strong></td>
+<td>否</td>
+</tr>
+<tr>
+<td>Luv</td>
+<td>XYZ</td>
+<td>非线性点变换</td>
+<td>是</td>
+<td><strong>是</strong></td>
+<td>否</td>
+</tr>
+<tr>
+<td>LCh</td>
+<td>Lab / Luv</td>
+<td>直角 → 极坐标</td>
+<td>是</td>
+<td><strong>是</strong></td>
+<td>否</td>
+</tr>
+<tr>
+<td>YCbCr</td>
+<td>R'G'B'</td>
+<td>线性矩阵 + 子采样</td>
+<td>是（无子采样时）</td>
+<td>否</td>
+<td>是（标准）</td>
+</tr>
+<tr>
+<td>HSV / HSL</td>
+<td>RGB</td>
+<td>非线性重参数化</td>
+<td>是</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>HSI</td>
+<td>RGB</td>
+<td>非线性重参数化</td>
+<td>是</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Munsell</td>
+<td>—（经验）</td>
+<td>实验标定</td>
+<td>否</td>
+<td><strong>是</strong></td>
+<td>否</td>
+</tr>
+<tr>
+<td>Indexed</td>
+<td>任意</td>
+<td>查表</td>
+<td>是</td>
+<td>继承</td>
+<td>继承</td>
+</tr>
+<tr>
+<td>ICCBased</td>
+<td>任意</td>
+<td>profile</td>
+<td>是</td>
+<td>继承</td>
+<td>否</td>
+</tr>
+</tbody>
+</table>
+<p>三条规律：</p>
+<ol>
+<li><strong>所有扩展空间都能追到 XYZ 或 RGB</strong>。追不到 XYZ 的（Munsell）是经验系统，追不到 RGB 的（CMYK）是设备系统。</li>
+<li><strong>越“感知”的变换越不可逆</strong>。Lab 可逆（有闭式逆变换），CMYK 不可逆（K 不唯一），Munsell 不可逆（只有离散色样）。</li>
+<li><strong>容器不改变坐标，只改变解释方式</strong>。Indexed 的 5 号索引是什么颜色，取决于调色板；ICCBased 的三个数是什么颜色，取决于 profile。</li>
+</ol>
+<h4>1.22.5 一张总图</h4>
+<pre class="mermaid">graph TD
+    S[&quot;光谱 S(λ)&quot;] --&gt;|&quot;三刺激积分&quot;| XYZ[&quot;XYZ&lt;br/&gt;基础 · 色度学&quot;]
+    XYZ --&gt;|&quot;立方根&quot;| LAB[&quot;Lab / Luv / LCh&lt;br/&gt;扩展 · 感知均匀&quot;]
+    XYZ --&gt;|&quot;矩阵 + 传递函数&quot;| RGB[&quot;RGB&lt;br/&gt;基础 · 设备&quot;]
+    RGB --&gt;|&quot;标准化&quot;| SRGB[&quot;sRGB / Rec.709 / DCI-P3&lt;br/&gt;扩展 · 标准化&quot;]
+    RGB --&gt;|&quot;线性矩阵&quot;| YCC[&quot;YUV / YCbCr&lt;br/&gt;扩展 · 信号&quot;]
+    RGB --&gt;|&quot;重参数化&quot;| HSV[&quot;HSV / HSL / HSI&lt;br/&gt;扩展 · 直觉&quot;]
+    RGB --&gt;|&quot;取补 + 黑版&quot;| CMYK[&quot;CMY / CMYK&lt;br/&gt;扩展 · 印刷&quot;]
+    RGB --&gt;|&quot;降维&quot;| GRAY[&quot;Gray&lt;br/&gt;基础 · 1 维&quot;]
+    MUN[&quot;Munsell&lt;br/&gt;扩展 · 经验&quot;] -.-&gt;|&quot;无解析关系&quot;| XYZ
+    XYZ --&gt;|&quot;查表 / profile&quot;| CONT[&quot;Indexed / ICCBased&lt;br/&gt;容器&quot;]
+    RGB --&gt;|&quot;查表 / profile&quot;| CONT
+</pre>
+<p><strong>一句话</strong>：<strong>XYZ 和 RGB 是两根柱子，其余都是挂在柱子上的梯子。</strong> XYZ 那根通向“人眼”，RGB 那根通向“设备”；Lab 挂在 XYZ 上，sRGB / YCbCr / HSV / CMYK 挂在 RGB 上，Gray 是 RGB 的降维，Munsell 是独立的一把尺子，Indexed / ICC 是给梯子贴标签的容器。</p>
+<h3>1.23 一页速查</h3>
+<p>把全节压成一张表。<strong>先看“层”，再看“单位”，最后看“一句话”。</strong></p>
+<table>
+<thead>
+<tr>
+<th>你看到的词</th>
+<th>层</th>
+<th>单位</th>
+<th>一句话</th>
+<th>常见误用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>radiance $L_e$</td>
+<td>物理</td>
+<td>W/(sr·m²)</td>
+<td>沿方向每投影面积每立体角的辐射功率</td>
+<td>当成亮度感受</td>
+</tr>
+<tr>
+<td>luminance $L_v$</td>
+<td>物理</td>
+<td>cd/m²</td>
+<td>radiance 的人眼加权版</td>
+<td>当成像素值</td>
+</tr>
+<tr>
+<td>illuminance $E_v$</td>
+<td>物理</td>
+<td>lx</td>
+<td>落到单位面积的光通量</td>
+<td>当成光源发光强度</td>
+</tr>
+<tr>
+<td>luminous intensity $I_v$</td>
+<td>物理</td>
+<td>cd</td>
+<td>光源朝某方向每立体角的光通量</td>
+<td>当成照度</td>
+</tr>
+<tr>
+<td>luminous flux $\Phi_v$</td>
+<td>物理</td>
+<td>lm</td>
+<td>光源总输出</td>
+<td>当成亮度</td>
+</tr>
+<tr>
+<td>luminous exitance $M_v$</td>
+<td>物理</td>
+<td>lm/m²</td>
+<td>表面向半球的总出射</td>
+<td>当成亮度</td>
+</tr>
+<tr>
+<td>reflectance $\rho$</td>
+<td>物理</td>
+<td>无量纲</td>
+<td>反射比例</td>
+<td>当成 luminance</td>
+</tr>
+<tr>
+<td>illumination $i(x)$</td>
+<td>物理/场</td>
+<td>与照度同量纲</td>
+<td>空间变化的入射光</td>
+<td>只当“过程”</td>
+</tr>
+<tr>
+<td>illuminant</td>
+<td>物理/光源</td>
+<td>—</td>
+<td>光谱功率分布</td>
+<td>当成照度</td>
+</tr>
+<tr>
+<td>image intensity $f$</td>
+<td>信号</td>
+<td>设备相关</td>
+<td>$f = i \cdot r$</td>
+<td>当成 luminance</td>
+</tr>
+<tr>
+<td>camera response $c$</td>
+<td>信号</td>
+<td>DN</td>
+<td>$c = g(f)$</td>
+<td>当成物理量</td>
+</tr>
+<tr>
+<td>luma $Y'$</td>
+<td>信号</td>
+<td>16–235（视频）/0–255（全范围）</td>
+<td>伽马域加权</td>
+<td>当成 luminance</td>
+</tr>
+<tr>
+<td>relative luminance $Y$</td>
+<td>信号</td>
+<td>0–1</td>
+<td>线性加权</td>
+<td>当成 luma</td>
+</tr>
+<tr>
+<td>value $V$</td>
+<td>信号</td>
+<td>0–1</td>
+<td>HSV 的 max</td>
+<td>当成明度</td>
+</tr>
+<tr>
+<td>lightness (HSL) $L$</td>
+<td>信号</td>
+<td>0–1</td>
+<td>$(\max+\min)/2$</td>
+<td>当成 CIE lightness</td>
+</tr>
+<tr>
+<td>intensity (HSI) $I$</td>
+<td>信号</td>
+<td>0–1</td>
+<td>RGB 平均</td>
+<td>当成亮度</td>
+</tr>
+<tr>
+<td>lightness $L^*$ / $J$</td>
+<td>感知</td>
+<td>0–100</td>
+<td>相对白的明度</td>
+<td>当成 brightness</td>
+</tr>
+<tr>
+<td>brightness $Q$</td>
+<td>感知</td>
+<td>无</td>
+<td>绝对感知亮度</td>
+<td>当成 luminance</td>
+</tr>
+<tr>
+<td>contrast</td>
+<td>关系</td>
+<td>无量纲</td>
+<td>两区域差异</td>
+<td>当成亮度</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>三条铁律：</strong></p>
+<ol>
+<li><strong>有单位就是物理量，没单位先问是不是编码值，再问是不是感受。</strong></li>
+<li><strong>radiance / luminance 与观察者无关；brightness / lightness 与观察者有关。</strong></li>
+<li><strong>lightness 的参照是“同样照明下的白”，brightness 没有参照。</strong></li>
+</ol>
+<p class="label"><strong>单位换算速查：</strong></p>
+<table>
+<thead>
+<tr>
+<th>从</th>
+<th>到</th>
+<th>系数</th>
+<th>前提</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W</td>
+<td>lm</td>
+<td>683</td>
+<td>555 nm 单色</td>
+</tr>
+<tr>
+<td>W</td>
+<td>lm</td>
+<td>$\eta_v$（约 100–300）</td>
+<td>白光，需知光谱</td>
+</tr>
+<tr>
+<td>W/m²</td>
+<td>lx</td>
+<td>同上</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>W/(sr·m²)</td>
+<td>cd/m²</td>
+<td>同上</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>lx</td>
+<td>cd/m²</td>
+<td>÷π</td>
+<td>朗伯面（$L = \rho E/\pi$）</td>
+</tr>
+<tr>
+<td>cd/m²</td>
+<td>brightness</td>
+<td>无公式</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>两套单位只差一次 $K_m\int V\,d\lambda$ 加权，几何部分（sr、m²）完全相同。详见 1.3.6。</p>
+</blockquote>
+<p class="label"><strong>三套字母速记</strong>：F&amp;P 写 $C = k_c I \rho$（$I$ 是照明）；同态滤波写 $f = i \cdot r$；Retinex 写 $I = R \cdot L$（$I$ 是图像）。<strong>同一个 $I$，在 F&amp;P 里是照明，在 Retinex 里是图像。</strong></p>
+<h3>1.24 本章小结：从“光”到“颜色空间”，以及后面各章要讲什么</h3>
+<h4>1.24.1 三句话总结本章</h4>
+<ol>
+<li><strong>光有三层描述</strong>：辐射度学（W，纯物理）→ 光度学（lm，加人眼权重）→ 色度学（XYZ，加颜色维度）。三层之间只差加权函数，几何部分（sr、m²）完全相同。</li>
+<li><strong>“亮度”有七八个意思</strong>：物理量（$L_e$、$L_v$、$E_v$）、信号值（$Y'$、$V$、$L$、$I$、$f$、$c$）、感知量（brightness、lightness）。判断顺序是“有单位吗 → 是编码值吗 → 是感受吗”。</li>
+<li><strong>颜色空间只有两根柱子</strong>：XYZ（通向人眼）和 RGB（通向设备）。其余都是挂在柱子上的变换：Lab 挂在 XYZ 上，sRGB / YCbCr / HSV / CMYK 挂在 RGB 上。</li>
+</ol>
+<h4>1.24.2 本章各节解决什么问题</h4>
+<table>
+<thead>
+<tr>
+<th>节</th>
+<th>解决的问题</th>
+<th>一句话答案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.1</td>
+<td>拿到一个“亮度”怎么定位</td>
+<td>三个问题：能测吗 → 是编码值吗 → 是感受吗</td>
+</tr>
+<tr>
+<td>1.2</td>
+<td>纯物理的光怎么描述</td>
+<td>六个量，单位全是 W 系，几何因子只有 sr 和 m²</td>
+</tr>
+<tr>
+<td>1.3</td>
+<td>人眼觉得有多少光</td>
+<td>六个量，单位全是 lm 系，只差一次 $K_m\int V\,d\lambda$</td>
+</tr>
+<tr>
+<td>1.4</td>
+<td>颜色怎么变成三个数</td>
+<td>三刺激值 $X,Y,Z$，其中 $Y$ 就是光度学量</td>
+</tr>
+<tr>
+<td>1.5</td>
+<td>三门学科怎么接起来</td>
+<td>同一个 $S(\lambda)$，三种加权函数</td>
+</tr>
+<tr>
+<td>1.6</td>
+<td>手边那份提纲覆盖了什么</td>
+<td>主干齐全，停在色度学门口</td>
+</tr>
+<tr>
+<td>1.7</td>
+<td>渲染里单位怎么走</td>
+<td>起点是 $\Phi_e$ 和 $L_e$，W/m² 是中间积分</td>
+</tr>
+<tr>
+<td>1.8</td>
+<td>哪三组最容易说错</td>
+<td>照度≠发光强度、亮度≠反射率、入射/出射要指明</td>
+</tr>
+<tr>
+<td>1.9</td>
+<td>文件里存的“亮度”是什么</td>
+<td>信号值，不是物理量</td>
+</tr>
+<tr>
+<td>1.10–1.11</td>
+<td>感知量怎么描述</td>
+<td>brightness 绝对、lightness 相对白，无闭式公式</td>
+</tr>
+<tr>
+<td>1.12</td>
+<td>radiance 和 lightness 什么关系</td>
+<td>物理前因，不是充分条件</td>
+</tr>
+<tr>
+<td>1.13</td>
+<td>图像形成模型里的四个词</td>
+<td>illumination / illuminant / illuminance / luminance</td>
+</tr>
+<tr>
+<td>1.14</td>
+<td>中文“亮度”到底指哪个</td>
+<td>八个英文词，看单位和语境</td>
+</tr>
+<tr>
+<td>1.15–1.16</td>
+<td>对比度和其他术语</td>
+<td>对比度是关系量，不是亮度</td>
+</tr>
+<tr>
+<td>1.17–1.18</td>
+<td>怎么快速判断、总表在哪</td>
+<td>五步判断 + 全术语总表</td>
+</tr>
+<tr>
+<td>1.19–1.21</td>
+<td>写作用哪个词、AI 说法对不对</td>
+<td>语境表 + 核对表 + 例句</td>
+</tr>
+<tr>
+<td>1.22</td>
+<td>颜色空间怎么分类</td>
+<td>基础（XYZ / RGB / Gray）vs 扩展（六族）+ 容器</td>
+</tr>
+<tr>
+<td>1.23</td>
+<td>一页速查</td>
+<td>层 → 单位 → 一句话</td>
+</tr>
+</tbody>
+</table>
+<h4>1.24.3 承接：后面各章讲什么</h4>
+<p>本章讲“光”，后面各章讲“坐标”。每一章都能在本章找到它的物理出处：</p>
+<table>
+<thead>
+<tr>
+<th>章</th>
+<th>主题</th>
+<th>与本章的关系</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 2 章</td>
+<td>颜色空间是什么</td>
+<td>本章讲“光怎么变成数”，第 2 章讲“数怎么组织成坐标”</td>
+</tr>
+<tr>
+<td>第 3 章</td>
+<td>物理基础：为什么颜色可以数字化</td>
+<td>1.4 色度学的完整展开（三刺激假设、CMF、采样）</td>
+</tr>
+<tr>
+<td>第 4 章</td>
+<td>颜色空间总览</td>
+<td>1.22 分类表的完整展开</td>
+</tr>
+<tr>
+<td>第 5 章</td>
+<td>RGB</td>
+<td>1.22.2 的基础空间之一</td>
+</tr>
+<tr>
+<td>第 6 章</td>
+<td>sRGB</td>
+<td>1.22.3 的“标准化”族</td>
+</tr>
+<tr>
+<td>第 7 章</td>
+<td>CMY / CMYK</td>
+<td>1.22.3 的“减色/印刷”族</td>
+</tr>
+<tr>
+<td>第 8 章</td>
+<td>Gray</td>
+<td>1.22.2 的 1 维基础空间</td>
+</tr>
+<tr>
+<td>第 9 章</td>
+<td>XYZ</td>
+<td>1.4 色度学的坐标化，1.22.2 的基础空间</td>
+</tr>
+<tr>
+<td>第 10 章</td>
+<td>Lab</td>
+<td>1.22.3 的“感知均匀化”族，$L^*$ 见 1.5.4</td>
+</tr>
+<tr>
+<td>第 11 章</td>
+<td>Luv / LCh</td>
+<td>同上，极坐标版本</td>
+</tr>
+<tr>
+<td>第 12 章</td>
+<td>YUV / YCbCr</td>
+<td>1.22.3 的“信号/传输”族，$Y'$ 见 1.9</td>
+</tr>
+<tr>
+<td>第 13 章</td>
+<td>HSI / HSV / HSL</td>
+<td>1.22.3 的“直觉重参数化”族，$V/L/I$ 见 1.9</td>
+</tr>
+<tr>
+<td>第 14 章</td>
+<td>Munsell</td>
+<td>1.22.3 的“经验标定”族</td>
+</tr>
+<tr>
+<td>第 15 章</td>
+<td>Indexed Color</td>
+<td>1.22.3 的“容器”族</td>
+</tr>
+<tr>
+<td>第 16 章</td>
+<td>PDF 中的颜色空间</td>
+<td>1.22.3 的“容器”族（ICCBased、Separation、DeviceN）</td>
+</tr>
+<tr>
+<td>第 17 章</td>
+<td>颜色空间怎么选</td>
+<td>1.22 的分类 + 各章细节的应用层总结</td>
+</tr>
+<tr>
+<td>第 18 章</td>
+<td>关键结论</td>
+<td>全书的统一框架</td>
+</tr>
+<tr>
+<td>第 19 章</td>
+<td>一句话总结</td>
+<td>全书的收束</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>读法建议：</strong></p>
+<ul>
+<li>想弄清“为什么”，从本章 1.2–1.5 读起，再进第 3、9 章</li>
+<li>想弄清“怎么用”，从 1.22 的分类表挑一个族，直接跳到对应章</li>
+<li>想弄清“怎么选”，读完 1.22 后直接去第 17 章</li>
+<li>被某个“亮度”卡住，回 1.1 的三个问题，或查 1.23 一页速查</li>
+</ul>
+<blockquote>
+<p>本章是地基，不是全部。<strong>地基讲的是“光怎么变成数”，后面各章讲的是“数怎么变成坐标”。</strong> 两者合起来，才是完整的颜色空间理论。</p>
+</blockquote>
+<hr />
+<h2>2. 颜色空间是什么？</h2>
 <p>颜色空间本质上是“把颜色映射为一组数值”的规则。它不是颜色本身，而是一种编码方式。</p>
 <p>从数学角度看，颜色通常可以看作一个多维坐标：</p>
 <ul>
 <li>1 维：灰度</li>
 <li>3 维：RGB、XYZ、Lab、YCbCr 等</li>
 <li>4 维：CMYK 等</li>
-<li>更高维：专色、DeviceN、ICC-based 等</li>
+<li>更高维：专色、DeviceN 等（ICC-based 本身不是维度，而是“借用某个 ICC profile 来解释几维坐标”的机制，见第 16 章）</li>
 </ul>
 <p>从物理角度看，颜色来自光谱能量分布；从视觉角度看，颜色最终由人眼的三类锥细胞响应决定。</p>
+<p>需要特别注意的是：不同颜色空间里的“亮度”轴并不是同一个量（luminance、luma、lightness、value、intensity 各不相同），第 1 章会专门辨析。</p>
+<p class="label"><strong>一个类比</strong>：颜色空间像地图。经纬度不是“土地本身”，只是一套坐标；同一块地可以用经纬度、U 站图、街道门牌三种方式标出，各有各的用途。RGB 像“屏幕厂商的坐标”，XYZ 像“世界标准坐标”，Lab 像“按人眼距离画的地图”——<strong>它们描述的是同一件事，转换会丢精度，但不会改变“颜色”这个概念。</strong></p>
 <hr />
-<h2>2. 物理基础：为什么颜色可以被数字化？</h2>
-<h3>2.1 光谱与颜色</h3>
+<h2>3. 物理基础：为什么颜色可以被数字化？</h2>
+<h3>3.1 光谱与颜色</h3>
 <p>任何可见光都可以用光谱功率分布表示：</p>
 <p>$$
 S(\lambda), \quad \lambda \in [380, 780] \text{ nm}
@@ -157,7 +5841,8 @@ $$</p>
 <li>$S(\lambda)$ 表示该波长上的光强分布</li>
 </ul>
 <p>不同的光谱分布会被人眼感知成不同颜色。</p>
-<h3>2.2 人眼的三刺激假设</h3>
+<p><strong>一个反直觉的事实</strong>：不同的 $S(\lambda)$ 可以看起来是同一种颜色。这就是“同色异谱”（metamerism）——白色 LED、黄色钠灯、你手机屏幕的白，光谱完全不同，但人眼可能判断“都是白的”。正因为人眼只有三种锥细胞，三维的 XYZ 就足以描述“看得到什么颜色”，<strong>这让颜色可以被压缩成三个数</strong>，也是整个色彩科学的起点。</p>
+<h3>3.2 人眼的三刺激假设</h3>
 <p>人眼对光的响应并不是“按波长一一对应”，而是由三类锥体细胞负责：</p>
 <ul>
 <li>L 型（长波，偏红）</li>
@@ -165,7 +5850,12 @@ $$</p>
 <li>S 型（短波，偏蓝）</li>
 </ul>
 <p>因此，颜色在视觉上可以近似表示为一个三维刺激向量。</p>
-<h3>2.3 CIE 三刺激值</h3>
+<p>补充两点，避免常见误解：</p>
+<ul>
+<li>L/M/S 的敏感峰值大约在 570 / 540 / 440 nm，但 <strong>L 型并不对应红色</strong>——红色是“L 响应强、M 响应弱”比较出来的结果，不是某一个锥细胞单独负责的。</li>
+<li>锥细胞只在较亮环境下工作；暗处由<strong>视杆细胞</strong>主导，它只有一种响应曲线、几乎不分辨颜色。这就是“夜里看东西没有颜色”的原因，也是第 1 章浦肯野效应的生理基础。</li>
+</ul>
+<h3>3.3 CIE 三刺激值</h3>
 <p>CIE 定义了三刺激值：</p>
 <p>$$
 X = \int S(\lambda)\bar{x}(\lambda)\,d\lambda
@@ -182,14 +5872,36 @@ $$</p>
 <li>$(X,Y,Z)$ 是颜色的三刺激值</li>
 <li>这为后续所有颜色空间提供了统一基础</li>
 </ul>
-<h3>2.4 物理意义</h3>
+<p><strong>为什么 $\bar{y}(\lambda)$ 的权重特别重要</strong>：CIE 在设计颜色匹配函数时，特意让 $\bar{y}(\lambda)$ <strong>等于明视觉视见函数 $V(\lambda)$</strong>（见 1.3.1）。于是 XYZ 中的 $Y$ 直接就是“光度量意义下的亮度”，这就是为什么几乎所有颜色空间在“亮度”这一轴上都要回到 XYZ 的 $Y$：Lab 的 $L^*$ 是 $f(Y/Y_n)$，YCbCr 的 $Y'$ 是伽马编码后的 $R',G',B'$ 按 luma 系数加权。</p>
+<h3>3.3.1 三刺激值怎么真正用起来（新人最容易卡的一步）</h3>
+<p>公式看起来是积分，实际计算时要做三步：</p>
+<ol>
+<li><strong>采样</strong>：在 380–780 nm 上每隔 1–5 nm 取一个点，得到 $S(\lambda_i)$ 和 $\bar{x}(\lambda_i),\bar{y}(\lambda_i),\bar{z}(\lambda_i)$。</li>
+<li><strong>乘加</strong>：把每个波长的 $S$ 乘上对应的 $\bar{x}$，再把所有波长加起来，得到 $X$；$Y$、$Z$ 同理。</li>
+<li><strong>归一化</strong>：一般把 $Y$ 归一化到 100（若 $S(\lambda)$ 取相对于某光源白光的值）。所以 $Y$ 通常写作“相对亮度”，满分 100。</li>
+</ol>
+<p>积分变成求和，就是：</p>
+<p>$$
+X \approx \sum_{i} S(\lambda_i)\,\bar{x}(\lambda_i)\,\Delta\lambda,\quad
+Y \approx \sum_{i} S(\lambda_i)\,\bar{y}(\lambda_i)\,\Delta\lambda,\quad
+Z \approx \sum_{i} S(\lambda_i)\,\bar{z}(\lambda_i)\,\Delta\lambda
+$$</p>
+<ul>
+<li>$X,Y,Z$：三刺激值</li>
+<li>$S(\lambda_i)$：第 $i$ 个采样点上的光谱功率（单位通常取相对于标准光的比例，因此是“相对值”）</li>
+<li>$\bar{x},\bar{y},\bar{z}$：第 $i$ 个采样点上的 CIE 颜色匹配函数值</li>
+<li>$\Delta\lambda$：采样间隔（nm），间隔越小越准；1–5 nm 是常见工程精度</li>
+<li>下标 $i$：第几个采样点</li>
+</ul>
+<p>只有 $Y$ 有明确的“亮度”含义，$X$ 和 $Z$ 只承担“把颜色补齐成三维”的职责——这是 XYZ 不好看、但又不可缺少的根本原因。</p>
+<h3>3.4 物理意义</h3>
 <ul>
 <li>$X,Y,Z$ 不等于“波长”，而是“视觉刺激量”</li>
 <li>它们是标准化表述颜色的一种数学方式</li>
 <li>这也是为什么 XYZ 是许多颜色空间的基础</li>
 </ul>
 <hr />
-<h2>3. 颜色空间总览</h2>
+<h2>4. 颜色空间总览</h2>
 <table>
 <thead>
 <tr>
@@ -243,10 +5955,16 @@ $$</p>
 <td>色差分析</td>
 </tr>
 <tr>
-<td>Luv / LCh</td>
-<td>感知型</td>
-<td>色度与亮度分离</td>
-<td>色彩设计</td>
+<td>LCh</td>
+<td>感知极坐标</td>
+<td>亮度 + 彩度 + 色相，色相可独立调节</td>
+<td>调色、色相分析</td>
+</tr>
+<tr>
+<td>Luv</td>
+<td>感知均匀</td>
+<td>亮度和色度分离，对白光更敏感</td>
+<td>光源评价、显示器</td>
 </tr>
 <tr>
 <td>YUV / YCbCr</td>
@@ -280,85 +5998,136 @@ $$</p>
 </tr>
 <tr>
 <td>ICCBased</td>
-<td>标准色管理</td>
-<td>基于 ICC profile</td>
-<td>生产印刷</td>
+<td>色管理机制</td>
+<td>借用 ICC profile 解释坐标</td>
+<td>跨设备一致性、生产印刷</td>
 </tr>
 </tbody>
 </table>
+<blockquote>
+<p><strong>三种“类型”的区别</strong>：像 RGB、Lab 这样的是<strong>真正的坐标空间</strong>；像 ICCBased、Indexed 这样的更像<strong>“解释规则”</strong>（索引色是查表，ICCBased 是“照这份 profile 去理解”）。把它们放在一张表里只是为了总览，概念上要分开。</p>
+</blockquote>
 <hr />
-<h2>3.1 标准来源与定义依据</h2>
+<h3>4.1 标准来源与定义依据</h3>
 <p>颜色空间有两类来源：</p>
 <ul>
 <li>由国际色彩学与标准组织正式定义的标准空间，如 CIE、ISO、IEC、ITU、ICC、W3C、PDF 标准</li>
 <li>由应用领域约定或经验模型形成的表示方法，如 HSI、HSV、HSL、Munsell、Indexed color</li>
 </ul>
-<h3>3.1.1 CIE / ISO 体系</h3>
+<blockquote>
+<p>读标准号时的小提醒：<strong>同一个空间常被多家机构“转述”</strong>——CIE 写定义、ISO 把它收编、ITU 为电视做编码参数、ICC 负责设备间转换、PDF 规定文件里怎么写。所以同一个 sRGB 会出现在 IEC、ISO、ICC 多处，但<strong>定义内容是一样的</strong>；看到不同标准号不必以为它们是不同空间。</p>
+</blockquote>
+<h3>4.1.1 CIE / ISO 体系</h3>
 <ul>
 <li>XYZ、Lab、Luv、LCh 的基石来自 CIE（Commission Internationale de l’Éclairage，国际照明委员会）</li>
-<li>CIE 1931 2° 标准观察者和 CIE 1964 10° 标准观察者是现代色度学的基础</li>
-<li>CIE 15 是 CIE 关于色度学和光度学的核心标准</li>
+<li>CIE 1931 2° 标准观察者和 CIE 1964 10° 标准观察者是现代色度学的基础（“2°/10°”指视野角：2° 对应中央凹，10° 更接近大面积观察）</li>
+<li>CIE 15 是 CIE 关于色度学的核心标准（《Colorimetry》）；光度学的术语和定义收在 CIE S 017《国际光与照明词汇》中</li>
 <li>这些定义通常通过 ISO 相关标准传播与引用</li>
 </ul>
-<h3>3.1.2 IEC / ITU / 视频与图像行业</h3>
+<h3>4.1.2 IEC / ITU / 视频与图像行业</h3>
 <ul>
 <li>sRGB 的正式标准来源是 IEC 61966-2-1</li>
-<li>YUV、YCbCr 的定义和采样规范通常来自 ITU-R BT.601、BT.709、BT.2020 等标准</li>
-<li>JPEG 的色彩表示与采样规则通常与 JFIF、JPEG 标准和 ITU/ISO 相关规范相联系</li>
+<li>YUV、YCbCr 的定义和采样规范通常来自 ITU-R BT.601、BT.709、BT.2020 等标准（ITU-T H.273 把这些编码参数统一定义为“色彩原色 / 传递函数 / 矩阵系数 / 量化范围”四组标志）</li>
+<li>JPEG 的色彩表示与采样规则通常与 JFIF、JPEG 标准和 ITU/ISO 相关规范相联系；JPEG 2000 中可逆的 RCT（分量变换）与不可逆的 ICT（多分量变换）都定义在 ISO/IEC 15444-1 的附录 G 中；Part 2 定义的是更一般的 MCT（任意分量变换矩阵）</li>
 </ul>
-<h3>3.1.3 ICC 与打印领域</h3>
+<h3>4.1.3 ICC 与打印领域</h3>
 <ul>
-<li>ICC profile 由 International Color Consortium（ICC）定义</li>
-<li>ICCBased 以及打印与色彩管理相关模型在 ISO 15076、ISO 12647 等标准中被引用</li>
-<li>CMYK 在印刷工业中本质上是设备相关模型，通常结合 ICC profile 和印刷规范使用</li>
+<li>ICC profile 由 International Color Consortium（ICC）定义，规范版本为 ICC Profile Specification（v4 为 ISO 15076-1）</li>
+<li>CMYK 在印刷工业中本质上是设备相关模型，通常结合 ICC profile 和印刷规范使用；ISO 12647 系列规定的是印刷的<strong>过程控制与条件</strong>（如网点增大、油墨颜色），它不定义 CMYK 空间本身</li>
+<li>颜色测量与计算惯例（CIELAB 参考白、色差公式等）另见 ISO/CIE 11664 系列（与 CIE 15 内容对应）</li>
 </ul>
-<h3>3.1.4 PDF 与文档标准</h3>
+<h3>4.1.4 PDF 与文档标准</h3>
 <ul>
-<li>PDF 中 DeviceRGB、DeviceCMYK、CalRGB、CalCMYK、ICCBased 等形式定义于 ISO 32000 系列</li>
+<li>PDF 中 DeviceRGB、DeviceCMYK、CalGray、CalRGB、Lab、ICCBased、Indexed、Separation、DeviceN 等形式定义于 ISO 32000 系列（PDF 里<strong>没有</strong> CalCMYK，CMYK 的校准要靠 ICCBased 或 DeviceCMYK + 输出意图）</li>
 <li>PDF 标准本身是文档描述标准，而不是纯色彩学标准，但它明确规定了颜色空间如何在文档中解释</li>
 </ul>
-<h3>3.1.5 经验与算法模型</h3>
+<h3>4.1.5 经验与算法模型</h3>
 <ul>
 <li>HSI、HSV、HSL 本身不是统一国际标准的唯一定义，而是图像处理和计算机图形学中的重要数学模型</li>
-<li>Munsell 系统来自 A.H. Munsell 的经验色彩系统，后续被 ASTM、工业标准和色板体系吸收</li>
+<li>Munsell 系统来自 A.H. Munsell（约 1900 年代）的经验色彩系统，后被 ASTM D1535 等标准与专业色板体系吸收</li>
 <li>Indexed color 作为调色板映射法，来自图像文件格式设计约定，而非统一的颜色科学标准</li>
 </ul>
 <hr />
-<h2>4. RGB：最基础的加法模型</h2>
-<h3>4.1 定义</h3>
+<h2>5. RGB：最基础的加法模型</h2>
+<h3>5.1 定义</h3>
 <p>RGB 由三个通道表示：</p>
 <p>$$
 (R,G,B), \quad R,G,B \in [0,1] \text{ 或 } [0,255]
 $$</p>
-<h3>4.2 数学原理</h3>
+<p>这里的 $R,G,B$ 指<strong>线性光</strong>强度：$R=0.5$ 就是“发出一半的红光”，不是“文件里存着 128”。存储时通常先做伽马编码，见第 6 章。</p>
+<h3>5.2 数学原理</h3>
 <p>RGB 采用加法模型：</p>
 <p>$$
 C = R\mathbf{r} + G\mathbf{g} + B\mathbf{b}
 $$</p>
 <p>其中：</p>
 <ul>
-<li>$\mathbf{r}, \mathbf{g}, \mathbf{b}$ 是三种基色的刺激向量</li>
+<li>$\mathbf{r}, \mathbf{g}, \mathbf{b}$ 是三种基色的刺激向量（每种基色本身是一条光谱分布）</li>
 <li>颜色由三种基色的不同组合得到</li>
+<li>$C$ 是合成后的光谱分布；要和 XYZ 等标准空间对接时，再把 $C$ 代入第 3 章的三刺激积分</li>
 </ul>
-<h3>4.3 特点</h3>
+<h3>5.3 特点</h3>
 <ul>
 <li>适合显示器与数码图像</li>
 <li>直观、简单</li>
 <li>但依赖设备特性，不是绝对颜色</li>
 </ul>
-<h3>4.4 使用范围</h3>
+<h3>5.3.1 为什么“同一个 RGB 值”在不同设备上不是同一个颜色</h3>
+<p>RGB 不是一个空间，而是<strong>一族空间</strong>。同样写 <code>(255, 0, 0)</code>，在三套不同的“基色坐标”下对应三种可见颜色：</p>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>含义</th>
+<th>例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原色（primaries）</td>
+<td>三个基色各自的 xy 色度坐标</td>
+<td>sRGB 的 R 是 (0.640, 0.330)</td>
+</tr>
+<tr>
+<td>白点（white point）</td>
+<td>$R=G=B=1$ 时代表的白</td>
+<td>sRGB 用 D65</td>
+</tr>
+<tr>
+<td>传递函数（transfer function）</td>
+<td>编码值与线性光的关系</td>
+<td>sRGB 的分段函数</td>
+</tr>
+<tr>
+<td>矩阵/色域</td>
+<td>三者共同决定的三角形</td>
+<td>sRGB、Adobe RGB、Display P3 各不相同</td>
+</tr>
+</tbody>
+</table>
+<p>所以“RGB 值”必须<strong>连同这套描述一起说</strong>才有意义。ICC 色彩管理做的事情，本质上就是：知道图片是按哪套 RGB 编的、显示器是按哪套 RGB 显示的，然后中间做一次转换。这也是为什么手机拍的 P3 图片在旧显示器上会“褪色”——显示器的三角形比 P3 小，角落的颜色装不下。</p>
+<h3>5.4 使用范围</h3>
 <ul>
 <li>显示器输出</li>
 <li>图像处理</li>
 <li>计算机视觉基础表示</li>
 <li>大多数算法所用的中间图像数据</li>
 </ul>
+<blockquote>
+<p>新人提示：OpenCV 的 <code>cv2.imread</code> 默认给的是 <strong>BGR</strong> 顺序，不是 RGB；PIL 给的是 RGB。看到的颜色“红蓝反了”，通常就是这一步。另外，OpenCV 读到的 8 位图像是<strong>编码值</strong>，不是线性光。</p>
+</blockquote>
 <hr />
-<h2>5. sRGB：标准化 RGB</h2>
-<h3>5.1 定义</h3>
-<p>sRGB 是在 RGB 的基础上，给出统一的白点、色域和 gamma 规则的标准化表示。</p>
-<h3>5.2 数学关键：线性化</h3>
-<p>编码值 $C_{sRGB}$ 和线性值 $C_{linear}$ 之间的关系为：</p>
+<h2>6. sRGB：标准化 RGB</h2>
+<h3>6.1 定义</h3>
+<p>sRGB 是在 RGB 的基础上，给出统一的白点、色域和 gamma 规则的标准化表示。具体是：</p>
+<ul>
+<li><strong>原色</strong>：红 (0.640, 0.330)、绿 (0.300, 0.600)、蓝 (0.150, 0.060)（xy 色度坐标）</li>
+<li><strong>白点</strong>：D65（约 6500 K 的日光）</li>
+<li><strong>传递函数</strong>：下面的分段函数</li>
+<li><strong>观看条件</strong>：ISO 3664 规定的环境光（亮度与色温都有要求）</li>
+</ul>
+<h3>6.2 数学关键：线性化</h3>
+<p>sRGB 文件里存的数值是<strong>编码值</strong> $C_{sRGB}$，展示或做计算时先要还原成<strong>线性光</strong> $C_{linear}$。这段非线性曲线叫 <strong>sRGB 传递函数</strong>（解码方向叫 EOTF，编码方向叫 OETF）。公式里 $C$ 用 0–1 的归一化值，8 位时先除以 255：</p>
 <p>$$
 C_{linear} =
 \begin{cases}
@@ -366,7 +6135,14 @@ C_{linear} =
 \left(\frac{C_{sRGB}+0.055}{1.055}\right)^{2.4}, &amp; C_{sRGB} &gt; 0.04045
 \end{cases}
 $$</p>
-<p>反过来：</p>
+<p>逐项含义：</p>
+<ul>
+<li>$C_{sRGB}$：存进文件的编码值（0–1），比如 8 位 128 就是 $128/255 \approx 0.502$</li>
+<li>$C_{linear}$：还原后的线性光强度，和物理发光强度成正比，可以参与加法、平均、模糊</li>
+<li>$12.92$ 与 $0.04045$：暗端的线性段及其分界点，保证像素值从 0 开始的一小段不出现“斜率无穷大”的量化问题</li>
+<li>$1.055$、$0.055$、$2.4$：亮端幂律段的系数，$2.4$ 是这条曲线的名义指数</li>
+</ul>
+<p>反过来（编码方向）：</p>
 <p>$$
 C_{sRGB} =
 \begin{cases}
@@ -374,22 +6150,71 @@ C_{sRGB} =
 1.055 C_{linear}^{1/2.4} - 0.055, &amp; C_{linear} &gt; 0.0031308
 \end{cases}
 $$</p>
-<h3>5.3 物理解释</h3>
 <ul>
-<li>真实光输出不是线性的</li>
-<li>人眼也不是对亮度强度线性响应的</li>
-<li>因此需要做 gamma 校正以更接近视觉响应</li>
+<li>$0.0031308$：编码方向的线性段分界点，正好等于 $0.04045$ 经解码得到的值</li>
+<li>$1/2.4$：解码指数的倒数，把线性光压回编码值</li>
 </ul>
-<h3>5.4 使用范围</h3>
+<h3>6.2.1 名义指数 2.4 与“常用的 2.2”是什么关系</h3>
+<p>很多教材和软件写 “sRGB ≈ gamma 2.2”，实际曲线是 <strong>名义 2.4 的幂律 + 暗端一小段线性</strong>。两者叠加后，整条曲线在感觉上更接近 <strong>2.2</strong>：</p>
+<ul>
+<li>亮端一段是 2.4 次幂，比 2.2 更陡；</li>
+<li>暗端一段斜率 12.92，比 2.2 幂律在 0 附近的斜率更陡（2.2 次幂在原点斜率是 0，会让暗部量化变严重）；</li>
+<li>两者合起来，整体效果接近 2.2 的“平均”</li>
+</ul>
+<p>所以“gamma 2.2”是工程上的<strong>近似口诀</strong>，精确计算（色彩管理、HDR、物理渲染）必须用上面的分段公式。另外，“gamma 2.2”本身没有严格定义：有的软件按 $\text{编码} = \text{线性}^{1/2.2}$、有的按 $\text{线性} = \text{编码}^{2.2}$，两者差一个指数，暗部差别明显。</p>
+<p>“gamma”这个名字是历史遗留：早期 CRT 显示器的电子束—发光关系恰好近似幂函数，$L \approx k\,V^{\gamma}$（$\gamma$ 约 2.2–2.5），数字显示沿用了这条曲线来兼容旧内容。</p>
+<h3>6.3 物理解释</h3>
+<ul>
+<li>真实光输出不是线性的（显示器输出电压与发光强度之间是非线性关系；为保持兼容，信号端预先做了补偿）</li>
+<li>人眼也不是对亮度强度线性响应的（近似平方根/立方根的压缩）</li>
+<li>编码曲线把“线性光的大动态范围”压缩到 8 位里，<strong>暗部人眼更敏感，所以分到更多码值</strong>：这是编码曲线最实用的意义</li>
+</ul>
+<h3>6.3.1 为什么这条曲线决定了很多图像处理的“坑”</h3>
+<table>
+<thead>
+<tr>
+<th>要做的事</th>
+<th>在编码值上做</th>
+<th>在线性光上做</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两张图各占 50% 混合</td>
+<td>混完变暗</td>
+<td>正确</td>
+</tr>
+<tr>
+<td>模糊 / 缩放 / 抗锯齿</td>
+<td>边缘发暗、发灰</td>
+<td>正确</td>
+</tr>
+<tr>
+<td>光照、透明度合成、3D 渲染</td>
+<td>亮度错误</td>
+<td>正确</td>
+</tr>
+<tr>
+<td>对比度、锐化、直方图拉伸</td>
+<td><strong>编码值空间通常更好</strong></td>
+<td>不一定更符合观感</td>
+</tr>
+</tbody>
+</table>
+<p>最后一行的“例外”很重要：对比度类操作本来就是面向人眼观感的，所以很多软件在编码空间做；而<strong>物理意义明确的操作（混合、模糊、光照）必须线性化</strong>。判断标准是：这个操作描述的是“光”还是“看”？</p>
+<h3>6.4 使用范围</h3>
 <ul>
 <li>网页图像</li>
 <li>标准显示器</li>
 <li>大多数图像软件默认颜色空间</li>
 <li>跨平台图像一致性的重要基础</li>
 </ul>
+<blockquote>
+<p>范围上要注意两点：sRGB 色域比 Adobe RGB、Display P3 小，专业照片和手机 HDR 图片常常不是 sRGB；而且 sRGB 三角形只覆盖 CIE 1931 xy 色度图上约三分之一的光谱轨迹所围面积（按 xy 坐标算约 33%，按 u'v' 坐标算约 36%，不同资料口径略有差异），所以“用 sRGB 看图颜色不够艳”是空间本身的限制，不是设备坏了。</p>
+</blockquote>
 <hr />
-<h2>6. CMY 与 CMYK：减色法、印刷模型</h2>
-<h3>6.1 CMY</h3>
+<h2>7. CMY 与 CMYK：减色法、印刷模型</h2>
+<h3>7.1 CMY</h3>
 <p>若 RGB 归一化值为 $R,G,B \in [0,1]$，则：</p>
 <p>$$
 C = 1-R,
@@ -398,21 +6223,31 @@ M = 1-G,
 \quad
 Y = 1-B
 $$</p>
-<h3>6.2 物理意义</h3>
+<p>逐项含义：</p>
+<ul>
+<li>$C,M,Y$：青（Cyan）、品红（Magenta）、黄（Yellow）三种油墨的相对浓度，0 表示“不上墨”，1 表示“满墨”</li>
+<li>$R,G,B$：对应的线性 RGB 通道，取值 0–1</li>
+<li>$1 - \cdot$：取补——RGB 里“红最多”就意味着“青最少”，因为青墨恰好吸收红光</li>
+</ul>
+<blockquote>
+<p>这个 $C=1-R$ 是<strong>理想化</strong>的互补关系，只在教科书模型和“假设油墨完全理想”时成立。真实油墨吸收谱很宽、会互相污染，所以实际印刷要通过 ICC profile 或印刷色标来换算，不能直接用 1 减。</p>
+</blockquote>
+<h3>7.2 物理意义</h3>
 <p>CMY 代表“吸收某些波长”而不是“发出某些波长”：</p>
 <ul>
 <li>白纸反射光</li>
 <li>油墨吸收一部分波长</li>
 <li>视觉上剩余的光决定颜色</li>
 </ul>
-<h3>6.3 CMYK</h3>
-<p>真正的印刷中，加上黑色 $K$ 是必要的，因为:</p>
+<h3>7.3 CMYK</h3>
+<p>真正的印刷中，加上黑色 $K$ 是必要的，因为：</p>
 <ul>
-<li>单独用 CMY 很难得到稳定黑色</li>
-<li>需要大量墨水，成本高</li>
-<li>黑色层容易偏色</li>
+<li>单独用 CMY 很难得到稳定黑色：三者都在 100% 附近时，稍微一点浓度偏差就会“发脏”（偏棕/偏紫）</li>
+<li>需要大量墨水，成本高：等于用三倍墨铺一个黑面</li>
+<li>叠了三层湿墨后干燥慢、易蹭脏，还容易发生套印不准（色彩边缘出现彩边）</li>
+<li>纯黑墨（K）浓度高、边缘锐利，适合小字和线条</li>
 </ul>
-<p>定义：</p>
+<p><strong>一个常见的“三原色全覆盖”换算</strong>（这是很多教材用的简单版）：</p>
 <p>$$
 K = \min(C,M,Y)
 $$</p>
@@ -426,50 +6261,83 @@ $$</p>
 <p>$$
 (C',M',Y',K)
 $$</p>
-<h3>6.4 使用范围</h3>
+<p>逐项含义：</p>
+<ul>
+<li>$K$：黑色分量，取三通道最小值——三种墨最浓的那一份就是“公共的暗部”，交给黑墨来承担</li>
+<li>$1-K$：剩下的“还能用彩色墨表达”的比例</li>
+<li>$C',M',Y'$：去掉公共黑之后，各彩色墨在自身刻度上的相对值</li>
+<li>分母 $1-K$ 的意义：不要把颜色重复扣减两次；$K=1$ 时无定义，此时 $C'=M'=Y'=0$</li>
+</ul>
+<p><strong>但真实的 CMYK 不是这样算的。</strong> 同一个颜色可以由很多组 $(C,M,Y,K)$ 印出来（例如一个中灰可以用“浅的 CMY + 少量 K”，也可以“深的 CMY + 较多 K”），这叫 <strong>GCR/UCR 与黑色生成策略</strong>，由印刷厂和 ICC profile 决定。所以：</p>
+<ul>
+<li><strong>RGB→CMYK 不是一个一一对应的数学变换</strong>；</li>
+<li>在 PS/PDF 里看到同一个颜色，转成 CMYK 后 K 的比例可能完全不同；</li>
+<li>印刷前要用<strong>软打样</strong>确认实际效果，而不是只看屏幕上转换后的样子。</li>
+</ul>
+<h3>7.3.1 为什么油墨叠在纸上会变暗</h3>
+<p>理想减色法在理想油墨下应满足<strong>透射率（或反射率）相乘</strong>：每种油墨只吸收一个通道，所以最终反射是三块互不重叠的叠加（对应加色法的三个基色），即 $C=1-R,\ M=1-G,\ Y=1-B$ 严格成立。但真实油墨并不是只吸收某个窄波段：青墨会同时吸收一部分蓝和绿，品红也会吸收一部分蓝和红。结果就是<strong>每个通道都被多扣了一点</strong>，叠加三种墨后整体偏暗、偏脏。这就是为什么印刷色彩需要“网点增大补偿”“墨量限制”“UCR/GCR”——都是为了对抗这个“互相污染”。</p>
+<h3>7.4 使用范围</h3>
 <ul>
 <li>书籍、报纸、包装</li>
 <li>印刷厂输出</li>
 <li>PDF 的印刷色彩表达</li>
 </ul>
-<h3>6.5 数学本质</h3>
+<h3>7.5 数学本质</h3>
 <p>CMY/CMYK 是“基于吸收模型”的颜色描述，真正对应的是印刷材料与反射过程，而不是屏幕发光过程。</p>
 <hr />
-<h2>7. Gray：单通道亮度空间</h2>
-<h3>7.1 定义</h3>
+<h2>8. Gray：单通道亮度空间</h2>
+<h3>8.1 定义</h3>
 <p>灰度值是单通道：</p>
 <p>$$
 I \in [0,1] \text{ 或 } [0,255]
 $$</p>
-<h3>7.2 数学含义</h3>
+<h3>8.2 数学含义</h3>
 <p>灰度仅保留亮度，不保留颜色信息。</p>
-<p>常见线性转换：</p>
+<p>最常见的“彩色转灰度”是 BT.601 的 luma 系数：</p>
 <p>$$
-I = 0.299R + 0.587G + 0.114B
+I = 0.299R' + 0.587G' + 0.114B'
 $$</p>
-<p>这是一个经典的亮度近似公式。</p>
-<h3>7.3 使用范围</h3>
+<p>逐项含义：</p>
+<ul>
+<li>$I$：灰度编码值（0–255 或 0–1）</li>
+<li>$R',G',B'$：<strong>伽马编码后</strong>的通道值（也就是文件里的 0–255）</li>
+<li>$0.299/0.587/0.114$：BT.601 定义的 luma 权重，绿最大、蓝最小，因为人眼对绿最敏感</li>
+</ul>
+<p>三个要澄清的点：</p>
+<ol>
+<li><strong>这是 luma 加权，不是物理亮度</strong>。系数来自 BT.601 的 $Y'$，作用于伽马编码值；若要在物理意义上算亮度，应把 $R',G',B'$ 先线性化，再用 Rec.709 系数 $0.2126/0.7152/0.0722$（见 1.9 节）。</li>
+<li><strong>OpenCV 的 <code>cv2.cvtColor(img, COLOR_BGR2GRAY)</code> 用的就是这组 0.299/0.587/0.114</strong>（在编码值上加权），所以它转出的灰度是“像视频的亮”，不是“光强”。</li>
+<li>对大多数<strong>找特征</strong>的任务（边缘、OCR、阈值），用哪组权重差别很小；对<strong>需要物理准确</strong>的任务（光度学、HDR、颜色测量），必须区分。</li>
+</ol>
+<p><strong>另一个直觉例子</strong>：纯绿的 luma 约 $0.587 \times 255 \approx 150$，纯红的约 76，纯蓝的约 29——一张“红绿蓝三色条纹”照片转成灰度后，绿条最亮、蓝条几乎全黑。这也解释了为什么夜间模式压低蓝光后画面会略变暗（蓝只占 luma 的 11%）。</p>
+<h3>8.3 使用范围</h3>
 <ul>
 <li>OCR</li>
 <li>二值化</li>
 <li>边缘检测</li>
 <li>轮廓提取</li>
 <li>低复杂度图像处理</li>
+<li>灰度直方图、模板匹配、光流等只关心“明暗结构”的算法</li>
 </ul>
-<h3>7.4 优缺点</h3>
+<h3>8.4 优缺点</h3>
 <p>优点：</p>
 <ul>
 <li>简单、轻量</li>
-<li>更适合很多视觉任务</li>
+<li>更适合很多视觉任务：数据量降到 1/3、算法设计简单、很多经典算子（Sobel、Canny、Otsu）本来就是为单通道定义的</li>
+<li>避开了彩色图像里“同一物体在不同光线下 RGB 值差很多”的问题</li>
 </ul>
 <p>缺点：</p>
 <ul>
 <li>丢失颜色语义</li>
 <li>不能表达彩色特征</li>
+<li>不同颜色可能得到相同的灰度（等亮度异色，isoluminant），此时灰度图“看不见”那个物体——例如红色字和绿色字亮度相近时，转灰度后差别很小</li>
 </ul>
+<blockquote>
+<p>一个实用技巧：如果目标物体和背景在灰度上接近、只在颜色上不同，<strong>不要转灰度</strong>，而是用 Lab 的 $a^*$ 或 HSV 的 $S$ 通道单独看——这往往能直接分开。</p>
+</blockquote>
 <hr />
-<h2>8. XYZ：标准色彩基础空间</h2>
-<h3>8.1 定义</h3>
+<h2>9. XYZ：标准色彩基础空间</h2>
+<h3>9.1 定义</h3>
 <p>XYZ 是 CIE 提出的三刺激值空间：</p>
 <p>$$
 X = \int S(\lambda)\bar{x}(\lambda) d\lambda
@@ -480,24 +6348,70 @@ $$</p>
 <p>$$
 Z = \int S(\lambda)\bar{z}(\lambda) d\lambda
 $$</p>
-<h3>8.2 物理含义</h3>
+<p>（逐项含义与 3.3 节相同；采样求和的写法见 3.3.1；$Y$ 的权重 $\bar{y}$ 即视见函数。）</p>
+<h3>9.2 物理含义</h3>
 <ul>
 <li>它是“视觉刺激量”的标准化描述</li>
 <li>一个光谱分布对应一个 $(X,Y,Z)$</li>
 <li>这是标准色彩管理的基础</li>
+<li><strong>XYZ 中没有“负值”</strong>：CIE 在设计 $\bar{x},\bar{y},\bar{z}$ 时特意让三个函数都非负，因为人眼匹配某个颜色时其实需要“减去一点红”，CIE 用一次线性变换把负刺激藏起来了。这是 XYZ 比直接测出的 RGB 匹配值更好用的原因。</li>
 </ul>
-<h3>8.3 使用范围</h3>
+<h3>9.2.1 xyY：把“颜色”和“亮度”拆开</h3>
+<p>XYZ 三个数里，<strong>三个数的比例决定色度（色相 + 饱和度），$Y$ 决定亮度</strong>。所以常用 <strong>xyY</strong> 表示：</p>
+<p>$$
+x = \frac{X}{X+Y+Z},\quad y = \frac{Y}{X+Y+Z},\quad Y = Y
+$$</p>
+<p>逐项含义：</p>
+<ul>
+<li>$x, y$：色度坐标（chromaticity），只描述“颜色是哪一种”，不含亮度</li>
+<li>$Y$：保留三刺激值里的亮度</li>
+<li>$X+Y+Z$：归一化的分母，$x+y+z=1$，所以只用两个坐标就能在平面图上画出色度图（CIE 1931 色度图），第三个由归一化推出</li>
+</ul>
+<p><strong>直观用法</strong>：sRGB 色域就是色度图上三个原色点构成的一个三角形（近似如此；严格的色域边界还受白点和每通道最大值的影响，这个三角形是常用的一阶近似）；所有显示设备都只能在某个三角形内显示颜色。某个真实颜色如果落在三角形外（如很纯的深绿），屏幕上无法准确显示，只能“最近似”。这也解释了为什么同一张照片在不同显示器上“某些颜色看起来不对”。</p>
+<blockquote>
+<p>注意：xyY 的 $Y$ 是线性相对亮度，与亮度感知不成正比，所以色度图上“等距离”不代表“等色差”。</p>
+</blockquote>
+<h3>9.2.2 白点：为什么“白色”也需要定义</h3>
+<p>中性灰满足 $X:Y:Z = X_n:Y_n:Z_n$（色度与白点相同），但“白”的具体数值取决于<strong>照明体 + 观察者</strong>。常用白点：</p>
+<table>
+<thead>
+<tr>
+<th>白点</th>
+<th>色温（近似）</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D65</td>
+<td>6500 K</td>
+<td>sRGB、显示器、日光</td>
+</tr>
+<tr>
+<td>D50</td>
+<td>5000 K</td>
+<td>印刷、ICC v4</td>
+</tr>
+<tr>
+<td>A</td>
+<td>2856 K</td>
+<td>白炽灯/钨丝灯</td>
+</tr>
+</tbody>
+</table>
+<p>白点为什么重要：Lab 的 $L^*$、$a^*$、$b^*$ 计算要先除以白点 $X_n,Y_n,Z_n$；同一颜色用不同白点算出的 Lab 数值会变。所以“Lab 值”必须附带“在哪个白点下计算”。</p>
+<h3>9.3 使用范围</h3>
 <ul>
 <li>色彩管理系统</li>
 <li>标准色域转换</li>
 <li>Lab 计算的中间空间</li>
 <li>打印/显示器间颜色一致性</li>
 </ul>
-<h3>8.4 数学地位</h3>
+<h3>9.4 数学地位</h3>
 <p>XYZ 不是直观颜色空间，但它是最重要的统一中间坐标系。</p>
 <hr />
-<h2>9. Lab：感知均匀的颜色空间</h2>
-<h3>9.1 定义</h3>
+<h2>10. Lab：感知均匀的颜色空间</h2>
+<h3>10.1 定义</h3>
 <p>CIELAB 定义为：</p>
 <p>$$
 L^* = 116f(Y/Y_n)-16
@@ -517,19 +6431,45 @@ f(t)=
 \end{cases}
 $$</p>
 <p>以 $\delta = 6/29$, $\kappa = 903.3$ 为标准常数。</p>
-<h3>9.2 物理/视觉意义</h3>
+<p>逐项含义：</p>
 <ul>
-<li>$L^*$ 表示亮度</li>
+<li>$L^*$：明度，0（黑）到 100（参考白），<strong>注意是带星的符号</strong>，与 YCbCr 的 $Y$、HSI 的 $I$ 区分开</li>
+<li>$a^*$：红–绿轴，正值偏红、负值偏绿</li>
+<li>$b^*$：黄–蓝轴，正值偏黄、负值偏蓝</li>
+<li>$X,Y,Z$：待转换颜色的三刺激值；$X_n,Y_n,Z_n$：<strong>参考白</strong>（白点）的三刺激值，例如 D65</li>
+<li>$Y/Y_n$：颜色亮度相对于白的比例，这就是“lightness 相对白”的来源</li>
+<li>$f(t)$：立方根压缩，让“数值差 ≈ 感觉差”；暗端 $(t \le \delta^3 \approx 0.008856)$ 改用直线，避免立方根在 0 附近斜率无穷大</li>
+<li>标准常数：$\delta = 6/29 \approx 0.2069$，其平方 $\delta^2 = (6/29)^2 \approx 0.0428$，$\delta^3 = (6/29)^3 \approx 0.008856$（常写作 $0.008856$）</li>
+<li>$\kappa = 903.3 = 24389/27$，而 $\frac{\kappa}{116}\approx 7.787 = 841/108$：与线性段系数配套，保证暗端直线与立方根在分界点 $t=\delta^3$ 处<strong>斜率连续</strong>；函数值连续则来自 $+16$ 这个常数</li>
+<li>等价的常见写法：$f(t) = \frac{1}{3}\left(\frac{29}{6}\right)^2 t + \frac{4}{29}$（$t\le\delta^3$），与正文给出的写法是同一个式子（$7.787 \approx \frac13 (29/6)^2$，$\frac{16}{116}=\frac{4}{29}$）</li>
+<li>推导：$116 \cdot \frac{\kappa t + 16}{116} - 16 = \kappa t$，所以 $L^*$ 的暗端近似就是 $903.3\,Y/Y_n$；在 $t=1$ 处 $L^*=100$，在 $t=0$ 处 $L^*=0$</li>
+</ul>
+<blockquote>
+<p><strong>为什么是立方根</strong>：Stevens 幂律测出亮度（brightness）的感知指数约 1/3（见 1.11.3），立方根是它的工程化近似。更准确地说，CIE 采用了“明度与亮度的立方根成正比”的经验规律，而不是从幂律推导出来的。</p>
+</blockquote>
+<p><strong>反向换算</strong>（Lab → XYZ）也常用：先由 $L^*$ 反解 $f_Y$，由 $a^*,b^*$ 得到 $f_X,f_Y,f_Z$，再判断每个 $f$ 是否大于 $\delta$，大于取立方、否则取线性，最后乘回 $X_n,Y_n,Z_n$。</p>
+<h3>10.2 物理/视觉意义</h3>
+<ul>
+<li>$L^*$ 表示明度</li>
 <li>$a^*$ 表示红绿轴</li>
 <li>$b^*$ 表示黄蓝轴</li>
 </ul>
 <p>它比 RGB 更贴近人类感知，能够更自然地衡量颜色差异。</p>
-<h3>9.3 色差公式</h3>
-<p>常见颜色距离：</p>
+<h3>10.3 色差公式</h3>
+<p>CIE 1976 色差（$\Delta E$ 中的 $E$ 来自德语 Empfindung“感觉”，中文称“色差”）：</p>
 <p>$$
 \Delta E_{ab} = \sqrt{(\Delta L^*)^2 + (\Delta a^*)^2 + (\Delta b^*)^2}
 $$</p>
-<h3>9.4 使用范围</h3>
+<p>逐项含义：</p>
+<ul>
+<li>$\Delta E_{ab}$：两色的总色差；文献常把“$\Delta E_{ab}\lesssim1$ 刚可察觉、约 2–3 可辨、5 以上明显不同”当作粗略经验参考，但这些阈值是工程约定，随观察条件和行业而异</li>
+<li>$\Delta L^*$：明度差</li>
+<li>$\Delta a^*$：红绿方向差</li>
+<li>$\Delta b^*$：黄蓝方向差</li>
+<li>开平方：三维欧氏距离；Lab 之所以叫“感知均匀”，就是让这个距离近似对应人眼“感觉的距离”</li>
+</ul>
+<p><strong>但欧氏距离并不理想</strong>：在蓝色区域和暗部，同样的 $\Delta E_{ab}$ 人眼会觉得差得更多。所以后来又有了 CIEDE2000（$\Delta E_{00}$，考虑明度/彩度/色相各自加权和非线性修正），印刷、纺织等行业多改用它。<strong>做比较时要说清楚用的是哪种 ΔE</strong>：$\Delta E_{ab}$、$\Delta E_{94}$、$\Delta E_{00}$ 数值能差几倍。</p>
+<h3>10.4 使用范围</h3>
 <ul>
 <li>色差分析</li>
 <li>颜色校正</li>
@@ -537,10 +6477,15 @@ $$</p>
 <li>印刷颜色控制</li>
 </ul>
 <hr />
-<h2>10. Luv 与 LCh：感知型颜色描述</h2>
-<h3>10.1 Luv</h3>
-<p>Luv 是另一种 CIE 感知空间，强调 “亮度 + 色度” 的分离。</p>
-<h3>10.2 LCh</h3>
+<h2>11. Luv 与 LCh：感知型颜色描述</h2>
+<h3>11.1 Luv</h3>
+<p>Luv 是另一种 CIE 感知空间，强调“亮度 + 色度”的分离。它与 Lab 最大的区别在<strong>色度的组织方式</strong>：</p>
+<ul>
+<li><strong>Lab</strong> 的 $a^*,b^*$ 是直角坐标，色度差异较均匀地分布在“红绿—黄蓝”平面上；</li>
+<li><strong>Luv</strong> 的色度用的是 <strong>$u',v'$（基于 xy 色度图的投影）</strong>，更直接地对应人眼对“白光附近差异”的敏感程度，更适合评价<strong>光源和显示器</strong>的颜色差异。</li>
+</ul>
+<p>记法：<strong>Lab 面向“表面色”（反射、印刷），Luv 面向“光源色”（屏幕、灯）</strong>——这是行业里常用的实用区分。</p>
+<h3>11.2 LCh</h3>
 <p>将 Lab 变为极坐标形式：</p>
 <p>$$
 C^* = \sqrt{a^{*2}+b^{*2}}
@@ -550,10 +6495,26 @@ H = \arctan2(b^*, a^*)
 $$</p>
 <p>其中：</p>
 <ul>
-<li>$C^*$ 表示彩度</li>
-<li>$H$ 表示色相</li>
+<li>$C^*$ 表示彩度（chroma），即离中性轴的距离，越大越鲜艳</li>
+<li>$H$ 表示色相角（hue angle），单位是度</li>
+<li>$a^*, b^*$：Lab 的两个对立色轴</li>
+<li>$\arctan2(y, x)$：工程上常用的四象限反正切，返回 $(-\pi, \pi]$，保证 $a^*=0$ 时也能正确处理</li>
 </ul>
-<h3>10.3 使用范围</h3>
+<blockquote>
+<p>符号：公式习惯写作 $h_{ab}$，如 $h_{ab} = 26.5^\circ$。LCh 相比 Lab 的价值在于：<strong>“只改色相不改鲜艳度”</strong>在 LCh 里是“只改 $H$”、而<strong>“只改鲜艳度不改色相”</strong>是“只改 $C^*$”；在 Lab 里改一个参数通常两个都会变。所以调色面板常用 LCh。</p>
+</blockquote>
+<h3>11.2.1 一眼看懂三者关系</h3>
+<pre class="mermaid">graph LR
+    XYZ[&quot;XYZ&lt;br/&gt;三刺激值&quot;] --&gt;|&quot;立方根压缩&quot;| Lab[&quot;Lab&lt;br/&gt;直角坐标：L*, a*, b*&quot;]
+    XYZ --&gt;|&quot;另一套色度投影&quot;| Luv[&quot;Luv&lt;br/&gt;L*, u*, v*&quot;]
+    Lab --&gt;|&quot;极坐标变换&quot;| LCh[&quot;LCh&lt;br/&gt;L*, C*, H&quot;]
+    Luv --&gt;|&quot;极坐标变换&quot;| LChuv[&quot;LCh(uv)&lt;br/&gt;L*, C*, h_uv&quot;]
+    Lab --&gt;|&quot;色差&quot;| DE[&quot;ΔE_ab / ΔE_00&quot;]
+</pre>
+<blockquote>
+<p>注意有两套 LCh：<strong>基于 Lab 的叫 LCh(ab)（CIE 1976）</strong>；<strong>基于 Luv 的叫 LCh(uv)</strong>。日常调色软件里说的 “LCh” 一般指前者。</p>
+</blockquote>
+<h3>11.3 使用范围</h3>
 <ul>
 <li>色彩设计</li>
 <li>色相分析</li>
@@ -561,42 +6522,85 @@ $$</p>
 <li>图像和材料颜色比较</li>
 </ul>
 <hr />
-<h2>11. YUV 与 YCbCr：亮度-色度分离模型</h2>
-<h3>11.1 定义</h3>
+<h2>12. YUV 与 YCbCr：亮度-色度分离模型</h2>
+<h3>12.1 定义</h3>
 <p>YUV 中：</p>
 <ul>
 <li>$Y$：亮度</li>
 <li>$U,V$：色度</li>
 </ul>
-<p>YCbCr 是其常见数字版本：</p>
+<p>严格说，<strong>YUV 是一个历史名称</strong>（早期模拟彩色电视里由 Y、U、V 信号组成），今天我们见到的 YUV 文件基本都是 <strong>YCbCr</strong>——它的数字版本。下面写的公式是 <strong>BT.601 8 位满范围</strong>的常用形式：</p>
 <p>$$
-Y = 0.299R + 0.587G + 0.114B
+Y = 0.299R' + 0.587G' + 0.114B'
 $$</p>
 <p>$$
-C_b = -0.1687R - 0.3313G + 0.5B + 128
+C_b = -0.1687R' - 0.3313G' + 0.5B' + 128
 $$</p>
 <p>$$
-C_r = 0.5R - 0.4187G - 0.0813B + 128
+C_r = 0.5R' - 0.4187G' - 0.0813B' + 128
 $$</p>
-<h3>11.2 数学动机</h3>
-<p>人眼对亮度比对色度更敏感，因此在压缩时可以降低色度分辨率。</p>
-<h3>11.3 采样方式</h3>
+<p>逐项含义：</p>
+<ul>
+<li>$Y$：luma（亮度信号），0–255 满范围；注意它是在<strong>伽马编码值</strong> $R',G',B'$ 上加权，不是物理亮度（见 1.9 节）</li>
+<li>$C_b$：蓝色差，$B' - Y$ 的缩放版；$R'=G'=B'$ 时为 0，加 128 后变成中灰 128</li>
+<li>$C_r$：红色差，$R' - Y$ 的缩放版，同样 +128 居中</li>
+<li>$R',G',B'$：0–255 的编码值</li>
+<li>系数 $0.5$：把色差的取值范围归一，使 $C_b,C_r$ 也落在 0–255</li>
+<li>系数之和：$0.299+0.587+0.114=1$，$Y$ 与 $R'=G'=B'$ 时相等，所以灰度图在 YCbCr 里 $C_b=C_r=128$</li>
+</ul>
+<p class="label"><strong>不同标准系数不同：</strong></p>
+<table>
+<thead>
+<tr>
+<th>标准</th>
+<th>$Y$ 的系数</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BT.601</td>
+<td>0.299 / 0.587 / 0.114</td>
+<td>SD 视频、JPEG 常见、老摄像机</td>
+</tr>
+<tr>
+<td>BT.709</td>
+<td>0.2126 / 0.7152 / 0.0722</td>
+<td>HD 视频</td>
+</tr>
+<tr>
+<td>BT.2020</td>
+<td>0.2627 / 0.6780 / 0.0593</td>
+<td>UHD、HDR</td>
+</tr>
+</tbody>
+</table>
+<p><strong>“范围”也有两种</strong>：视频常用有限范围（$Y$ 16–235，色度 16–240），JPEG/全范围用 0–255。<strong>混用就会出现“发灰”或“对比度被压”的经典问题</strong>——这是 FFmpeg 里 <code>-color_range</code> 参数、以及手机相机 JPEG “发灰”问题的根源。</p>
+<h3>12.2 数学动机</h3>
+<p>人眼对亮度比对色度更敏感，因此在压缩时可以降低色度分辨率。具体数字：人眼空间分辨色度的能力大约只有亮度的一半到四分之一，所以色度多降一些分辨率，观感损失很小，但数据量直接减少。这也是“彩色电视能与黑白电视兼容”的历史原因——$Y$ 一通道就够了。</p>
+<h3>12.3 采样方式</h3>
 <p>常见 JPEG 采样：</p>
 <ul>
-<li>4:4:4：全色度保留</li>
-<li>4:2:2：横向压缩一半</li>
-<li>4:2:0：横向和纵向双向压缩</li>
+<li>4:4:4：全色度保留（每个像素都有自己的一套 Y、Cb、Cr）</li>
+<li>4:2:2：横向压缩一半（每两个横向像素共享一组色度）</li>
+<li>4:2:0：横向和纵向各压缩一半（2×2 像素块共享一组色度，数据量是 4:4:4 的一半）</li>
+<li>4:1:1：横向压缩为四分之一（DV 常用）</li>
 </ul>
-<h3>11.4 使用范围</h3>
+<blockquote>
+<p>记法：<strong>4:x:y 里 x 表示每 4 个横向像素里有多少组色度采样，y 表示纵向</strong>。所以 4:2:0 实际是“每 2×2 像素共享一组色度”，并不是“纵向为 0”。详见 <a href="yuv-family-chroma-subsampling.md">YUV 家族与色度子采样</a>。</p>
+</blockquote>
+<h3>12.4 使用范围</h3>
 <ul>
 <li>JPEG</li>
 <li>视频编码</li>
 <li>运动图像压缩</li>
 <li>亮度与色度分离处理</li>
+<li>肤色检测、颜色空间变换中的中间表示（很多算法在 YCbCr 的 $C_b,C_r$ 平面做肤色分割）</li>
 </ul>
+<p><strong>新人最容易踩的坑</strong>：OpenCV 的 <code>cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb)</code> 输出的通道顺序是 <strong>Y、Cr、Cb</strong>（Cb 在后），而 JPEG 数据流里是 <strong>Cb 在前</strong>。对着 JPEG 结构图读 OpenCV 代码时会以为 Cb/Cr 反了。另外，默认 <code>imread</code> 拿到的是 JPEG 解码后转好的 BGR，OpenCV 再转 YCrCb 时用的是自己的整数近似公式，与解码器内部原始的 YCbCr 不完全相同（量化截断、色度上采样先后顺序不同）。</p>
 <hr />
-<h2>12. HSI / HSV / HSL：人类直觉型色彩表示</h2>
-<h3>12.1 HSI</h3>
+<h2>13. HSI / HSV / HSL：人类直觉型色彩表示</h2>
+<h3>13.1 HSI</h3>
 <p>HSI 由：</p>
 <ul>
 <li>$H$：色相</li>
@@ -610,7 +6614,13 @@ $$</p>
 <p>$$
 S = 1 - \frac{3\min(R,G,B)}{R+G+B}
 $$</p>
-<p>色相 $H$ 由 RGB 的角度关系决定：</p>
+<p>逐项含义：</p>
+<ul>
+<li>$I$：强度（intensity），三通道的算术平均，取值 0–1</li>
+<li>$S$：饱和度，通道最小值越小（越不灰）越饱和；$R=G=B$ 时 $S=0$</li>
+<li>$\min(R,G,B)$：三通道中最暗的那个，代表“混入的灰成分”</li>
+</ul>
+<p>色相 $H$ 由 RGB 的角度关系决定（推导自 HSI 在 RGB 立方体上对主对角线的投影）：</p>
 <p>$$
 \theta = \cos^{-1}\left(\frac{\frac{1}{2}[(R-G)+(R-B)]}{\sqrt{(R-G)^2+(R-B)(G-B)}}\right)
 $$</p>
@@ -622,20 +6632,82 @@ H =
 360^\circ - \theta, &amp; B &gt; G
 \end{cases}
 $$</p>
-<h3>12.2 HSV / HSL</h3>
+<p>逐项含义：</p>
+<ul>
+<li>$\theta$：由余弦定理算出的夹角，$0^\circ$–$180^\circ$</li>
+<li>$(R-G)$、$(R-B)$：当前颜色相对红色的偏移；红偏向绿/蓝时夹角变化</li>
+<li>分母是两向量长度的乘积，保证以 $R$ 轴为基准的余弦在 $[-1,1]$</li>
+<li>当 $R=G=B$ 时分子分母都趋于 0，$H$ 无定义（灰色没有色相），实现中通常置 0</li>
+<li>判定 $B&gt;G$ 时取 $360^\circ-\theta$：把色相从“红到蓝”的半圆折到另一半，使色相沿红→黄→绿→青→蓝→品连续覆盖 0–360°</li>
+</ul>
+<blockquote>
+<p>还有两个常见补充：若 $R=G=B$，$S=0$；若 $I=0$，$S$ 也定义为 0。</p>
+</blockquote>
+<h3>13.2 HSV / HSL</h3>
 <ul>
 <li>HSV：Hue-Saturation-Value</li>
 <li>HSL：Hue-Saturation-Lightness</li>
 </ul>
-<p>两者都用“角度 + 半径 + 高度”的思路描述颜色，直观强、易用于调色。</p>
-<h3>12.3 使用范围</h3>
+<p>两者都用“角度 + 半径 + 高度”的思路描述颜色，直观强、易用于调色。但<strong>“高度”那根轴不一样</strong>：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>HSV 的 V</th>
+<th>HSL 的 L</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>定义</td>
+<td>$\max(R,G,B)$</td>
+<td>$(\max+\min)/2$</td>
+</tr>
+<tr>
+<td>纯色（如纯红）</td>
+<td>V = 1</td>
+<td>L = 0.5</td>
+</tr>
+<tr>
+<td>白色</td>
+<td>V = 1（和纯色一样高）</td>
+<td>L = 1</td>
+</tr>
+<tr>
+<td>黑色</td>
+<td>V = 0</td>
+<td>L = 0</td>
+</tr>
+<tr>
+<td>几何形状</td>
+<td>倒立的圆锥（顶点为黑）</td>
+<td>双圆锥（顶点黑、底点白，赤道最饱和）</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>直观理解：</strong></p>
+<ul>
+<li><strong>HSV</strong> 像一管颜料：V 决定这管颜料本身多“浓”（明暗），S 决定加了多少白（变浅）。</li>
+<li><strong>HSL</strong> 像从灰色往外一层层刷色：L = 0 全黑、L = 0.5 最鲜艳、L = 1 全白。</li>
+</ul>
+<p><strong>“颜色变淡”在两者里原因不同</strong>：HSV 里颜色变淡是 S 降低（V 不变）；HSL 里颜色变淡可能是 S 降低，也可能只是 L 偏离 0.5。所以从截图取色时看到“淡了”，要分清是<strong>加了白</strong>（HSV 的 S 变小）还是<strong>接近白/黑</strong>（HSL 的 L 偏向两端）。</p>
+<h3>13.2.1 什么时候该用哪个</h3>
+<ul>
+<li><strong>要找“颜色相近的像素”</strong>（肤色、交通灯、植物）：用 HSV 的 H 范围阈值，S 排除灰色，V 排除过暗/过亮</li>
+<li><strong>要“调节色相/饱和度而不破坏明度关系”</strong>：用 LCh 而不是 HSL/HSV（HSL 的 L 和 HSV 的 V 都不是感知明度）</li>
+<li><strong>要做颜色空间变换的中间层</strong>：HSV/HSL/HSI 都不感知均匀，不要用来算色差</li>
+</ul>
+<blockquote>
+<p>注意：OpenCV 的 HSV 范围是 <strong>H∈[0,180], S,V∈[0,255]</strong>（8 位），不是 [0,360]/[0,255]。这是 HSV 阈值代码最常见的错误来源。</p>
+</blockquote>
+<h3>13.3 使用范围</h3>
 <ul>
 <li>颜色选择器</li>
 <li>图像分割</li>
 <li>交互设计</li>
 <li>颜色阈值处理</li>
 </ul>
-<h3>12.4 优缺点</h3>
+<h3>13.4 优缺点</h3>
 <p>优点：</p>
 <ul>
 <li>非常符合人类直觉</li>
@@ -647,8 +6719,8 @@ $$</p>
 <li>不适于精确数学计算和色差测量</li>
 </ul>
 <hr />
-<h2>13. Munsell：经验主义的感知颜色系统</h2>
-<h3>13.1 定义</h3>
+<h2>14. Munsell：经验主义的感知颜色系统</h2>
+<h3>14.1 定义</h3>
 <p>Munsell 使用三变量：</p>
 <p>$$
 (H, V, C)
@@ -659,93 +6731,174 @@ $$</p>
 <li>$V$：明度（Value）</li>
 <li>$C$：彩度（Chroma）</li>
 </ul>
-<h3>13.2 结构</h3>
+<h3>14.2 结构</h3>
 <ul>
 <li>色相按环形顺序排列：红、黄、绿、蓝、紫等</li>
 <li>明度在 0 到 10 之间</li>
 <li>彩度表示距离中性轴的程度</li>
 </ul>
-<h3>13.3 数学特点</h3>
+<h3>14.3 数学特点</h3>
 <p>Munsell 并不是像 RGB 那样的三基色线性系统，而更偏经验型色彩几何结构。其目标是：</p>
 <ul>
-<li>让颜色在视觉上的“距离感”更接近人眼体验</li>
-<li>让色彩命名和样板比较更容易</li>
+<li>让颜色在视觉上的“距离感”更接近人眼体验：<strong>每一级 V 的明度感知间隔相同、每一级 C 的彩度感知间隔相同</strong></li>
+<li>让色彩命名和样板比较更容易：一个名字如 “5R 4/14” 就唯一确定一种颜色（色相 5R、明度 4、彩度 14）</li>
 </ul>
-<h3>13.4 使用范围</h3>
+<p><strong>它最特殊的一点</strong>：Munsell 的坐标是靠<strong>大量被试的视觉匹配实验</strong>确定刻度位置的，而不是先写公式再套实验——这也是它被 ASTM D1535 采纳、至今仍是涂料/土壤/植物比色标准的原因。它后来被 CIE 数据“重新测量”并近似映射到 Lab，但两者不是严格的公式转换。</p>
+<h3>14.4 使用范围</h3>
 <ul>
 <li>涂料与油墨行业</li>
 <li>设计和样本库</li>
 <li>专业色板系统</li>
 <li>教育与视觉研究</li>
 </ul>
-<h3>13.5 与 Lab 的关系</h3>
+<h3>14.5 与 Lab 的关系</h3>
 <p>Munsell 更偏颜色命名和经验感知；Lab 更偏数学精度和色差计算。两者在现代应用中常常互补。</p>
 <hr />
-<h2>14. Indexed Color：索引表模型</h2>
-<h3>14.1 定义</h3>
+<h2>15. Indexed Color：索引表模型</h2>
+<h3>15.1 定义</h3>
 <p>每个像素不直接存彩色值，而是存索引：</p>
 <p>$$
-\text{pixel} = i, \quad i \in [0, N]
+\text{pixel} = i, \quad i \in [0, N-1]
 $$</p>
 <p>然后由调色板映射：</p>
 <p>$$
 \text{palette}[i] = (R,G,B)
 $$</p>
-<h3>14.2 使用范围</h3>
+<h3>15.2 使用范围</h3>
 <ul>
 <li>GIF</li>
 <li>小型图像</li>
 <li>低颜色图像</li>
 <li>图标、简单图表</li>
 </ul>
-<h3>14.3 优点</h3>
+<h3>15.3 优点</h3>
 <ul>
 <li>数据量小</li>
 <li>适合颜色种类少的图像</li>
 </ul>
-<h3>14.4 缺点</h3>
+<h3>15.4 缺点</h3>
 <ul>
 <li>颜色数有限</li>
 <li>复杂照片不适合</li>
 </ul>
 <hr />
-<h2>15. PDF 中的颜色空间</h2>
-<p>PDF 中的颜色模型并不是只有 RGB/CMYK，通常是“文档描述语义”而非只看图像存储。</p>
-<h3>15.1 DeviceRGB</h3>
+<h2>16. PDF 中的颜色空间</h2>
+<p>PDF 中的颜色模型并不是只有 RGB/CMYK，通常是“文档描述语义”而非只看图像存储。PDF 里的颜色空间分三类，理解这个分类比死记名字更重要：</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>含义</th>
+<th>例子</th>
+<th>风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>设备相关</strong></td>
+<td>“请按输出设备的 RGB/CMYK 解释”</td>
+<td>DeviceRGB、DeviceCMYK、DeviceGray</td>
+<td>不同设备显示不同；必须靠 ICC 输出意图兜底</td>
+</tr>
+<tr>
+<td><strong>设备无关/校准</strong></td>
+<td>自带白点、矩阵或 profile，自己有精确定义</td>
+<td>CalGray、CalRGB、Lab、ICCBased</td>
+<td>正确但复杂，文件更大</td>
+</tr>
+<tr>
+<td><strong>特殊</strong></td>
+<td>不是直接给颜色值，而是索引/专色/多油墨</td>
+<td>Indexed、Separation、DeviceN</td>
+<td>需要理解底层空间才能正确转换</td>
+</tr>
+</tbody>
+</table>
+<h3>16.1 DeviceRGB</h3>
 <ul>
 <li>依赖输出设备的 RGB</li>
 <li>常见于一般文档显示</li>
+<li>危险点：如果没有 ICC 输出意图，不同阅读器/打印机会“各显神通”</li>
 </ul>
-<h3>15.2 DeviceCMYK</h3>
+<h3>16.2 DeviceCMYK</h3>
 <ul>
 <li>依赖打印设备的 CMYK</li>
 <li>适合印刷文档</li>
+<li>危险点：PDF 里 <strong>没有 CalCMYK</strong>；CMYK 的校准只能靠 ICCBased，或用 DeviceCMYK + 输出意图</li>
 </ul>
-<h3>15.3 DeviceGray</h3>
+<h3>16.3 DeviceGray</h3>
 <ul>
 <li>灰度或黑白设备模型</li>
+<li><strong>它不是 Lab 的 $L^*$</strong>：DeviceGray 没有线性明度定义，常被当作“线性光”或“sRGB 灰”，不同阅读器处理不一样</li>
 </ul>
-<h3>15.4 CalRGB / CalCMYK</h3>
+<h3>16.4 CalGray / CalRGB</h3>
 <ul>
-<li>根据白点、gamma 和矩阵定义的校准模型</li>
+<li>根据白点、gamma 和（CalRGB 的）矩阵定义的校准模型</li>
 <li>比直接 DeviceRGB 更规范</li>
+<li>CalGray 有白点、gamma 和可选的 BlackPoint；CalRGB 另有 Matrix（3×3，把三通道映射到 XYZ）和可选的 BlackPoint</li>
 </ul>
-<h3>15.5 Indexed</h3>
+<h3>16.5 Lab</h3>
+<ul>
+<li>PDF 可以直接存放 Lab 颜色，$L^*$ 0–100，$a^*,b^*$ 各有范围，并带白点</li>
+<li>用于颜色管理流程中可以“安全中转”的颜色</li>
+</ul>
+<h3>16.6 Indexed</h3>
 <ul>
 <li>适合低色数图像</li>
+<li>底层可以是任意一个颜色空间（如 Indexed + DeviceRGB），所以是“查表 + 基准空间”的组合</li>
+<li>PDF 规范<strong>禁止</strong> Indexed 的基色空间是另一个 Indexed（也不能是 Pattern）；这是检查 PDF 工具健壮性时常被拿来测试的边界情况</li>
 </ul>
-<h3>15.6 ICCBased</h3>
+<h3>16.7 ICCBased</h3>
 <ul>
 <li>使用 ICC profile 定义其颜色行为</li>
 <li>这是颜色管理中最正式的表示之一</li>
+<li>ICCBased 会指定通道数（1/3/4 或 N），所以<strong>同一个 ICCBased 可能是 Lab 型、RGB 型或 CMYK 型</strong>，不能只看名字</li>
 </ul>
-<h3>15.7 Separation / DeviceN</h3>
+<h3>16.8 Separation / DeviceN</h3>
 <ul>
-<li>专色和多重油墨模型</li>
+<li>Separation 表示<strong>单一专色或单色油墨</strong>（如 Pantone 专色），通常带 tint transform，用来在没有该专色的设备上近似</li>
+<li>DeviceN 表示<strong>任意多色油墨</strong>（常说 N 色，但技术上是任意通道数）</li>
 <li>常见于高级印刷和品牌专色</li>
+<li>相关但不属于颜色空间的：<strong>Pattern</strong>（用图案/渐变代替颜色）和 <strong>Shading</strong>（渐变），PDF 中还有专门的对象</li>
 </ul>
+<h3>16.9 一句话选型</h3>
+<table>
+<thead>
+<tr>
+<th>文件用途</th>
+<th>颜色空间</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>屏幕上看的 PDF</td>
+<td>DeviceRGB，或 ICCBased sRGB</td>
+<td>ICCBased 用于对颜色严格的项目</td>
+</tr>
+<tr>
+<td>要印刷的 PDF</td>
+<td>DeviceCMYK（+ 输出意图），或 ICCBased CMYK</td>
+<td>必须有正确的输出意图</td>
+</tr>
+<tr>
+<td>有专色的包装/品牌</td>
+<td>Separation / DeviceN</td>
+<td>专色需带 tint transform</td>
+</tr>
+<tr>
+<td>需要一致的颜色中转</td>
+<td>Lab / ICCBased</td>
+<td>作为中间 PCS，避免反复转换丢精度</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>排查 PDF 颜色问题的方法：用 <code>pdfimages</code>、<code>mutool info</code> 或任何能看对象字典的工具，检查 <code>/ColorSpace</code> 项；如果是 <code>/DeviceRGB</code> 且文件没有 OutputIntent，颜色一致性就只能看运气。</p>
+</blockquote>
 <hr />
-<h2>16. 颜色空间怎么选？</h2>
+<h2>17. 颜色空间怎么选？</h2>
+<p><strong>先记住一条总原则</strong>：选颜色空间，取决于三件事——<strong>最终输出是什么设备</strong>、<strong>下一步要用它做什么运算</strong>、<strong>是否要跨设备保持一致</strong>。</p>
 <h3>选 RGB 的情况</h3>
 <ul>
 <li>屏幕显示</li>
@@ -762,6 +6915,7 @@ $$</p>
 <ul>
 <li>JPEG、视频压缩</li>
 <li>亮度/色度分离</li>
+<li>灰度与彩色兼容的流水线</li>
 </ul>
 <h3>选 Lab / XYZ 的情况</h3>
 <ul>
@@ -780,19 +6934,91 @@ $$</p>
 <li>颜色命名</li>
 <li>色板与样本系统</li>
 <li>设计与油墨行业</li>
+<li>需要“人看不看得出区别”的物理样本库（土壤、植物、涂料）</li>
 </ul>
-<hr />
-<h2>17. 关键结论：颜色空间的统一理解</h2>
+<h3>新人常见任务速查</h3>
+<table>
+<thead>
+<tr>
+<th>你想做的事</th>
+<th>建议用</th>
+<th>别用</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两张图按比例混合、做透明度</td>
+<td>先线性化 sRGB 再混合</td>
+<td>直接混编码值</td>
+<td>编码值平均会让结果偏暗</td>
+</tr>
+<tr>
+<td>模糊、缩放、抗锯齿</td>
+<td>线性光</td>
+<td>编码值</td>
+<td>边缘会发暗/发灰</td>
+</tr>
+<tr>
+<td>调整亮度/对比度</td>
+<td>编码空间通常可接受</td>
+<td>—</td>
+<td>面向观感，编码空间反而顺手</td>
+</tr>
+<tr>
+<td>找特定颜色（交通灯、肤色）</td>
+<td>HSV / HSI</td>
+<td>RGB 阈值</td>
+<td>RGB 三个通道耦合，阈值难写</td>
+</tr>
+<tr>
+<td>比较两种颜色“差多少”</td>
+<td>Lab / LCh（ΔE）</td>
+<td>RGB 欧氏距离</td>
+<td>RGB 距离与感知不对应</td>
+</tr>
+<tr>
+<td>图像压缩</td>
+<td>YCbCr + 色度子采样</td>
+<td>RGB 直接下采样</td>
+<td>色度可以少采，亮度不能</td>
+</tr>
+<tr>
+<td>印刷输出</td>
+<td>CMYK（ICC profile）</td>
+<td>RGB 直接印</td>
+<td>加色与减色不兼容</td>
+</tr>
+<tr>
+<td>跨设备配色</td>
+<td>ICC + Lab/PCS</td>
+<td>直接复制 RGB 数值</td>
+<td>设备 RGB 不算数</td>
+</tr>
+</tbody>
+</table>
+<h2>18. 关键结论：颜色空间的统一理解</h2>
 <p>如果把颜色空间放到统一框架中，最简洁的理解是：</p>
 <ol>
 <li>物理层：光谱分布 $S(\lambda)$</li>
 <li>生理层：人眼三刺激响应</li>
 <li>标准层：$X,Y,Z$ 三刺激值</li>
-<li>设备层：RGB、CMYK、Gray</li>
-<li>视觉层：HSI、HSV、HSL、Lab、Munsell</li>
+<li>设备层：RGB、CMYK、Gray（线性光或编码值）</li>
+<li>视觉层：HSI、HSV、HSL、Lab、LCh、Luv、Munsell</li>
 <li>压缩层：YCbCr、YUV</li>
 <li>工业层：ICCBased、Separation、DeviceN</li>
 </ol>
+<pre class="mermaid">graph TD
+    S[&quot;光谱 S(λ)&lt;br/&gt;物理层&quot;] --&gt;|&quot;三刺激积分&quot;| XYZ[&quot;XYZ&lt;br/&gt;标准层&quot;]
+    XYZ --&gt;|&quot;矩阵 + 传递函数&quot;| RGB[&quot;RGB / sRGB&lt;br/&gt;设备层&quot;]
+    XYZ --&gt;|&quot;立方根&quot;| Lab[&quot;Lab / LCh&lt;br/&gt;视觉层&quot;]
+    RGB --&gt;|&quot;线性变换&quot;| YCC[&quot;YCbCr&lt;br/&gt;压缩层&quot;]
+    RGB --&gt;|&quot;极坐标&quot;| HSV[&quot;HSV / HSL / HSI&lt;br/&gt;直觉层&quot;]
+    CMYK[&quot;CMYK&lt;br/&gt;设备层（吸收）&quot;] --&gt;|&quot;ICC profile&quot;| ICC[&quot;ICCBased&lt;br/&gt;工业层&quot;]
+    RGB --&gt;|&quot;ICC profile&quot;| ICC
+    Lab --&gt;|&quot;ICC PCS&quot;| ICC
+</pre>
+<p>这张图说明两件事：<strong>所有颜色空间最终都可以经由 XYZ/Lab 互相换算</strong>；而现实中的“转换”之所以会“色不准”，是因为设备色域、传递函数和观察条件不同，<strong>矩阵转换只能保证数学正确，不能保证视觉一致</strong>——视觉一致要交给 ICC 色彩管理。</p>
 <p>也就是说，颜色空间的本质在于：</p>
 <ul>
 <li>选择什么维度表达颜色</li>
@@ -800,7 +7026,7 @@ $$</p>
 <li>选择什么视角来适应设备、视觉、印刷或压缩的需求</li>
 </ul>
 <hr />
-<h2>18. 一句话总结</h2>
+<h2>19. 一句话总结</h2>
 <p>颜色空间不是“颜色的真实本体”，而是“描述颜色的坐标系”。</p>
 <ul>
 <li>RGB 是发光的设备表达</li>
@@ -811,6 +7037,7 @@ $$</p>
 <li>Munsell 是经验感知的表达</li>
 </ul>
 <p>它们各有数学基础、物理出发点和适用范围，构成了整个颜色学的核心体系。</p>
+<p><strong>给新人的最后一句话</strong>：遇到颜色问题，先问三个问题——<strong>这是哪个空间的值？这个值有没有线性化？它描述的是物理光，还是人眼感受？</strong> 大多数“颜色不对”的 bug，都能在这三个问题里找到答案。</p>
 
 <!-- KaTeX -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">

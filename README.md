@@ -6,7 +6,7 @@
 
 | 文档 | 说明 |
 |---|---|
-| [颜色空间理论清单](color-space-theory-checklist.md) | 从定义、数学原理、物理基础到使用范围，系统梳理颜色空间：光谱与三刺激假设、RGB/XYZ/Lab/YCbCr 等坐标体系及其适用场景。 |
+| [颜色空间理论清单](color-space-theory-checklist.md) | 从定义、数学原理、物理基础到使用范围，系统梳理颜色空间。**第 1 章是全书地基**：先分别讲清辐射度学（W 系）、光度学（lm 系）、色度学（无量纲）三门学科及各自的量与单位换算，再讲三者的关系与全局渲染里从 W 到 cd/m² 的单位流水线，然后由浅入深辨析 radiance / luminance / illuminance / brightness / lightness 等“亮度”术语（物理量 → 信号值 → 感知量三层），最后给出基础颜色空间（XYZ / RGB / Gray）与扩展颜色空间（六族 + 容器族）的分类与关系，并小结承接后面各章。第 2–17 章逐个颜色空间展开（RGB、sRGB、CMY/CMYK、Gray、XYZ、Lab、Luv/LCh、YUV/YCbCr、HSI/HSV/HSL、Munsell、Indexed、PDF），每个公式附逐项符号解释与常见坑（OpenCV 的 BGR / H 范围、sRGB 线性化、CMYK 的 K 不唯一、PDF 没有 CalCMYK 等）；第 18–19 章为统一理解与一句话总结。 |
 | [YUV 家族与色度子采样](yuv-family-chroma-subsampling.md) | 厘清 YUV、YPbPr、YIQ、YCbCr 四个"亮度-色差"色彩空间的关系与用途，详解 4:4:4 / 4:2:2 / 4:2:0 / 4:1:1 采样实现，并区分 Y'（luma）与 Y（luminance）。 |
 | [图像描述子综述](feature-descriptors-notes.md) | 按"全局 → 局部 → 纹理 → 学习型 → 颜色"脉络组织，区分手工设计与学习型两大分支，覆盖 SIFT、SURF、ORB、HOG、LBP、VLAD、SuperPoint 等描述子的原理、分类与应用；每个公式附逐项符号解释，并给出各描述子的特征提取处理步骤与作用。 |
 | [CNN 与 Transformer 原理详解](cnn-transformer-notes.md) | 从卷积到注意力，系统讲解 CNN 与 Transformer 的数学原理、关键组件、反向传播、架构演进与高效注意力，并给出两者统一视角及其与特征描述子的关系；每个公式附逐项符号解释。 |
