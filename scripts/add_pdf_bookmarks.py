@@ -6,16 +6,16 @@
    标题里的行内公式（如 `$\varepsilon_b$`）会展平为纯文本（`ε`）：
    PDF 渲染后公式是真实字符、下标则不参与标题行，不展平会对不上。
 2. 从 PDF 中按**行**识别标题：先按 y 坐标把文本片段聚成行，
-   再判定该行的标题层级（36=h1, 28=h2, 24=h3, 20=h4）。
+   再判定该行的标题层级（CSS 22/16/14/12pt → PDF 29.3/21.3/18.7/16.0）。
    标题里可能混入不同字号的片段：
-   - 行内代码为标题字号的 0.85 倍（h3 里的 `xxx` 为 20.4，h4 里的 `xxx` 为 17.0）；
-   - 行内公式约为标题字号的 1.21 倍（h4 里的 $R_b$ 为 24.2，下标 b 为 16.9）。
+   - 行内代码为标题字号的 0.85 倍（h3 里的 `xxx` 为 11.9pt）；
+   - 行内公式约为标题字号的 1.21 倍（h4 里的 $R_b$ 会撑大行内最大字号）。
    因此判定规则为：**优先取行内最大字号**（行内代码比标题小，不影响最大值）；
    若最大字号不是基准字号，说明是行内公式把字号撑大了，
    此时**回退到字符数最多的字号**（公式通常比标题文字短）。
    两种情形举例：
-   - h3「6.1 composite_curve」：max=24.0（基准）→ h3；
-   - h4「1. $R_b$：理论动态范围」：max=24.2（非基准）→ 回退众数 20.0 → h4。
+   - h3「6.1 composite_curve」：max=18.7（基准）→ h3；
+   - h4「1. $R_b$：理论动态范围」：max 被公式撑大（非基准）→ 回退众数 16.0 → h4。
 3. 两者按顺序对齐并校验；标题在 PDF 中折行时自动合并续行。
    校验不比较字符串顺序，而比较**归一化后的字符多重集**：
    headless Chrome/Edge 生成的 PDF 在「中英混排」行上，pypdf 取词顺序
@@ -40,8 +40,8 @@
     - 脚本会**原地**更新 PDF（先写 <pdf>.tmp 再替换），重复运行不会叠加旧书签。
     - Windows 控制台默认 GBK，标题含生僻字时需先执行
       `[Console]::OutputEncoding=[Text.Encoding]::UTF8`，否则打印可能乱码。
-    - 字号约定（h1=36, h2=28, h3=24, h4=20）需与 Markdown → PDF 的导出样式一致，
-      若导出工具不同，请相应调整 SIZE_TO_LEVEL。
+    - 字号约定（h1=22, h2=16, h3=14, h4=12 CSS pt）需与 Markdown → PDF 的导出样式一致，
+      若导出工具不同，请相应调整 HEADING_CSS_PT / SIZE_TO_LEVEL。
 """
 import io
 import os
@@ -53,13 +53,25 @@ from collections import Counter
 from pypdf import PdfReader, PdfWriter
 
 # 字号 -> 标题层级
-# 原始约定（wkhtmltopdf 等工具）：h1=36, h2=28, h3=24, h4=20
-# headless Chrome/Edge 会将 CSS pt 放大 4/3 倍（96/72 DPI 转换）：
-#   h1=48, h2=37.3, h3=32, h4=26.7
-SIZE_TO_LEVEL = {
-    36.0: 1, 28.0: 2, 24.0: 3, 20.0: 4,   # wkhtmltopdf
-    48.0: 1, 37.3: 2, 32.0: 3, 26.7: 4,   # headless Chrome/Edge
-}
+# 当前 md_to_pdf.py 的 CSS 约定：h1=22, h2=16, h3=14, h4=12（CSS pt）。
+# headless Chrome/Edge 按 96/72 DPI 把 CSS pt 放大 4/3 倍：
+#   h1=29.3, h2=21.3, h3=18.7, h4=16.0
+# 旧版 CSS（h1=36 h2=28 h3=24 h4=20）的两种取值一并保留，
+# 以便给历史 PDF 补书签时仍能识别。
+CSS_TO_PDF = 4.0 / 3.0
+HEADING_CSS_PT = {1: 22.0, 2: 16.0, 3: 14.0, 4: 12.0}   # 须与 md_to_pdf.py 的 CSS 同步
+LEGACY_CSS_PT = {1: 36.0, 2: 28.0, 3: 24.0, 4: 20.0}    # 旧版 CSS，仅用于兼容
+
+SIZE_TO_LEVEL = {}
+for _lvl, _pt in HEADING_CSS_PT.items():
+    SIZE_TO_LEVEL[round(_pt * CSS_TO_PDF, 1)] = _lvl
+for _lvl, _pt in LEGACY_CSS_PT.items():
+    SIZE_TO_LEVEL[round(_pt, 1)] = _lvl                    # wkhtmltopdf
+    SIZE_TO_LEVEL[round(_pt * CSS_TO_PDF, 1)] = _lvl       # headless Chrome/Edge
+
+# 字号匹配容差：吸收 4/3 换算与 pypdf 取值的舍入误差。
+# 取 0.5 而非更大值，避免把正文（10.5pt→14.0）误判成 h4（12pt→16.0）。
+SIZE_TOLERANCE = 0.5
 # 同一行内文本片段的 y 坐标容差
 Y_TOLERANCE = 3.0
 
@@ -168,6 +180,21 @@ def parse_md_headings(md_path: str):
     return out
 
 
+def level_for_size(fs):
+    """字号 → 标题层级；不是标题字号时返回 None。
+
+    先精确匹配，再按 SIZE_TOLERANCE 取最近邻，容忍 4/3 换算的舍入误差。
+    """
+    if fs in SIZE_TO_LEVEL:
+        return SIZE_TO_LEVEL[fs]
+    best = None
+    for size, lvl in SIZE_TO_LEVEL.items():
+        d = abs(size - fs)
+        if d <= SIZE_TOLERANCE and (best is None or d < best[0]):
+            best = (d, lvl)
+    return best[1] if best else None
+
+
 def line_font_size(runs):
     """判定该行的标题字号（见模块 docstring 第 2 条）。
 
@@ -175,7 +202,7 @@ def line_font_size(runs):
     则回退到字符数最多的字号。
     """
     max_fs = max(r[1] for r in runs)
-    if max_fs in SIZE_TO_LEVEL:
+    if level_for_size(max_fs) is not None:
         return max_fs
     counts = {}
     for _, fs, t in runs:
@@ -212,10 +239,11 @@ def extract_pdf_headings(pdf_path: str):
 
         for ln in lines:
             fs = line_font_size(ln["runs"])
-            if fs in SIZE_TO_LEVEL:
+            lvl = level_for_size(fs)
+            if lvl is not None:
                 text = "".join(r[2] for r in sorted(ln["runs"], key=lambda r: r[0]))
                 if text.strip():
-                    result.append((pno, SIZE_TO_LEVEL[fs], text))
+                    result.append((pno, lvl, text))
     return result
 
 

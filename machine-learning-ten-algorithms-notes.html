@@ -5,52 +5,58 @@
     <title>十大机器学习算法详解：原理、逐变量解析、变体谱系、多领域应用与深度学习联系</title>
     <style>
 @page {
-    margin: 20mm 15mm 20mm 15mm;
+    margin: 20mm 18mm 20mm 18mm;
     size: A4;
 }
 * { box-sizing: border-box; }
 body {
-    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-    font-size: 11pt;
-    line-height: 1.7;
-    color: #333;
+    /* 正文用宋体五号（10.5pt），与常见中文排版一致 */
+    font-family: "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    color: #000;
     margin: 0;
     padding: 0;
+    text-align: justify;
+    orphans: 2;
+    widows: 2;
 }
 
 /* ── 标题 ── */
 h1 {
-    font-size: 36pt;
-    color: #1a1a2e;
+    font-size: 22pt;
+    font-weight: bold;
     text-align: center;
-    border-bottom: 3px solid #16213e;
-    padding-bottom: 12px;
-    margin: 0 0 20px 0;
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 8pt;
+    margin: 0 0 6pt 0;
+    page-break-after: avoid;
 }
 h2 {
-    font-size: 28pt;
-    color: #16213e;
-    border-bottom: 2px solid #0f3460;
-    padding-bottom: 8px;
-    margin: 30px 0 15px 0;
+    font-size: 16pt;
+    font-weight: bold;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
     page-break-before: always;
+    page-break-after: avoid;
 }
 h2:first-of-type { page-break-before: avoid; }
 h3 {
-    font-size: 24pt;
-    color: #0f3460;
-    margin: 25px 0 10px 0;
+    font-size: 14pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
     page-break-after: avoid;
 }
 h4 {
-    font-size: 20pt;
-    color: #1a1a2e;
-    margin: 20px 0 8px 0;
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 4pt 0;
     page-break-after: avoid;
 }
 
 /* ── 段落 ── */
-p { margin: 8px 0; text-align: justify; }
+p { margin: 0 0 6pt 0; text-align: justify; }
 
 /* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
    注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
@@ -59,38 +65,39 @@ p { margin: 8px 0; text-align: justify; }
    因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
 p.label > strong {
     display: block;
-    font-size: 13pt;
-    color: #0f3460;
-    margin-top: 12px;
-    margin-bottom: 4px;
+    font-weight: bold;
+    color: #000;
+    margin-top: 8pt;
+    margin-bottom: 2pt;
 }
 
 /* ── 列表 ── */
-ul, ol { margin: 8px 0; padding-left: 2em; }
-li { margin: 4px 0; }
+ul, ol { margin: 0 0 6pt 0; padding-left: 2em; }
+li { margin: 2pt 0; }
 
 /* ── 代码 ── */
 code {
     font-family: "Consolas", "Courier New", monospace;
-    font-size: 10pt;
-    background-color: #f0f0f0;
-    padding: 1px 4px;
-    border-radius: 3px;
+    font-size: 9.5pt;
+    background-color: #f2f2f2;
+    padding: 0 2px;
+    border-radius: 2px;
 }
 pre {
-    background-color: #f8f8f8;
-    border: 1px solid #e0e0e0;
-    border-radius: 4px;
-    padding: 12px;
-    overflow-x: auto;
-    page-break-inside: avoid;
-    margin: 12px 0;
+    background-color: #f7f7f7;
+    border: 0.5pt solid #ddd;
+    border-radius: 2px;
+    padding: 6pt 8pt;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: auto;
+    margin: 6pt 0;
 }
 pre code {
     background-color: transparent;
     padding: 0;
-    font-size: 9.5pt;
-    line-height: 1.5;
+    font-size: 9pt;
+    line-height: 1.45;
 }
 
 /* ── Mermaid 图 ── */
@@ -98,38 +105,88 @@ pre.mermaid, .mermaid {
     text-align: center;
     background-color: white;
     border: none;
-    padding: 10px 0;
+    padding: 6pt 0;
+    page-break-inside: avoid;
 }
-.mermaid svg { max-width: 100%; height: auto; }
+/* 限制高度，保证单张图能落在一页内，避免整块被推到下一页留下大片空白。
+   Mermaid 会给 <svg> 写内联 style="max-width:…px"，故需 !important 覆盖。 */
+.mermaid svg {
+    max-width: 100% !important;
+    max-height: 200mm !important;
+    height: auto !important;
+}
 
 /* ── 表格 ── */
 table {
     border-collapse: collapse;
     width: 100%;
-    margin: 15px 0;
-    font-size: 10pt;
-    page-break-inside: avoid;
+    margin: 6pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    page-break-inside: auto;   /* 允许跨页，否则长表整块被推到下一页 */
 }
-th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
-th { background-color: #e8e8e8; font-weight: bold; }
+thead { display: table-header-group; }  /* 跨页时每页重复表头 */
+tr { page-break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background-color: #eee; font-weight: bold; }
 tr:nth-child(even) { background-color: #fafafa; }
 
 /* ── 引用 ── */
 blockquote {
-    border-left: 4px solid #0f3460;
-    background-color: #f5f5fa;
-    padding: 10px 15px;
-    margin: 15px 0;
-    color: #555;
+    border-left: 2pt solid #999;
+    background-color: #f7f7f7;
+    padding: 6pt 10pt;
+    margin: 6pt 0;
+    color: #333;
+    page-break-inside: auto;
 }
+blockquote p { margin: 0 0 3pt 0; }
 
 /* ── 链接 / 分隔线 ── */
-a { color: #0f3460; text-decoration: none; }
-hr { border: none; border-top: 1px solid #ddd; margin: 20px 0; }
+a { color: #000; text-decoration: none; }
+hr { border: none; border-top: 0.5pt solid #ccc; margin: 10pt 0; }
 
 /* ── 打印优化 ── */
 h2, h3, h4 { page-break-after: avoid; }
-table, pre, blockquote { page-break-inside: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 17pt;          /* 刻意避开 22/16/14/12，避免被书签脚本误判为标题 */
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 1pt 0;
+    font-size: 10pt;
+    line-height: 1.4;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 11pt; font-weight: bold; margin-top: 6pt; }
+ul.toc li.lvl2 { font-weight: bold; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -9480,7 +9537,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     // Mermaid 渲染
     if (typeof mermaid !== 'undefined') {
-        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            // 图内文字固定 15px。默认 16px 在 PDF 里正好等于 h4（12pt→16.0），
+            // 会让书签脚本把图里的节点文字误判成标题，导致大纲错位。
+            themeVariables: { fontSize: '15px' }
+        });
         mermaid.run();
     }
 });

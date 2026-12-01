@@ -5,52 +5,58 @@
     <title>YUV / YPbPr / YIQ / YCbCr 色彩家族与色度子采样（Chroma Subsampling）</title>
     <style>
 @page {
-    margin: 20mm 15mm 20mm 15mm;
+    margin: 20mm 18mm 20mm 18mm;
     size: A4;
 }
 * { box-sizing: border-box; }
 body {
-    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-    font-size: 11pt;
-    line-height: 1.7;
-    color: #333;
+    /* 正文用宋体五号（10.5pt），与常见中文排版一致 */
+    font-family: "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    color: #000;
     margin: 0;
     padding: 0;
+    text-align: justify;
+    orphans: 2;
+    widows: 2;
 }
 
 /* ── 标题 ── */
 h1 {
-    font-size: 36pt;
-    color: #1a1a2e;
+    font-size: 22pt;
+    font-weight: bold;
     text-align: center;
-    border-bottom: 3px solid #16213e;
-    padding-bottom: 12px;
-    margin: 0 0 20px 0;
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 8pt;
+    margin: 0 0 6pt 0;
+    page-break-after: avoid;
 }
 h2 {
-    font-size: 28pt;
-    color: #16213e;
-    border-bottom: 2px solid #0f3460;
-    padding-bottom: 8px;
-    margin: 30px 0 15px 0;
+    font-size: 16pt;
+    font-weight: bold;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
     page-break-before: always;
+    page-break-after: avoid;
 }
 h2:first-of-type { page-break-before: avoid; }
 h3 {
-    font-size: 24pt;
-    color: #0f3460;
-    margin: 25px 0 10px 0;
+    font-size: 14pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
     page-break-after: avoid;
 }
 h4 {
-    font-size: 20pt;
-    color: #1a1a2e;
-    margin: 20px 0 8px 0;
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 4pt 0;
     page-break-after: avoid;
 }
 
 /* ── 段落 ── */
-p { margin: 8px 0; text-align: justify; }
+p { margin: 0 0 6pt 0; text-align: justify; }
 
 /* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
    注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
@@ -59,38 +65,39 @@ p { margin: 8px 0; text-align: justify; }
    因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
 p.label > strong {
     display: block;
-    font-size: 13pt;
-    color: #0f3460;
-    margin-top: 12px;
-    margin-bottom: 4px;
+    font-weight: bold;
+    color: #000;
+    margin-top: 8pt;
+    margin-bottom: 2pt;
 }
 
 /* ── 列表 ── */
-ul, ol { margin: 8px 0; padding-left: 2em; }
-li { margin: 4px 0; }
+ul, ol { margin: 0 0 6pt 0; padding-left: 2em; }
+li { margin: 2pt 0; }
 
 /* ── 代码 ── */
 code {
     font-family: "Consolas", "Courier New", monospace;
-    font-size: 10pt;
-    background-color: #f0f0f0;
-    padding: 1px 4px;
-    border-radius: 3px;
+    font-size: 9.5pt;
+    background-color: #f2f2f2;
+    padding: 0 2px;
+    border-radius: 2px;
 }
 pre {
-    background-color: #f8f8f8;
-    border: 1px solid #e0e0e0;
-    border-radius: 4px;
-    padding: 12px;
-    overflow-x: auto;
-    page-break-inside: avoid;
-    margin: 12px 0;
+    background-color: #f7f7f7;
+    border: 0.5pt solid #ddd;
+    border-radius: 2px;
+    padding: 6pt 8pt;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: auto;
+    margin: 6pt 0;
 }
 pre code {
     background-color: transparent;
     padding: 0;
-    font-size: 9.5pt;
-    line-height: 1.5;
+    font-size: 9pt;
+    line-height: 1.45;
 }
 
 /* ── Mermaid 图 ── */
@@ -98,48 +105,59 @@ pre.mermaid, .mermaid {
     text-align: center;
     background-color: white;
     border: none;
-    padding: 10px 0;
+    padding: 6pt 0;
+    page-break-inside: avoid;
 }
-.mermaid svg { max-width: 100%; height: auto; }
+/* 限制高度，保证单张图能落在一页内，避免整块被推到下一页留下大片空白。
+   Mermaid 会给 <svg> 写内联 style="max-width:…px"，故需 !important 覆盖。 */
+.mermaid svg {
+    max-width: 100% !important;
+    max-height: 200mm !important;
+    height: auto !important;
+}
 
 /* ── 表格 ── */
 table {
     border-collapse: collapse;
     width: 100%;
-    margin: 15px 0;
-    font-size: 10pt;
-    page-break-inside: avoid;
+    margin: 6pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    page-break-inside: auto;   /* 允许跨页，否则长表整块被推到下一页 */
 }
-th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
-th { background-color: #e8e8e8; font-weight: bold; }
+thead { display: table-header-group; }  /* 跨页时每页重复表头 */
+tr { page-break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background-color: #eee; font-weight: bold; }
 tr:nth-child(even) { background-color: #fafafa; }
 
 /* ── 引用 ── */
 blockquote {
-    border-left: 4px solid #0f3460;
-    background-color: #f5f5fa;
-    padding: 10px 15px;
-    margin: 15px 0;
-    color: #555;
+    border-left: 2pt solid #999;
+    background-color: #f7f7f7;
+    padding: 6pt 10pt;
+    margin: 6pt 0;
+    color: #333;
+    page-break-inside: auto;
 }
+blockquote p { margin: 0 0 3pt 0; }
 
 /* ── 链接 / 分隔线 ── */
-a { color: #0f3460; text-decoration: none; }
-hr { border: none; border-top: 1px solid #ddd; margin: 20px 0; }
+a { color: #000; text-decoration: none; }
+hr { border: none; border-top: 0.5pt solid #ccc; margin: 10pt 0; }
 
 /* ── 打印优化 ── */
 h2, h3, h4 { page-break-after: avoid; }
-table, pre, blockquote { page-break-inside: avoid; }
 
 /* ── 目录页（--toc） ── */
 .doc-body { page-break-before: always; }
 .toc-page h2.toc-title {
-    font-size: 22pt;          /* 刻意避开 36/28/24/20，避免被书签脚本误判为标题 */
-    color: #16213e;
+    font-size: 17pt;          /* 刻意避开 22/16/14/12，避免被书签脚本误判为标题 */
+    font-weight: bold;
     text-align: center;
-    border-bottom: 2px solid #0f3460;
-    padding-bottom: 8px;
-    margin: 0 0 18px 0;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
     page-break-before: avoid;
     page-break-after: avoid;
 }
@@ -147,9 +165,9 @@ ul.toc { list-style: none; padding: 0; margin: 0; }
 ul.toc li {
     display: flex;
     align-items: baseline;
-    margin: 3px 0;
-    font-size: 10.5pt;
-    line-height: 1.5;
+    margin: 1pt 0;
+    font-size: 10pt;
+    line-height: 1.4;
 }
 ul.toc li .t { flex: 0 1 auto; }
 ul.toc li .dots {
@@ -164,24 +182,22 @@ ul.toc li .p {
     color: #444;
     font-variant-numeric: tabular-nums;
 }
-ul.toc li.lvl1 { font-size: 12pt; font-weight: bold; margin-top: 9px; color: #16213e; }
-ul.toc li.lvl2 { font-weight: bold; color: #0f3460; }
+ul.toc li.lvl1 { font-size: 11pt; font-weight: bold; margin-top: 6pt; }
+ul.toc li.lvl2 { font-weight: bold; }
 ul.toc li.lvl3 { padding-left: 1.1em; }
-ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9.5pt; color: #666; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9pt; color: #666; }
 ul.toc a { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
 <h1>YUV / YPbPr / YIQ / YCbCr 色彩家族与色度子采样（Chroma Subsampling）</h1>
 <blockquote>
-<p>本文回答三件事：</p>
-<ol>
-<li>YUV、YPbPr、YIQ、YCbCr 这四个"亮度-色差"色彩空间是什么关系、各自用在哪儿；</li>
-<li>4:4:4 / 4:2:2 / 4:2:0 / 4:1:1 四种采样是如何实现的（含绘制图）；</li>
-<li>带撇的 <strong>Y'</strong>（luma，伽马校正后的亮度信号）与不带撇的 <strong>Y</strong>（luminance，线性光亮度）有什么区别。</li>
-</ol>
+<p>本文回答三件事：
+1. YUV、YPbPr、YIQ、YCbCr 这四个"亮度-色差"色彩空间是什么关系、各自用在哪儿；
+2. 4:4:4 / 4:2:2 / 4:2:0 / 4:1:1 四种采样是如何实现的（含绘制图）；
+3. 带撇的 <strong>Y'</strong>（luma，伽马校正后的亮度信号）与不带撇的 <strong>Y</strong>（luminance，线性光亮度）有什么区别。</p>
 </blockquote>
-<hr>
+<hr />
 <h2>0. 总览：一张表分清四个成员</h2>
 <table>
 <thead>
@@ -236,18 +252,18 @@ ul.toc a { color: inherit; text-decoration: none; }
 <li>数字成员（YCbCr）：<strong>抽样丢弃色度样本</strong>，即 4:x:x 记法；</li>
 <li>模拟成员（YUV / YIQ / YPbPr）：<strong>限制色度带宽</strong>（低通滤波），不做网格抽样。</li>
 </ul>
-<hr>
+<hr />
 <h2>1. 四个成员是谁，关系如何</h2>
 <h3>1.1 血统关系</h3>
 <pre class="mermaid">graph LR
-    RGB[RGB] -->|线性加权| Y[Y 亮度 luminance]
-    RGB -->|伽马校正| RGP[R'G'B']
-    RGP -->|加权求和| YP[Y' 亮度信号 luma]
-    RGP -->|色差| BY[B'-Y' 及 R'-Y']
-    BY -->|标度 S=0.492/0.877| UV[YUV: U V]
-    BY -->|旋转 33°| IQ[YIQ: I Q]
-    BY -->|标度 ±0.5/±0.5| PBP[YPbPr: Pb Pr]
-    BY -->|标度+量化+偏移128| CBCR[YCbCr: Cb Cr]
+    RGB[RGB] --&gt;|线性加权| Y[Y 亮度 luminance]
+    RGB --&gt;|伽马校正| RGP[R'G'B']
+    RGP --&gt;|加权求和| YP[Y' 亮度信号 luma]
+    RGP --&gt;|色差| BY[B'-Y' 及 R'-Y']
+    BY --&gt;|标度 S=0.492/0.877| UV[YUV: U V]
+    BY --&gt;|旋转 33°| IQ[YIQ: I Q]
+    BY --&gt;|标度 ±0.5/±0.5| PBP[YPbPr: Pb Pr]
+    BY --&gt;|标度+量化+偏移128| CBCR[YCbCr: Cb Cr]
 </pre>
 <ul>
 <li><strong>YUV</strong>：PAL 体系，U、V 是 (B'−Y')、(R'−Y') 按系数缩放，保证色差信号幅度落在 ±0.5 内，便于调制到色度副载波上。</li>
@@ -293,7 +309,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 <blockquote>
 <p>同一份 YCbCr 码流，如果解码矩阵（601 vs 709）选错，颜色会明显偏色——这是播放器常见的"颜色发灰/发绿"问题根源。</p>
 </blockquote>
-<hr>
+<hr />
 <h2>2. Y' 与 Y：亮度信号 vs 亮度</h2>
 <h3>2.1 定义</h3>
 <table>
@@ -336,7 +352,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 <blockquote>
 <p>漏写撇号是行业常态：绝大多数资料里的 "YUV"、"Y 分量" 实际指的是 Y'。严格书写应写 <code>Y'CbCr</code>、<code>Y'PbPr</code>。</p>
 </blockquote>
-<hr>
+<hr />
 <h2>3. 采样记号 J:a:b 的含义</h2>
 <p>以 <strong>4:2:2</strong> 为例，三个数字的含义：</p>
 <table>
@@ -364,7 +380,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 <blockquote>
 <p>4:2:0 即 <code>(4,2,0)</code>：第一行每 4 个 Y' 有 2 个色度样本，第二行 0 个 → 色度在垂直方向隔行采样，相当于 2×2 像素块共享 1 组色度。</p>
 </blockquote>
-<hr>
+<hr />
 <h2>4. 四种采样的绘制图</h2>
 <p>约定：<code>●</code> = 有采样样本，<code>·</code> = 无样本。以 4×4 亮度像素块为例，分别画 Y' / Cb / Cr 三个平面：</p>
 <pre><code>● = 该位置有采样样本    · = 该位置无样本
@@ -488,15 +504,15 @@ ul.toc a { color: inherit; text-decoration: none; }
 </tr>
 </tbody>
 </table>
-<hr>
+<hr />
 <h2>5. 采样的实际流程</h2>
 <pre class="mermaid">graph LR
-    A[RGB] -->|色彩矩阵变换| B[YCbCr 4:4:4 全分辨率]
-    B -->|色度低通预滤波 + 抽稀| C1[4:2:0 / 4:2:2 / 4:1:1]
-    C1 -->|编码压缩| D[码流]
-    D -->|解码| E1[低分辨率色度平面]
-    E1 -->|插值上采样 恢复全分辨率| E2[YCbCr 4:4:4]
-    E2 -->|逆色彩矩阵| F[RGB 显示]
+    A[RGB] --&gt;|色彩矩阵变换| B[YCbCr 4:4:4 全分辨率]
+    B --&gt;|色度低通预滤波 + 抽稀| C1[4:2:0 / 4:2:2 / 4:1:1]
+    C1 --&gt;|编码压缩| D[码流]
+    D --&gt;|解码| E1[低分辨率色度平面]
+    E1 --&gt;|插值上采样 恢复全分辨率| E2[YCbCr 4:4:4]
+    E2 --&gt;|逆色彩矩阵| F[RGB 显示]
 </pre>
 <ol>
 <li><strong>转换</strong>：RGB → Y'CbCr 4:4:4（三平面全分辨率）；</li>
@@ -506,7 +522,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 <li><strong>恢复</strong>：解码端把低分辨率色度插值（常见双线性）回全分辨率，再逆矩阵回 RGB；</li>
 <li>因色差细节缺失全靠人眼"脑补"，观感几乎无损。</li>
 </ol>
-<hr>
+<hr />
 <h2>6. 是不是所有成员都有这四种比例？（用户常问）</h2>
 <p class="label"><strong>结论：这套 4:x:x 记法是"数字网格抽样"概念，严格讲只适用于数字 YCbCr；模拟成员不做网格抽样。</strong></p>
 <table>
@@ -546,7 +562,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 <li>模拟系统通过<strong>低通滤波限制色度带宽</strong>达到类似效果（说人话：数字是"抽样掉点"，模拟是"模糊掉高频"）；</li>
 <li>所以"三种比例"（实际是四种：4:4:4 / 4:2:2 / 4:2:0 / 4:1:1）在 YCbCr 数字世界里是标准配置，模拟世界里只有"等效概念"。</li>
 </ul>
-<hr>
+<hr />
 <h2>7. 典型应用场景</h2>
 <table>
 <thead>
@@ -574,7 +590,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 </tr>
 </tbody>
 </table>
-<hr>
+<hr />
 <h2>8. 易混点清单</h2>
 <ul>
 <li><strong>YUV vs YCbCr</strong>：YUV 严格指模拟（PAL），YCbCr 指数字；日常混用无妨，写文档时建议区分；</li>
@@ -584,7 +600,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 <li><strong>矩阵选错</strong>：601 视频当 709 解会整体偏色；</li>
 <li><strong>带 Alpha 的变体</strong>：ProRes 4444 实际是 <strong>4:4:4:4</strong>（Y、Cb、Cr、A 四平面全采样）；还有 4:2:2:4、4:4:0 等冷门记法。</li>
 </ul>
-<hr>
+<hr />
 <h2>9. 一句话总结</h2>
 <ul>
 <li><strong>家族</strong>：YUV（PAL 模拟）→ YIQ（NTSC 模拟）→ YPbPr（模拟分量）→ YCbCr（数字分量），一路从"调制色差"演化到"采样色差"；</li>
@@ -614,7 +630,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     // Mermaid 渲染
     if (typeof mermaid !== 'undefined') {
-        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            // 图内文字固定 15px。默认 16px 在 PDF 里正好等于 h4（12pt→16.0），
+            // 会让书签脚本把图里的节点文字误判成标题，导致大纲错位。
+            themeVariables: { fontSize: '15px' }
+        });
         mermaid.run();
     }
 });
