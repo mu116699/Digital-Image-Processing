@@ -6270,17 +6270,62 @@ $$</p>
 <hr />
 <h2>5. 标准层：XYZ 三刺激值</h2>
 <h3>5.1 定义</h3>
-<p>XYZ 是 CIE 提出的三刺激值空间：</p>
+<h4>5.1.1 连续形式：光谱函数与 XYZ 向量</h4>
+<p>在每个波长 $\lambda$ 处，CIE 标准观察者给出三个权重 $\bar{x}(\lambda),\bar{y}(\lambda),\bar{z}(\lambda)$。把它们排成一列，用光谱分布 $S(\lambda)$ 加权，再沿波长积分，就得到三刺激值向量：</p>
 <p>$$
-X = \int S(\lambda)\bar{x}(\lambda) d\lambda
+\boxed{\begin{bmatrix}X\\Y\\Z\end{bmatrix}
+=\int_{\Lambda} S(\lambda)
+\begin{bmatrix}\bar{x}(\lambda)\\\bar{y}(\lambda)\\\bar{z}(\lambda)\end{bmatrix}\,d\lambda}
 $$</p>
+<p>$\Lambda$ 是采用的波长区间，三行分别积分，沿用 3.3 节省略公共比例因子的约定。例如第二行是 $Y=\int_{\Lambda}S(\lambda)\bar{y}(\lambda)\,d\lambda$；对 CIE 1931 2° 标准观察者，$\bar{y}$ 就是明视觉视见函数 $V(\lambda)$。</p>
+<p><strong>函数内积。</strong> 记 $g$ 为任一条匹配函数。它对应的三刺激值分量就是内积 $\langle S,g\rangle$：</p>
 <p>$$
-Y = \int S(\lambda)\bar{y}(\lambda) d\lambda
+\langle f,g\rangle=\int_{\Lambda} f(\lambda)\,g^*(\lambda)\,d\lambda .
 $$</p>
+<p>星号上标表示复共轭；光谱和匹配函数都是实函数，所以在 XYZ 公式里不必写共轭。匹配函数上的横线是 CIE 的命名，不是取共轭的运算。</p>
+<p><strong>互相关与卷积。</strong> 为了讨论平移，把区间外的函数值取为零。设 $\tau$ 为波长位移（nm），两种运算的差别在第二个函数的自变量：</p>
 <p>$$
-Z = \int S(\lambda)\bar{z}(\lambda) d\lambda
+R_{fg}(\tau)=\int_{\mathbb R} f(\lambda)\,g^*(\lambda-\tau)\,d\lambda,\qquad
+(f*g)(\tau)=\int_{\mathbb R} f(\lambda)\,g(\tau-\lambda)\,d\lambda .
 $$</p>
-<p>（逐项含义与 3.3 节相同；采样求和的写法见 3.3.1；$Y$ 的权重 $\bar{y}$ 即视见函数。）</p>
+<p>互相关把模板平移后做内积，因而 $R_{Sg}(0)=\langle S,g\rangle$：计算 XYZ 时，光谱与匹配函数按<strong>同一波长</strong>对齐。卷积则先翻转模板再平移。令 $\tilde g(\lambda)=g^*(-\lambda)$，才有 $R_{fg}=f*\tilde g$；一般不能把 XYZ 分量写成 $(S*g)(0)$。</p>
+<p><strong>傅里叶变换与卷积定理。</strong> 取 $F(\nu)=\int_{\mathbb R}f(\lambda)e^{-2\pi i\nu\lambda}\,d\lambda$，并记 $G$ 为 $g$ 的同样变换。这里 $i$ 是虚数单位，$\nu$ 的单位是周/nm，表示曲线沿波长轴起伏的快慢，不是光的振荡频率。按这个约定：</p>
+<p>$$
+\mathcal F\{f*g\}=FG,\qquad
+\mathcal F\{R_{fg}\}=FG^*,\qquad
+\langle f,g\rangle=\int_{\mathbb R}F(\nu)G^*(\nu)\,d\nu .
+$$</p>
+<p>第一式是卷积定理；第二式的共轭来自相关模板的翻转共轭。对第二式作逆变换并取 $\tau=0$，就得到第三式（Parseval 内积恒等式）。它说明同一个内积也可以在频域表示，并没有改变 XYZ 的定义。</p>
+<h4>5.1.2 离散形式：光谱样本、矩阵与 DFT</h4>
+<p><strong>XYZ 矩阵与向量内积。</strong> 在 $N$ 个等间隔波长 $\lambda_n=\lambda_0+n\Delta\lambda$ 上取样，$n=0,\ldots,N-1$。把样本 $s_n=S(\lambda_n)$ 排成列向量 $\mathbf s$；把三个匹配函数的样本排成矩阵 $C$ 的三行。采用等权矩形求和时，XYZ 的数值估计为：</p>
+<p>$$
+\boxed{\mathbf t_{\mathrm d}=\Delta\lambda\,C\mathbf s},\qquad
+C=
+\begin{bmatrix}
+\bar{x}(\lambda_0)&amp;\cdots&amp;\bar{x}(\lambda_{N-1})\\
+\bar{y}(\lambda_0)&amp;\cdots&amp;\bar{y}(\lambda_{N-1})\\
+\bar{z}(\lambda_0)&amp;\cdots&amp;\bar{z}(\lambda_{N-1})
+\end{bmatrix}.
+$$</p>
+<p>$C$ 是 $3\times N$ 矩阵；输出 $\mathbf t_{\mathrm d}=(X_{\mathrm d},Y_{\mathrm d},Z_{\mathrm d})^T$ 有三个分量。每一行与 $\mathbf s$ 做一次点积，$\Delta\lambda$ 是每个样本代表的波长宽度。例如用 $\mathbf c_y$ 表示第二行的样本，则 $Y_{\mathrm d}=\Delta\lambda\,\langle\mathbf s,\mathbf c_y\rangle$，其中 $\langle\mathbf f,\mathbf g\rangle=\sum_n f_n g_n^*$。若各点的求积权重不同，就把统一的 $\Delta\lambda$ 换成各项自己的权重。</p>
+<p><strong>线性互相关与卷积。</strong> 设 $f_n,g_n$ 为两个有限序列，越界样本取零。用整数 $m$ 表示位移：</p>
+<p>$$
+r_{fg}[m]=\sum_n f_n g_{n-m}^*,\qquad
+(f*g)[m]=\sum_n f_n g_{m-n}.
+$$</p>
+<p>第一个和式在 $m=0$ 时是点积，因此 $Y_{\mathrm d}=\Delta\lambda\,r_{s c_y}[0]$；$X_{\mathrm d},Z_{\mathrm d}$ 只需换用相应的行。第二个和式是线性卷积。这里的 $[0]$ 指<strong>零位移</strong>，不一定是存储完整互相关结果的数组首项。</p>
+<p><strong>DFT 与离散卷积定理。</strong> 对长度为 $L$ 的序列，采用正变换不带系数、逆变换带 $1/L$ 的约定：</p>
+<p>$$
+F_k=\sum_{n=0}^{L-1}f_n e^{-2\pi i kn/L},\qquad
+f_n=\frac1L\sum_{k=0}^{L-1}F_k e^{2\pi i kn/L}.
+$$</p>
+<p>$n$ 是样本下标，$k$ 是频点下标，$G_k$ 表示 $g_n$ 的 DFT。若把下标按 $L$ 取模，得到循环卷积 $f\circledast g$ 和循环互相关 $r^{\mathrm{circ}}_{fg}$；它们满足：</p>
+<p>$$
+\mathrm{DFT}(f\circledast g)_k=F_kG_k,\qquad
+\mathrm{DFT}(r^{\mathrm{circ}}_{fg})_k=F_kG_k^*,\qquad
+\sum_{n=0}^{L-1} f_n g_n^*=\frac1L\sum_{k=0}^{L-1}F_kG_k^* .
+$$</p>
+<p>前两式分别是离散卷积定理和相关定理，最后一式是离散 Parseval 恒等式。用 FFT 求长度分别为 $N,M$ 的两个序列的<strong>完整线性</strong>卷积或互相关时，应先将两者补零至同一长度 $L\ge N+M-1$，以免首尾重叠。若只要 XYZ，直接算三个点积即可，不必求所有位移，也不必做 FFT。</p>
 <h3>5.2 物理含义</h3>
 <ul>
 <li>它是“视觉刺激量”的标准化描述</li>
@@ -6854,7 +6899,37 @@ $$</p>
 <li>工程取舍包括效率、成本和寿命；色转换会有能量损失，激光还可能有散斑。</li>
 <li>若显示器白点被校准到与 D65 具有相同 XYZ，其白光一般与 D65 光谱不同，是相对于指定标准观察者的<strong>同色异谱</strong>。观察者差异可能使匹配改变；环境光也可能通过屏幕反射和视觉适应影响观感，但不是说环境一变就会改变原有光谱。</li>
 </ul>
-<h4>5.5.5 为什么窄带发光体能扩大色域</h4>
+<h4>5.5.5 窄带与宽带：显示器色域和计算机视觉中的两种用法</h4>
+<p>“窄带 / 宽带”说的是某个<strong>光谱函数分布在波长轴上有多宽</strong>，不是光的能量大小、颜色深浅或通道数量。工程上常用半高全宽（FWHM）描述谱线宽度；如果光谱有多个峰，还要看各峰和整个响应曲线，不能只靠一个宽度数字。窄到什么程度没有适用于所有任务的统一分界，关键是带宽相对于可见光范围、材料反射谱和光源变化有多小。</p>
+<p>本节讨论两个容易混淆的“窄带”：</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>窄带的是哪个光谱函数</th>
+<th>窄带意味着什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>显示器原色</td>
+<td>原色发出的 SPD $S_i(\lambda)$</td>
+<td>红、绿、蓝原色的能量集中在各自较窄的波长范围</td>
+</tr>
+<tr>
+<td>相机通道</td>
+<td>传感器的光谱敏感度 $\sigma_k(\lambda)$</td>
+<td>第 $k$ 个通道主要响应较窄的一段波长</td>
+</tr>
+<tr>
+<td>窄带照明</td>
+<td>照到场景上的光谱 $S(\lambda)$</td>
+<td>场景主要被一个较窄波段的光照亮</td>
+</tr>
+</tbody>
+</table>
+<p>这三者不是一回事。尤其要注意：下面关于去除阴影的“窄带相机”假设，指的是<strong>每个相机感光通道的 $\sigma_k(\lambda)$ 窄</strong>，并不是要求显示器原色窄，也不是说拍摄光源必须窄带。</p>
+<p class="label"><strong>（1）为什么窄带显示器原色通常能扩大色域</strong></p>
 <p>光谱中各波长对色度的贡献是加权平均，但权重不只是 SPD。令 $T(\lambda)=\bar x(\lambda)+\bar y(\lambda)+\bar z(\lambda)$，且在 $T(\lambda)&gt;0$ 时令 $x_\lambda=\bar x(\lambda)/T(\lambda)$、$y_\lambda=\bar y(\lambda)/T(\lambda)$，则：</p>
 <p>$$
 (x,y)=
@@ -6866,7 +6941,97 @@ $$</p>
 <li>$(x_\lambda,y_\lambda)$：波长 $\lambda$ 的单色光在色度图上的位置。</li>
 <li>$S(\lambda)T(\lambda)$：该波长对色度平均的权重。</li>
 </ul>
-<p>因此，以合适波长为中心的窄带原色通常更靠近对应的谱色轨迹；宽带光是多个谱色点的平均，通常向内部移动，但不一定指向白点。三个原色都要选对波长，才能得到较大的三角形：<strong>色域面积与带宽、纯度不存在普遍的正比关系</strong>。</p>
+<p>因此，以合适波长为中心的窄带原色通常更靠近对应的谱色轨迹；宽带光是多个谱色点的平均，通常向内部移动，但不一定指向白点。三个原色都要选对波长，才能得到较大的三角形：<strong>色域面积与带宽、纯度不存在普遍的正比关系</strong>。窄带原色之所以有利，是色度更接近外侧的谱色边界，原色三角形可能随之变大；不是“越窄越好”，也不是只缩窄一个原色就必然扩大整个色域。</p>
+<p class="label"><strong>（2）计算机视觉里的“窄带相机”是什么意思</strong></p>
+<p>相机一个通道的数值不是某一个波长的反射率，而是光源、表面和传感器敏感度沿波长相乘后再积分。以漫反射、线性且未饱和的相机为例：</p>
+<p>$$
+p_k(\mathbf{x}) =
+g\int_\Lambda
+\sigma_k(\lambda)\,\rho_{\mathbf{x}}(\lambda)\,S_{\mathbf{x}}(\lambda)\,d\lambda
++ b_k
+$$</p>
+<ul>
+<li>$\mathbf{x}$：场景中的一个表面点及其成像像素；$k$：相机的一个感光通道。</li>
+<li>$p_k(\mathbf{x})$：相机在该通道记录的线性响应；使用前需扣除黑电平 $b_k$。</li>
+<li>$g$：曝光与电子增益等共同缩放；比较两次拍摄时需保持稳定，或先行校正。</li>
+<li>$\sigma_k(\lambda)$：第 $k$ 个通道的<strong>相机光谱敏感度</strong>，综合镜头/滤色片与传感器的波长响应。它不同于 CIE 的 $\bar x,\bar y,\bar z$ 颜色匹配函数。</li>
+<li>$\rho_{\mathbf{x}}(\lambda)$：表面反射率；此模型忽略镜面高光，并把表面几何和光照因素并入 $S_{\mathbf{x}}(\lambda)$。</li>
+<li>$S_{\mathbf{x}}(\lambda)$：照到该表面点上的光谱辐照度，可能因阴影、天空光和间接光而改变；$\Lambda$ 是相关波长范围。</li>
+</ul>
+<p>普通彩色相机的 R、G、B 敏感曲线通常是<strong>宽带且互相重叠</strong>的。某通道会收集一整段波长的信息，再把它们压成一个数字。所谓该通道“窄带”，是指 $\sigma_k(\lambda)$ 集中在中心波长 $\lambda_k$ 附近、有效带宽 $\Delta\lambda_k$ 较小，且在这个带宽内 $\rho$ 和 $S$ 变化不剧烈。此时积分可近似为：</p>
+<p>$$
+p_k(\mathbf{x})-b_k
+\approx g\,c_k\,\rho_{\mathbf{x}}(\lambda_k)\,S_{\mathbf{x}}(\lambda_k),
+\qquad
+c_k=\int_\Lambda \sigma_k(\lambda)\,d\lambda
+$$</p>
+<ul>
+<li>$\lambda_k$：第 $k$ 个通道的代表波长。</li>
+<li>$\Delta\lambda_k$：该通道实际接收的波长范围；窄带近似要求在这段范围里反射率和照明光谱变化不大。</li>
+<li>$c_k$：该通道敏感度曲线的总权重；窄带近似把曲线覆盖的小范围内的光谱量视作在 $\lambda_k$ 处近似不变。</li>
+</ul>
+<p>所以“窄带”不是把像素值当作某个波长的真实能量，也不是相机只有一个通道；它是把一个<strong>宽度较小的加权积分近似成在代表波长处取样</strong>。带宽不够窄、反射谱有尖峰、滤光片漏光或通道交叠时，这个近似会有误差。</p>
+<p class="label"><strong>（3）为什么窄带通道能帮助去除阴影</strong></p>
+<p>在同一块漫反射表面上，分别考虑受光时的光谱 $S_{\mathrm{lit}}$ 和阴影中的光谱 $S_{\mathrm{shadow}}$。先假设两次比较的是<strong>同一表面材料</strong>，相机设置相同，并已扣除黑电平。对第 $k$ 个相机通道，阴影和受光响应的比值是：</p>
+<p>$$
+r_k(\mathbf{x}) =
+\frac{p_{\mathrm{shadow},k}(\mathbf{x})-b_k}
+     {p_{\mathrm{lit},k}(\mathbf{x})-b_k}
+=
+\frac{\int_\Lambda \sigma_k(\lambda)\rho_{\mathbf{x}}(\lambda)
+S_{\mathrm{shadow}}(\lambda)\,d\lambda}
+     {\int_\Lambda \sigma_k(\lambda)\rho_{\mathbf{x}}(\lambda)
+S_{\mathrm{lit}}(\lambda)\,d\lambda}
+$$</p>
+<ul>
+<li>$r_k(\mathbf{x})$：该表面在第 $k$ 个通道中的阴影 / 受光响应比；分母不能为零或接近噪声底。</li>
+<li>两次成像中相同的增益 $g$ 在比值里抵消；表面反射率 $\rho_{\mathbf{x}}(\lambda)$ 留在积分中。</li>
+<li>$S_{\mathrm{lit}}$ 和 $S_{\mathrm{shadow}}$ 分别是受光区和阴影区的照明光谱；它们不一定只差一个常数。</li>
+</ul>
+<p><strong>宽带通道</strong>会把一段波长混在一起。若遮挡使照明光谱形状也发生变化，例如直射日光与偏蓝的天空光、间接光之间有差异，那么上式的比值还依赖表面反射谱 $\rho_{\mathbf{x}}(\lambda)$。同一种光照变化落在红色表面和蓝色表面上，算出的通道比值可能不同；算法容易把材质变化误判成阴影，或把阴影色偏当作物体本色。</p>
+<p>若相机通道是窄带的，积分可近似为在 $\lambda_k$ 处取样，表面反射率便近似抵消：</p>
+<p>$$
+r_k(\mathbf{x}) \approx
+\frac{S_{\mathrm{shadow}}(\lambda_k)}
+     {S_{\mathrm{lit}}(\lambda_k)}
+$$</p>
+<p>在 $\rho_{\mathbf{x}}(\lambda_k)&gt;0$、两次成像相机设置一致且通道信号足够高时，这个比值主要由照明决定，对表面材料的依赖小得多。同一照明变化因而能在不同漫反射表面上产生更一致的窄带通道比值，便于估计阴影带来的衰减或颜色变化，再做补偿。<strong>这就是计算机视觉模型中常把相机通道近似成窄带的原因：它把“表面反射率 × 照明”的宽光谱混合，近似拆成每个波长上的乘积。</strong></p>
+<p>但如果阴影只让光谱整体乘同一个衰减系数，即 $S_{\mathrm{shadow}}(\lambda)=\alpha S_{\mathrm{lit}}(\lambda)$，那么无论相机通道宽或窄，都有 $r_k=\alpha$。此时普通线性相机的各通道同比例变暗，色度不变，<strong>无需窄带假设</strong>。窄带假设主要帮助处理阴影区与受光区光谱不同、使阴影不再是“单纯灰色缩放”的情况。</p>
+<p>另外，单张照片并不会自动提供同一个表面点在受光与阴影下的两份观测；实际算法仍需依靠相邻区域、重复材质、边界/光照模型或其他先验估计阴影比值。窄带敏感度让模型更容易成立，但不能单独完成阴影识别，也不能消除高光、间接光、多光源、饱和、黑电平误差和相机噪声的影响。</p>
+<p class="label"><strong>（4）怎样获得窄带响应，以及它的代价</strong></p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>做法</th>
+<th>适用性和限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>光学滤光片</td>
+<td>在镜头前加带通滤光片，并在多个波段分别拍摄</td>
+<td>可以得到真实窄带观测；若只有一片滤光片，通常只得到一个波段，多个波段需切换滤片或使用多光谱设备</td>
+</tr>
+<tr>
+<td>多光谱 / 高光谱相机</td>
+<td>直接采集多个较窄波段</td>
+<td>光谱区分能力强，但成本、数据量和标定复杂度较高，光子数也可能减少</td>
+</tr>
+<tr>
+<td>计算变换</td>
+<td>已知相机敏感度并有足够的光谱标定数据时，将传感器输出变换成更接近窄带通道的响应</td>
+<td>通常只是近似；普通 RGB 已把连续光谱积分成少数几个数，不能普遍无损地还原任意窄波段或完整光谱。变换还可能放大噪声</td>
+</tr>
+<tr>
+<td>窄带假设</td>
+<td>把普通通道近似为少数波长处的采样，并容忍误差</td>
+<td>计算简单；当相机通道较宽、材料反射谱变化快或光照复杂时，结果可能偏差较大</td>
+</tr>
+</tbody>
+</table>
+<p>计算机视觉<strong>并非普遍都偏好窄带</strong>：窄带照明可用于受控检测、配合滤光片抑制环境光；窄带相机通道则适合光谱建模、材质区分和阴影分析。两者各有用途，不能混作一个假设。普通 RGB 宽带通道收光多、信噪比高、成本低，在大量自然图像任务中更实用；窄带采集则以光量、设备、标定和光谱信息覆盖范围为代价换取更干净的波长区分。</p>
+<p>最后，阴影公式必须作用在线性传感器响应上：伽马 / sRGB 编码、局部色调映射、非线性去噪，以及两次拍摄间变化的自动白平衡，都会破坏简单比例关系。固定的线性白平衡增益可并入通道系数，并在同一通道的比值中抵消；但白平衡通常<strong>不会把宽带相机敏感曲线变成窄带</strong>。标准 RGB 矩阵也不能凭空恢复已经积分丢失的波长信息。</p>
 <h4>5.5.6 色域之外：负 RGB 与色域映射</h4>
 <p>给定一个颜色 $(X,Y,Z)$，代入 $\mathbf{M}^{-1}$：</p>
 <ul>
@@ -7018,7 +7183,7 @@ $$</p>
 <li><strong>观看条件</strong>：ISO 3664 规定的环境光（亮度与色温都有要求）</li>
 </ul>
 <h4>6.2.2 数学关键：线性化</h4>
-<p>sRGB 文件里存的数值是<strong>编码值</strong> $C_{sRGB}$，展示或做计算时先要还原成<strong>线性光</strong> $C_{linear}$。这段非线性曲线叫 <strong>sRGB 传递函数</strong>（解码方向叫 EOTF，编码方向叫 OETF）。公式里 $C$ 用 0–1 的归一化值，8 位时先除以 255：</p>
+<p>sRGB 文件里存的数值是<strong>编码值</strong> $C_{sRGB}$，展示或做计算时先要还原成<strong>线性光</strong> $C_{linear}$。这对反向函数统称 <strong>sRGB 传递函数</strong>：线性光到码值是编码，码值到线性光是解码。资料中常把两方向简称 OETF / EOTF；严格视频系统还会区分相机 OETF、显示 EOTF 和系统 OOTF，不能把所有“gamma”都当成同一条设备曲线。公式里 $C$ 用 0–1 的归一化值，8 位时先除以 255：</p>
 <p>$$
 C_{linear} =
 \begin{cases}
@@ -7045,20 +7210,184 @@ $$</p>
 <li>$0.0031308$：编码方向的线性段分界点，正好等于 $0.04045$ 经解码得到的值</li>
 <li>$1/2.4$：解码指数的倒数，把线性光压回编码值</li>
 </ul>
-<h4>6.2.3 名义指数 2.4 与“常用的 2.2”是什么关系</h4>
-<p>很多教材和软件写 “sRGB ≈ gamma 2.2”，实际曲线是 <strong>名义 2.4 的幂律 + 暗端一小段线性</strong>。两者叠加后，整条曲线在感觉上更接近 <strong>2.2</strong>：</p>
+<h4>6.2.3 名义指数 2.4、“常用的 2.2”与实际显示链路</h4>
+<p>很多教材和软件把 sRGB 简写成 “gamma 2.2”，但 sRGB <strong>不是</strong>单一的 $C^{1/2.2}$ 或 $C^{2.2}$ 幂函数。解码公式亮端写有指数 $2.4$，同时还有 $+0.055$、除以 $1.055$ 和暗端线性段；这些部分共同构成整条曲线。</p>
 <ul>
-<li>亮端一段是 2.4 次幂，比 2.2 更陡；</li>
-<li>暗端一段斜率 12.92，比 2.2 幂律在 0 附近的斜率更陡（2.2 次幂在原点斜率是 0，会让暗部量化变严重）；</li>
-<li>两者合起来，整体效果接近 2.2 的“平均”</li>
+<li><strong>2.4</strong> 是 sRGB 亮端幂律段里的名义指数，不代表整条 sRGB 曲线就是 $C^{2.4}$。</li>
+<li><strong>2.2</strong> 是对中间调和常见 SDR 显示响应的简便近似，不是 sRGB 的精确定义。</li>
+<li>例如线性值 $0.18$ 经 sRGB 编码约为 $0.461$，用纯 $1/2.2$ 次幂约为 $0.459$；而编码值 $0.5$ 经 sRGB 解码约为 $0.214$，用纯 $2.2$ 次幂约为 $0.218$。中间调很接近，但暗端不能互相替代。</li>
+<li>暗端线性段的编码斜率是 $12.92$。纯 $C^{1/2.2}$ 编码在零点附近斜率趋于无穷；sRGB 用线性段避免这个奇异斜率。要注意斜率方向：编码和解码互为反向关系，不能因为解码幂函数在零点斜率为零，就断言暗部量化一定更差。</li>
 </ul>
-<p>所以“gamma 2.2”是工程上的<strong>近似口诀</strong>，精确计算（色彩管理、HDR、物理渲染）必须用上面的分段公式。另外，“gamma 2.2”本身没有严格定义：有的软件按 $\text{编码} = \text{线性}^{1/2.2}$、有的按 $\text{线性} = \text{编码}^{2.2}$，两者差一个指数，暗部差别明显。</p>
-<p>“gamma”这个名字是历史遗留：早期 CRT 显示器的电子束—发光关系恰好近似幂函数，$L \approx k\,V^{\gamma}$（$\gamma$ 约 2.2–2.5），数字显示沿用了这条曲线来兼容旧内容。</p>
+<p>因此，“gamma 2.2”必须说明方向：它可能指<strong>线性光编码</strong> $C' = C^{1/2.2}$，也可能指<strong>解码</strong> $C = (C')^{2.2}$。严格处理 sRGB 像素时，用 6.2.2 的分段公式；不能用“看到 2.4 就统一乘方”替代。</p>
+<p class="label"><strong>先区分：文件编码和显示器响应不是同一个步骤</strong></p>
+<p>对常见的 SDR sRGB 图片，非线性编码<strong>已经写进文件中的通道数值</strong>。它通常在相机 ISP 输出、绘图软件导出或图像转换时完成，不是每次把文件打开时才临时“给图片加 gamma”。显示器收到的则是经过图像软件、操作系统和显卡处理后的<strong>设备信号</strong>；显示器再按自身的电光转换响应（EOTF）把信号变成实际光。</p>
+<p>$$
+\text{线性光} \xrightarrow{\text{编码函数 }E} \text{文件编码值}
+\xrightarrow{\text{解码 / 色彩管理}} \text{目标显示信号}
+\xrightarrow{\text{显示器 EOTF}} \text{屏幕发出的光}
+$$</p>
+<ul>
+<li>$E$：把线性光映射为文件编码值的函数；对 sRGB 图片就是 6.2.2 的 sRGB 编码函数。</li>
+<li><strong>文件编码值</strong>：例如 JPEG / PNG 中的 8 位 RGB 数值，常见的是非线性 sRGB 值，而不是线性光强。</li>
+<li><strong>显示器 EOTF</strong>：设备输入码值到屏幕实际光输出的响应；不是写进图片里的同一个标志位。</li>
+</ul>
+<p>一个简单例子：</p>
+<table>
+<thead>
+<tr>
+<th>数值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>线性光 $0.5$</td>
+<td>目标是最大白光的一半（相对强度）</td>
+</tr>
+<tr>
+<td>sRGB 编码约 $0.735$（8 位约 187）</td>
+<td>用来在 sRGB 文件 / 信号中表示上面的线性光</td>
+</tr>
+<tr>
+<td>sRGB 编码 $0.5$（8 位约 128）</td>
+<td>解码后线性光约为 $0.214$，不是 $0.5$</td>
+</tr>
+</tbody>
+</table>
+<p>如果把线性值未经编码就交给一个期待 sRGB 码值的显示链路，设备会再次按其 EOTF 解读，结果通常偏暗；若已编码的值又被重复编码一次，则通常偏亮。<strong>文件里的 sRGB 数值不是光本身；正确的解码和输出转换让它最终变成目标光。</strong></p>
+<p class="label"><strong>文件有没有标出“这是线性 RGB”？</strong></p>
+<p>没有适用于所有图像格式的通用 <code>is_linear</code> 标志位。文件可以用颜色配置文件或格式专属字段说明色域和传递函数，也可能完全没有标记；缺少标记时，软件常按格式或使用场景做默认假设。常见情况如下：</p>
+<table>
+<thead>
+<tr>
+<th>格式 / 来源</th>
+<th>可能提供的线索</th>
+<th>需要注意</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PNG</td>
+<td><code>sRGB</code>、<code>iCCP</code>，或 <code>gAMA</code> 与 <code>cHRM</code> 等色彩信息块</td>
+<td>这些信息可能缺失；不能只看像素值或位深判断是否线性</td>
+</tr>
+<tr>
+<td>JPEG</td>
+<td>可嵌入 ICC 配置文件；EXIF 有时标明 sRGB</td>
+<td>很多网页 JPEG 没有完整配置文件，阅读器通常按 sRGB 约定处理；JPEG 文件内部常用 YCbCr 编码，解码成 BGR 并不等于线性化</td>
+</tr>
+<tr>
+<td>相机 RAW</td>
+<td>传感器马赛克值通常近似正比于曝光，需黑电平校正和后续处理</td>
+<td>它不是已完成白平衡、色域转换和显示编码的普通 RGB 图片</td>
+</tr>
+<tr>
+<td>OpenEXR / 科学图像</td>
+<td>工作流常采用线性浮点值</td>
+<td>这是常见约定，不是“浮点数必为线性”的保证；需核对生成软件和元数据</td>
+</tr>
+<tr>
+<td>视频</td>
+<td>可能在流元数据中标记 BT.709、PQ、HLG 等传递特性</td>
+<td>HDR 的 PQ / HLG 不能按 sRGB gamma 2.2 解码</td>
+</tr>
+</tbody>
+</table>
+<p>ICC 配置文件可以描述原色、白点和每个通道的传递曲线（TRC）。不过，“P3”只说明原色 / 色域，不自动说明传递函数：Display P3 常与 sRGB 传递函数配合，而 DCI-P3 的影院链路使用不同的伽马约定。<strong>色域、传递函数和数据是否线性是三件相关但不等价的事。</strong></p>
+<p>当元数据缺失或相互矛盾时，仅凭 RGB 数值分布无法可靠推断它是线性还是非线性；需要查文件配置、生成软件、相机工作流或已知的项目约定。对于普通网页图片，常把未标记的 RGB 按 sRGB 解释，但这是一项约定 / 假设，不是对像素的检测结果。</p>
+<p class="label"><strong>OpenCV 能不能读到这个标志？</strong></p>
+<p><code>cv2.imread</code> 默认把像素读成 BGR 数组；对普通 8 位 JPEG / PNG，它通常返回文件中的<strong>非线性编码值</strong>，不会因为图片有 ICC profile 就自动做 ICC 转换，也不会自动逆 sRGB 曲线。<code>cv2.IMREAD_UNCHANGED</code> 主要影响通道和位深保留，<strong>不等于线性读取</strong>。</p>
+<p>较新的 OpenCV Python 绑定提供 <code>cv2.imreadWithMetadata</code>，可取回编解码器支持的元数据，例如 ICC、EXIF 或 XMP。它没有跨格式通用的 <code>is_linear</code> / <code>gamma_corrected</code> 布尔值；当前 OpenCV 4.12.0 绑定暴露的元数据类型是 EXIF、ICCP、XMP，没有单独的 PNG <code>gAMA</code> / <code>sRGB</code> 标志类型。读取 ICC 数据也只是取得配置文件，OpenCV 不会自动解析其 TRC 并转换像素：</p>
+<pre><code class="language-python">import cv2
+
+image, metadata_types, metadata = cv2.imreadWithMetadata(&quot;photo.jpg&quot;)
+if image is None:
+    raise OSError(&quot;无法读取图片&quot;)
+
+has_icc_profile = cv2.IMAGE_METADATA_ICCP in metadata_types
+</code></pre>
+<p><code>has_icc_profile</code> 只能说明接口返回了 ICC 元数据，不能单独回答 RGB 是否线性；还需用 ICC 色彩管理库解析该 profile 的 TRC。不同 OpenCV 版本和图像编解码器支持的元数据也可能不同。若需要检查 PNG 的 <code>gAMA</code> / <code>sRGB</code> 块，需用能读取这些块的 PNG 元数据工具；若信息不存在，就必须依据来源约定，而不是猜一个 gamma。</p>
+<p>若已知输入就是普通 sRGB，手动线性化后再做光学计算。以下示例假定输入为 8 位 sRGB；其它位深要用其实际满量程归一化：</p>
+<pre><code class="language-python">import cv2
+import numpy as np
+
+bgr8 = cv2.imread(&quot;photo.jpg&quot;, cv2.IMREAD_COLOR)
+if bgr8 is None:
+    raise OSError(&quot;无法读取图片&quot;)
+
+encoded_bgr = bgr8.astype(np.float32) / 255.0
+linear_bgr = np.where(
+    encoded_bgr &lt;= 0.04045,
+    encoded_bgr / 12.92,
+    ((encoded_bgr + 0.055) / 1.055) ** 2.4,
+)
+linear_rgb = linear_bgr[..., ::-1]
+M_sRGB = np.array([
+    [0.412391, 0.357584, 0.180481],
+    [0.212639, 0.715169, 0.072192],
+    [0.019331, 0.119195, 0.950532],
+], dtype=np.float32)
+xyz = linear_rgb @ M_sRGB.T
+</code></pre>
+<p>这里的逆 sRGB 函数是基于“输入确实为 sRGB”的前提，不是从数值中自动检测出来的。OpenCV 的矩阵型 <code>BGR2XYZ</code> 转换也不应被当成 ICC 色彩管理器：在当前 OpenCV 4.12.0 中，直接把 8 位灰值 128 转成 XYZ，$Y$ 仍约为 $128/255=0.502$；若该值实际是 sRGB 编码，其线性值应先解码到约 $0.214$。所以在需要物理 XYZ 时，应先按已知的源传递函数线性化，再乘对应的线性 RGB → XYZ 矩阵。</p>
+<p class="label"><strong>线性 RGB 能不能直接转 XYZ？可以，但先要保证它真的是线性 RGB</strong></p>
+<p>线性 sRGB 与 XYZ 之间是矩阵关系，不需要在矩阵中再塞一次 gamma。对于已编码的 sRGB 图片，正确顺序是：</p>
+<p>$$
+\mathrm{sRGB\ 编码值}
+\xrightarrow{\text{逆 sRGB 传递函数}}
+\mathrm{线性\ sRGB}
+\xrightarrow{\text{线性 sRGB}\to XYZ}
+XYZ
+$$</p>
+<p>若 $RGB$ 已经是线性光，确实可以直接使用 5.5.3 的矩阵得到 XYZ。反向显示时则依目标设备进行：</p>
+<p>$$
+XYZ
+\xrightarrow{\text{白点 / ICC 转换及色域映射}}
+\mathrm{目标设备线性 RGB}
+\xrightarrow{\text{目标编码函数}}
+\mathrm{显示设备码值}
+\xrightarrow{\text{设备 EOTF}}
+\mathrm{屏幕实际出光}
+$$</p>
+<p>若源与目标白点不同，还要做白点适应；若 XYZ 超出设备色域，还要先做色域映射。最后一步的码值究竟采用 sRGB、Display P3、PQ 还是设备专用曲线，由输出目标决定，而不是一律“再做一次 gamma 2.2”。</p>
+<p class="label"><strong>显示器自己的 gamma / EOTF 曲线是什么</strong></p>
+<p>把单个显示通道的输入码值记为 $V\in[0,1]$，屏幕的亮度输出可以粗略写成：</p>
+<p>$$
+L(V)=L_{\mathrm{black}}+
+\bigl(L_{\mathrm{white}}-L_{\mathrm{black}}\bigr)F_{\mathrm{dev}}(V),
+\qquad
+F_{\mathrm{dev}}(V)\approx V^{\gamma_{\mathrm{dev}}}
+$$</p>
+<ul>
+<li>$V$：送到显示设备的归一化通道码值，不一定等于图片文件中的原始码值。</li>
+<li>$L(V)$：该通道实际产生的亮度，单位通常为 $\mathrm{cd/m^2}$。</li>
+<li>$L_{\mathrm{black}}$、$L_{\mathrm{white}}$：设备黑位和白位亮度。</li>
+<li>$F_{\mathrm{dev}}$：设备实际的归一化电光响应；纯幂律只是简化近似。</li>
+<li>$\gamma_{\mathrm{dev}}$：用纯幂律拟合时的指数；常见 SDR 显示链路约为 2.2，参考观看条件和视频标准可能不同。</li>
+</ul>
+<p>在纯幂律的理想模型里，若 $l$ 是扣除黑位并归一化后的目标线性亮度，编码端用 $V=l^{1/\gamma_{\mathrm{dev}}}$，显示端再用 $F_{\mathrm{dev}}(V)=V^{\gamma_{\mathrm{dev}}}$，两者组合后得到 $l$。这就是“编码端和显示端互相补偿”的意思。实际 sRGB 使用 6.2.2 的分段曲线，显示器响应也不一定是纯幂律；色彩管理和校准负责把实际设备拉到目标，而不是让用户对图片随手做两次 gamma。</p>
+<p>真实显示器并非理想的 $V^\gamma$：黑位不为零，各通道曲线可能略有差异，低亮度可能有不同斜率；手机的局部调光、自动亮度、HDR 色调映射和“鲜艳”模式也会改动最终输出。因此专业显示流程会<strong>测量设备响应、校准设备并建立显示器 ICC profile</strong>：</p>
+<ul>
+<li><strong>校准（calibration）</strong>：用显示器设置或显卡 LUT 把设备调整到目标白点、亮度和传递曲线。</li>
+<li><strong>特性描述 / profile（characterization）</strong>：记录校准后设备的色域、白点和通道 TRC，供色彩管理软件转换。</li>
+<li><strong>色彩管理</strong>：应用读取源图的 ICC（或按约定假设 sRGB），把颜色转换到显示器 profile；转换可能经过 XYZ / ICC PCS，也可能由 LUT 实现。</li>
+</ul>
+<p>校准与 profile 不是同一个动作；profile 也不意味着每个应用都会使用它。色彩管理应用通常读取源 profile，并结合当前显示器 profile 输出；未进行色彩管理的应用可能直接把 sRGB 码值交给显示器，或假定显示器就是 sRGB。现代电脑和手机系统通常提供显示器校准 / 色彩管理链路，但具体到应用、外接显示器、HDR 与厂商显示模式，处理并不完全相同。</p>
+<p>可以把典型 SDR 查看过程概括为：</p>
+<pre class="mermaid">flowchart LR
+    FILE[&quot;文件 RGB 编码值&lt;br/&gt;例如 sRGB + 可选 ICC&quot;] --&gt; APP[&quot;图像软件&lt;br/&gt;读取 profile 或按约定假设&quot;]
+    APP --&gt; SRC[&quot;源传递函数解码&lt;br/&gt;得到线性值 / 工作空间&quot;]
+    SRC --&gt; CMM[&quot;色彩管理&lt;br/&gt;源色域 → 显示器色域&quot;]
+    CMM --&gt; OUT[&quot;输出码值 / 校准 LUT&quot;]
+    OUT --&gt; EOTF[&quot;显示器 EOTF&lt;br/&gt;设备曲线&quot;]
+    EOTF --&gt; LIGHT[&quot;面板发出实际光&quot;]
+</pre>
+<p>这是解释原理的模型；真实软件可能把矩阵、曲线和 LUT 合并，也可能由操作系统合成器或显示器硬件完成其中几步。最终人眼接收到的是<strong>屏幕发出的物理光</strong>，不是“线性 RGB 数字”或“gamma 编码数字”。在普通图片软件中，文件通常以带传递函数的编码值保存；软件在需要时解码到工作空间，预览时再映射到显示器，导出时按目标 profile 编码并尽可能写入配置文件。模糊、合成和光照等物理运算宜在线性光上进行；观感类调色则可能在非线性或感知空间进行，具体取决于软件和操作。</p>
 <h4>6.2.4 物理解释</h4>
 <ul>
-<li>真实光输出不是线性的（显示器输出电压与发光强度之间是非线性关系；为保持兼容，信号端预先做了补偿）</li>
-<li>人眼也不是对亮度强度线性响应的（近似平方根/立方根的压缩）</li>
-<li>编码曲线把“线性光的大动态范围”压缩到 8 位里，<strong>暗部人眼更敏感，所以分到更多码值</strong>：这是编码曲线最实用的意义</li>
+<li>图片编码曲线与显示器 EOTF 是链路两端的不同函数：前者把线性光编码成码值，后者把设备码值变成实际出光；色彩管理负责在源与目标设备不一致时做转换。</li>
+<li>人眼对亮度的感受不是线性的，非线性编码也能更有效地分配有限的码值；但 sRGB 并不是简单按人眼主观敏感度推导出的唯一“感知曲线”。</li>
+<li>对 8 位图像而言，编码可以避免线性量化把大量码值浪费在过亮区域；暗部细节是否保留还受位深、噪声、压缩、显示黑位和编码曲线共同影响。</li>
 </ul>
 <h4>6.2.5 为什么这条曲线决定了很多图像处理的“坑”</h4>
 <table>
