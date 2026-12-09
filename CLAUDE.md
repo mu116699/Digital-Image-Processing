@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `<name>.html` —— 由 `md_to_pdf.py` 生成
 - `<name>.pdf` —— 由 `md_to_pdf.py` 生成，必须带书签
 
-三个文件**全部入库**（43 个 tracked 文件），所以改完 MD 后要重新生成 HTML/PDF 并一起提交。
+三个文件**全部入库**（51 个 tracked 文件），所以改完 MD 后要重新生成 HTML/PDF 并一起提交。
 
 ## 常用命令
 
@@ -44,7 +44,7 @@ python scripts/check_diagram_coverage.py
 
 ## 写作约定（从现有文档归纳）
 
-- 全文中文；标题层级用 `#` ~ `####`，`##` 常作「���录 / 正文大节 / 速查表 / 结论」。
+- 全文中文；标题层级用 `#` ~ `####`，`##` 常作「目录 / 正文大节 / 速查表 / 结论」。
 - 公式用 `$...$` / `$$...$$`（KaTeX）；**每个公式后的符号都要逐项解释**。
 - 结构图用 ```` ```mermaid ```` 代码块，PDF 中渲染为图。
 - 需要比较的关系优先用 Markdown 表格。

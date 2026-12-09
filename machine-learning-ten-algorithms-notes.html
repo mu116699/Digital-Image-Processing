@@ -2274,7 +2274,7 @@ $$</p>
 <ul>
 <li>判据：新样本离球心的距离 $\lVert\varphi(x)-a\rVert^2$ 超过 $R^2$ 则为异常。</li>
 </ul>
-<p><strong>（3）两者的关系</strong>：使用 RBF 核（且数据已中心化）时，
+<p><strong>（3）两者的关系</strong>：当核满足 $K(x,x)=\text{const}$（RBF 核即如此）时，
 <strong>One-Class SVM 与 SVDD 给出等价的解</strong>；差别主要在于参数化方式与几何解释。
 两者共同构成了<strong>无监督异常检测</strong>的经典基线（在深度自编码器出现之前是主力）。</p>
 <hr />
@@ -2486,7 +2486,7 @@ $$</p>
 <p>其中：</p>
 <ul>
 <li>$E_i = f(x_i) - y_i$：第 $i$ 个样本的<strong>预测误差</strong>（SMO 的启发式选择就基于 $\lvert E_i - E_j\rvert$ 最大）。</li>
-<li>$\eta$：目标函数沿该方向的<strong>二阶导（曲率）</strong>；$\eta &gt; 0$ 保证是极小值方向。</li>
+<li>$\eta$：按此定义 $\eta = 2K_{ij}-K_{ii}-K_{jj}$，对半正定核有 $\eta \le 0$。沿可行方向的<strong>曲率</strong>是 $K_{ii}+K_{jj}-2K_{ij}=-\eta \ge 0$，所以 $\eta \le 0$ 才对应极小值方向。若把 $\eta$ 定义为 $K_{ii}+K_{jj}-2K_{ij}$（正数），更新式中的符号要相应调整。</li>
 <li>$\alpha_j^{\text{new}}$：更新后的乘子，需<strong>裁剪</strong>到 $[L, H]$ 区间以保持盒约束：</li>
 </ul>
 <p>$$
@@ -2850,7 +2850,7 @@ $$</p>
 </tbody>
 </table>
 <p><strong>关键结论</strong>：基尼与熵<strong>曲线形状非常接近</strong>，但基尼<strong>无需对数运算</strong>，
-且对"类概率接近 0.5"的节点惩罚更平滑，因此工业实现（CART / LightGBM）普遍用基尼。</p>
+且对"类概率接近 0.5"的节点惩罚更平滑，因此 CART（以及 sklearn 决策树/随机森林的默认准则）用基尼；LightGBM/XGBoost 则用一阶/二阶梯度统计量决定分裂增益，与基尼无关。</p>
 <p class="label"><strong>（2）条件推断树（Conditional Inference Tree）</strong></p>
 <p>针对"<strong>特征选择偏差</strong>"（取值多的特征/连续特征总被优先选中）问题，
 用<strong>置换检验</strong>代替不纯度：</p>
@@ -3380,7 +3380,7 @@ $$</p>
 <p>其中：</p>
 <ul>
 <li>$\mathcal{N}(x)$：$x$ 的<strong>邻居集合</strong>（相似度超过阈值 $\theta$ 的点）。</li>
-<li>$f(\theta)$：与阈值相关的缩放指数（常取 $1+2f(\theta)$ 形式）。</li>
+<li>$f(\theta)$：与阈值相关的缩放指数，ROCK 原式取 $f(\theta)=(1-\theta)/(1+\theta)$。</li>
 <li>分母：<strong>防止大簇天然得分高</strong>（归一化）。</li>
 <li>含义：ROCK 不看“离得多近”，而看“<strong>共享多少邻居</strong>”——
   这是在<strong>类别型 / 购物篮数据</strong>上做层次聚类的关键发明。</li>
@@ -3474,7 +3474,7 @@ $$</p>
 <li>用 <strong>簇稳定性</strong>选最优层：</li>
 </ol>
 <p>$$
-\text{Stability}(C) = \sum_{x \in C} \Big( \frac{1}{\lambda_x^{\min}} - \frac{1}{\lambda^{\text{birth}}_C} \Big),
+\text{Stability}(C) = \sum_{x \in C} \Big( \lambda_x^{\min} - \lambda^{\text{birth}}_C \Big),
 \qquad \lambda = 1/d
 $$</p>
 <p>其中：</p>
@@ -3546,7 +3546,7 @@ $$</p>
 <ul>
 <li>$D = \text{diag}(d_i)$，$d_i = \sum_j W_{ij}$：<strong>度矩阵</strong>。</li>
 <li>$L$：<strong>未归一化拉普拉斯</strong>；$L_{\text{sym}}$：<strong>对称归一化拉普拉斯</strong>。</li>
-<li>两者最小特征值均为 0，对应的特征向量是常量向量（无用）；
+<li>两者最小特征值均为 0：$L$ 的零特征向量是常量向量 $\mathbf{1}$，$L_{\text{sym}}$ 的是 $D^{1/2}\mathbf{1}$（一般不是常量向量）；它们都不携带划分信息；
   取<strong>第二小的 $K$ 个特征向量</strong>（Ncut 用 $L_{\text{sym}}$ 的，RatioCut 用 $L$ 的）拼成 $N \times K$ 矩阵，
   把它当新特征跑 K-means 即得结果。</li>
 <li>含义：<strong>拉普拉斯特征向量 = 最优松弛割</strong>，这就是谱聚类能发现非线性形状簇的数学根源。</li>
@@ -3927,7 +3927,7 @@ $$</p>
   （若两子簇的 BIC 优于单簇则不分裂），从而<strong>自动确定 $K$</strong>。</li>
 </ul>
 <p class="label"><strong>（4）加速技巧：Elkan 三角形不等式</strong></p>
-<p>利用三角不等式 $d(x,c_k) \ge d(x,c_{k'}) - d(c_{k'},c_k) \ge \frac{1}{2}d(c_{k'},c_k)$
+<p>若已有上界 $d(x,c_{k'}) \le \frac{1}{2}d(c_{k'},c_k)$，则由三角不等式 $d(x,c_k) \ge d(x,c_{k'}) - d(c_{k'},c_k) \ge \frac{1}{2}d(c_{k'},c_k)$
 提前排除不可能获胜的中心，再加上<strong>上下界缓存</strong>，可把每次迭代的
 $O(NKD)$ 降到接近 $O(ND)$，加速 10~100 倍。</p>
 <h4>4.2.8 距离与形状变体</h4>
@@ -4868,7 +4868,7 @@ $$</p>
 <p>其中：</p>
 <ul>
 <li>$P$：<strong>转移矩阵</strong>，$P_{ij}$ 是从 $i$ 一步走到 $j$ 的概率。</li>
-<li>$\lambda_k, \psi_k$：$P$ 的<strong>特征值 / 左特征向量</strong>（排序后 $1 = \lambda_1 &gt; \lambda_2 \ge \cdots$）。</li>
+<li>$\lambda_k, \psi_k$：$P$ 的<strong>特征值 / 右特征向量</strong>（排序后 $1 = \lambda_1 &gt; \lambda_2 \ge \cdots$）。</li>
 <li>$t$：<strong>扩散时间</strong>（步数），控制观察的<strong>尺度</strong>——$t$ 小看局部，$t$ 大看全局。</li>
 <li>嵌入坐标：$\Psi_t(x) = \big( \lambda_1^t\psi_1(x), \lambda_2^t\psi_2(x), \dots \big)$。</li>
 <li>含义：提供<strong>多尺度</strong>的流形描述，对噪声鲁棒（$t$ 大时噪声被衰减），
@@ -5889,7 +5889,7 @@ $$</p>
 <p>选择一致性最高的若干个特征作为 $s_1, s_2, \dots$（<strong>替代分裂序列</strong>）。含义：</p>
 <ul>
 <li>预测时若 $a$ 缺失，就用 $s_1$ 判断；$s_1$ 也缺失则用 $s_2$，以此类推；</li>
-<li>训练时缺失样本被<strong>按比例分派到两个子节点</strong>（不是随便丢）；</li>
+<li>预测与训练时缺失样本都按<strong>替代分裂序列</strong>定向（$s_1$ 缺失则用 $s_2$，以此类推）；按比例分派到两个子节点是 C4.5 的做法，不是 CART；</li>
 <li>两个附带诊断量：</li>
 <li><strong>替代分裂质量（Adjusted Agreement）</strong>：一个分裂在所有替代上的平均一致性；
     质量差说明该分裂不可靠，可用来<strong>筛掉可疑分裂</strong>。</li>
@@ -7479,7 +7479,7 @@ $$</p>
 <li>第二项是<strong>中心化</strong>（避免各类共同漂移）；</li>
 <li>系数 $(K-1)$：使多个弱学习器可<strong>直接相加而不需权重</strong>（类似 Gentle 的思路）；</li>
 <li>含义：<strong>SAMME.R 通常比 SAMME 收敛更快、精度更高</strong>，
-  是 scikit-learn <code>AdaBoostClassifier</code> 的<strong>默认算法</strong>（<code>algorithm='SAMME.R'</code>）。</li>
+  曾是 scikit-learn <code>AdaBoostClassifier</code> 的默认算法（<code>algorithm='SAMME.R'</code>）；SAMME.R 自 1.4 起弃用、1.6 起移除，当前版本默认且仅支持 SAMME。</li>
 </ul>
 <p class="label"><strong>（3）回归变体：AdaBoost.R2</strong></p>
 <p>每个样本的"错误"由<strong>相对误差</strong>定义：</p>
@@ -8197,8 +8197,8 @@ $$</p>
 <ul>
 <li><strong>闭项集</strong>：<strong>没有同样频繁的真超集</strong>；它保留了<strong>全部支持度信息</strong>，
   因为任何项集的支持度等于包含它的最小闭项集的支持度。</li>
-<li><strong>最大项集</strong>：<strong>没有更长的频繁超集</strong>；数量最少，但会丢失支持度信息
-  （只能从最大项集推回支持度）。</li>
+<li><strong>最大项集</strong>：<strong>没有更长的频繁超集</strong>；数量最少，但会丢失支持度信息，
+  只能推回“哪些项集是频繁的”，不能恢复各子集的支持度。保留完整支持度信息的是闭项集。</li>
 <li><strong>两者的关系</strong>：最大频繁项集 $\subset$ 闭频繁项集 $\subset$ 频繁项集。</li>
 <li>典型算法：<strong>Close、A-Close、CHARM、CLOSET、FP-Close</strong>（闭项集）；
   <strong>MaxMiner、DepthProject</strong>（最大项集）。</li>

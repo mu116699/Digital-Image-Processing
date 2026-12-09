@@ -277,7 +277,7 @@ $$
 
 #### 局部连接（Local Connectivity）
 
-每个输出只依赖输入的 $k \times k$ 邻域。参数量从全连接的 $O(H^2W^2)$ 降到 $O(k^2)$。
+每个输出只依赖输入的 $k \times k$ 邻域，单输出的连接数从全连接的 $O(HW)$ 降到 $O(k^2)$。注意：总参数量与图像尺寸无关还要靠下一节的权值共享；仅局部连接而不共享权重时，总参数仍为 $O(HWk^2)$。
 
 #### 权值共享（Weight Sharing）
 
@@ -368,7 +368,7 @@ $$
 且呈高斯分布（Luo et al. 2016）。
 
 **为什么重要**：感受野决定了网络能"看到"多大范围。
-分类需要大感受野（全局语义），分割需要小感受野（细节定位）。
+分类主要依赖大感受野（全局语义）；分割既要大感受野提供上下文，又要高分辨率做细节定位，因此常用空洞卷积/ASPP 在不降分辨率的前提下扩大感受野。
 
 **感受野逐层扩大**（3×3 卷积堆叠，步长 1）：
 
@@ -965,25 +965,24 @@ $$
 
 ### 4.3 BN 的梯度
 
-BN 反向传播涉及 batch 内所有样本，因为 $\mu$ 和 $\sigma$ 依赖整个 batch：
+BN 反向传播涉及该通道在 batch 内的所有元素，因为 $\mu_c$ 和 $\sigma_c$ 依赖它们：
 
 $$
-\frac{\partial \mathcal{L}}{\partial x_i} = \frac{\gamma}{\sqrt{\sigma^2+\epsilon}}\left(\frac{\partial \mathcal{L}}{\partial \hat{x}_i} - \frac{1}{N}\sum_j \frac{\partial \mathcal{L}}{\partial \hat{x}_j} - \frac{\hat{x}_i}{N}\sum_j \frac{\partial \mathcal{L}}{\partial \hat{x}_j}\hat{x}_j\right)
+\frac{\partial \mathcal{L}}{\partial x_i} = \frac{\gamma}{\sqrt{\sigma^2+\epsilon}}\left(\frac{\partial \mathcal{L}}{\partial \hat{x}_i} - \frac{1}{m}\sum_j \frac{\partial \mathcal{L}}{\partial \hat{x}_j} - \frac{\hat{x}_i}{m}\sum_j \frac{\partial \mathcal{L}}{\partial \hat{x}_j}\hat{x}_j\right)
 $$
 
 其中：
 
-- $x_i$：batch 内第 $i$ 个样本的输入激活。
+- $x_i$：第 $c$ 个通道上的第 $i$ 个元素。
 - $\hat{x}_i$：归一化后的值。
 - $\gamma$：可学习缩放参数。
 - $\sigma^2, \epsilon$：方差与防除零常数。
-- $N$：batch 大小。
+- $N$：batch 大小；$m=N\cdot H\cdot W$：该通道参与统计的元素数。
 - $\frac{\partial \mathcal{L}}{\partial \hat{x}_i}$：损失对归一化值的梯度。
-- 后两项 $\frac{1}{N}\sum_j\cdots$ 与 $\frac{\hat{x}_i}{N}\sum_j\cdots$：来自均值 $\mu$ 和方差 $\sigma^2$ 对 batch 内所有样本的依赖。
-- 含义：因为 $\mu,\sigma$ 依赖整个 batch，每个样本的梯度都耦合了 batch 内其他样本，这是 BN 不适合小 batch 和序列任务的根本原因。
+- 后两项 $\frac{1}{m}\sum_j\cdots$ 与 $\frac{\hat{x}_i}{m}\sum_j\cdots$：来自均值 $\mu_c$ 和方差 $\sigma_c^2$ 对 batch 内所有元素的依赖。
+- 含义：因为 $\mu,\sigma$ 依赖整个 batch，每个样本的梯度都耦合了 batch 内其他样本。但 BN 不适合小 batch 的主要原因是 batch 统计量对总体均值/方差的估计噪声变大，而非梯度耦合本身；序列任务还受变长序列与统计维度不匹配的影响。
 
-**盲区**：这是 BN 在推理时不能用 batch 统计的根本原因，也是它不适合
-小 batch 和序列任务的原因。
+**盲区**：推理时不能用当前 batch 统计量，否则输出会依赖同批其他样本、失去确定性；因此改用训练阶段累积的滑动平均。这与梯度耦合无关。
 
 ---
 
@@ -1072,7 +1071,7 @@ $$
 
 **优势**：
 
-- 参数更少：$3\times(3^2 C^2) = 27C^2$ vs $5^2C^2 = 25C^2$（近似）
+- 参数更少：2 个 $3\times3$（感受野 $5\times5$）为 $2\times(3^2C^2)=18C^2 < 5^2C^2=25C^2$；3 个 $3\times3$（感受野 $7\times7$）为 $27C^2 < 7^2C^2=49C^2$
 - 非线性更多：3 层 ReLU vs 1 层
 
 **盲区**：VGG 参数量巨大（1.38 亿），主要在全连接层。
@@ -1756,22 +1755,22 @@ $$
 **编码器块**：
 
 $$
-z = \text{LN}(x + \text{MultiHead}(x, x, x))
+z = x + \text{MultiHead}(\text{LN}(x), \text{LN}(x), \text{LN}(x))
 $$
 
 $$
-y = \text{LN}(z + \text{FFN}(z))
+y = z + \text{FFN}(\text{LN}(z))
 $$
 
 其中：
 
 - $x$：编码器块输入。
-- $\text{MultiHead}(x,x,x)$：自注意力（$Q,K,V$ 均为 $x$）。
+- $\text{MultiHead}(\text{LN}(x),\text{LN}(x),\text{LN}(x))$：先对 $x$ 做 LN，再作为 $Q,K,V$ 做自注意力。
 - $\text{LN}(\cdot)$：层归一化。
-- $z$：自注意力子层输出。
+- $z$：自注意力子层（含残差）的输出。
 - $\text{FFN}(\cdot)$：前馈网络。
 - $y$：编码器块输出。
-- 含义：每个子层都是"残差 + 归一化"，先自注意力再 FFN。
+- 含义：这是 Pre-Norm——每个子层先做 LN，再进 MultiHead/FFN，最后加残差。
 
 **编码器块结构**（Pre-Norm 形式）：
 
@@ -1938,8 +1937,8 @@ $$
 
 **对比**：
 
-- $n < d$ 时，注意力主导
-- $n > d$ 时，FFN 主导
+- $n > d$ 时，注意力主导
+- $n < d$ 时，FFN 主导
 
 ### 9.2 训练技巧
 
@@ -2042,7 +2041,7 @@ $$
 | 2023 | LLaMA | 开源高效 LLM |
 | 2023 | SAM | 分割一切 |
 | 2023 | GPT-4 | 多模态大模型 |
-| 2024 | ViT-22B | 超大规模 ViT |
+| 2023 | ViT-22B | 超大规模 ViT |
 | 2024 | Mamba | 状态空间替代注意力 |
 
 ### 10.2 ViT（Vision Transformer）
