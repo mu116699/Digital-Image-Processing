@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Agent 模式下的六种定制机制，与一个可操作的 CAD Agent</title>
+    <style>
+@page {
+    margin: 20mm 18mm 20mm 18mm;
+    size: A4;
+}
+* { box-sizing: border-box; }
+body {
+    /* 正文用宋体五号（10.5pt），与常见中文排版一致 */
+    font-family: "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    color: #000;
+    margin: 0;
+    padding: 0;
+    text-align: justify;
+    orphans: 2;
+    widows: 2;
+}
+
+/* ── 标题 ── */
+h1 {
+    font-size: 22pt;
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 8pt;
+    margin: 0 0 6pt 0;
+    page-break-after: avoid;
+}
+h2 {
+    font-size: 16pt;
+    font-weight: bold;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: always;
+    page-break-after: avoid;
+}
+h2:first-of-type { page-break-before: avoid; }
+h3 {
+    font-size: 14pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
+    page-break-after: avoid;
+}
+h4 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 4pt 0;
+    page-break-after: avoid;
+}
+
+/* ── 段落 ── */
+p { margin: 0 0 6pt 0; text-align: justify; }
+
+/* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
+   注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
+   会把 <p><strong>标签</strong>：</p> 里的 <strong> 误判为唯一子元素，
+   导致 display:block 生效、结尾的冒号被挤到下一行。
+   因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
+p.label > strong {
+    display: block;
+    font-weight: bold;
+    color: #000;
+    margin-top: 8pt;
+    margin-bottom: 2pt;
+}
+
+/* ── 列表 ── */
+ul, ol { margin: 0 0 6pt 0; padding-left: 2em; }
+li { margin: 2pt 0; }
+
+/* ── 代码 ── */
+code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 9.5pt;
+    background-color: #f2f2f2;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+pre {
+    background-color: #f7f7f7;
+    border: 0.5pt solid #ddd;
+    border-radius: 2px;
+    padding: 6pt 8pt;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: auto;
+    margin: 6pt 0;
+}
+pre code {
+    background-color: transparent;
+    padding: 0;
+    font-size: 9pt;
+    line-height: 1.45;
+}
+
+/* ── Mermaid 图 ── */
+pre.mermaid, .mermaid {
+    text-align: center;
+    background-color: white;
+    border: none;
+    padding: 6pt 0;
+    page-break-inside: avoid;
+}
+/* 限制高度，保证单张图能落在一页内，避免整块被推到下一页留下大片空白。
+   Mermaid 会给 <svg> 写内联 style="max-width:…px"，故需 !important 覆盖。 */
+.mermaid svg {
+    max-width: 100% !important;
+    max-height: 200mm !important;
+    height: auto !important;
+}
+
+/* ── 表格 ── */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 6pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    page-break-inside: auto;   /* 允许跨页，否则长表整块被推到下一页 */
+}
+thead { display: table-header-group; }  /* 跨页时每页重复表头 */
+tr { page-break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background-color: #eee; font-weight: bold; }
+tr:nth-child(even) { background-color: #fafafa; }
+
+/* ── 引用 ── */
+blockquote {
+    border-left: 2pt solid #999;
+    background-color: #f7f7f7;
+    padding: 6pt 10pt;
+    margin: 6pt 0;
+    color: #333;
+    page-break-inside: auto;
+}
+blockquote p { margin: 0 0 3pt 0; }
+
+/* ── 链接 / 分隔线 ── */
+a { color: #000; text-decoration: none; }
+hr { border: none; border-top: 0.5pt solid #ccc; margin: 10pt 0; }
+
+/* ── 打印优化 ── */
+h2, h3, h4 { page-break-after: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 17pt;          /* 刻意避开 22/16/14/12，避免被书签脚本误判为标题 */
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 1pt 0;
+    font-size: 10pt;
+    line-height: 1.4;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 11pt; font-weight: bold; margin-top: 6pt; }
+ul.toc li.lvl2 { font-weight: bold; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>Agent 模式下的六种定制机制，与一个可操作的 CAD Agent</h1>
+<blockquote>
+<p>前两篇讲了 Agent <strong>怎么工作</strong>（<a href="./agent-working-principles.md">agent-working-principles.md</a>）和 <strong>有哪些类型</strong>（<a href="./agent-types-and-implementations.md">agent-types-and-implementations.md</a>）。
+本篇回答两个更实际的问题：</p>
+<ol>
+<li><strong>Agent 模式下，我能往系统里"塞"哪几种东西？</strong> —— Command / Skill / Agent / Hook / MCP / 记忆文件，各自是什么、放在哪、什么时候生效、怎么选。</li>
+<li><strong>怎么从零做一个自己的 Agent？</strong> —— 以"驱动 AutoCAD 画图 / 编辑 / 删除"为例，把每一步<strong>真的做出来</strong>：目录结构、配置文件、工具脚本、验证脚本、命令、技能、钩子，最后用一句话跑通。</li>
+</ol>
+<p>边界声明：这是一份教学实现——目标是让你看清"一个 Agent 是由哪几块拼起来的"，不是发布一个生产级插件。所有代码都能直接跑，但不追求覆盖异常分支、跨平台与并发。</p>
+</blockquote>
+<hr />
+<h2>目录</h2>
+<ul>
+<li><a href="#0-先看全景六种机制分别插在哪一层">0. 先看全景：六种机制分别插在哪一层</a></li>
+<li><a href="#1-六种机制逐个说明">1. 六种机制逐个说明</a></li>
+<li><a href="#11-command把一段提示词变成--命令">1.1 Command：把一段提示词变成 / 命令</a></li>
+<li><a href="#12-skill给模型一本现场手册">1.2 Skill：给模型一本现场手册</a></li>
+<li><a href="#13-agent派一个实习生出去">1.3 Agent：派一个实习生出去</a></li>
+<li><a href="#14-hook不经过模型的强制流水线">1.4 Hook：不经过模型的强制流水线</a></li>
+<li><a href="#15-mcp用标准协议接入外部能力">1.5 MCP：用标准协议接入外部能力</a></li>
+<li><a href="#16-记忆文件每次都先读的那张纸">1.6 记忆文件：每次都先读的那张纸</a></li>
+<li><a href="#2-六种机制对照表与选型口诀">2. 六种机制对照表与选型口诀</a></li>
+<li><a href="#3-实战做一个-cad-agent">3. 实战：做一个 CAD Agent</a></li>
+<li><a href="#31-目标约束与总体设计">3.1 目标、约束与总体设计</a></li>
+<li><a href="#32-第一步封装一个可被调用的-cad-工具">3.2 第一步：封装一个可被调用的 CAD 工具</a></li>
+<li><a href="#33-第二步写-agent-定义markdown--frontmatter">3.3 第二步：写 Agent 定义（Markdown + frontmatter）</a></li>
+<li><a href="#34-第三步写-skill现场手册">3.4 第三步：写 Skill（现场手册）</a></li>
+<li><a href="#35-第四步写-command固定动作">3.5 第四步：写 Command（固定动作）</a></li>
+<li><a href="#36-第五步写-hook强制防线">3.6 第五步：写 Hook（强制防线）</a></li>
+<li><a href="#37-第六步接上-mcp跨客户端复用">3.7 第六步：接上 MCP（跨客户端复用）</a></li>
+<li><a href="#38-第七步验证与跑通">3.8 第七步：验证与跑通</a></li>
+<li><a href="#4-一次完整调用的时序">4. 一次完整调用的时序</a></li>
+<li><a href="#5-七个工程要点教学版也必须守的">5. 七个工程要点（教学版也必须守的）</a></li>
+<li><a href="#6-速查表">6. 速查表</a></li>
+</ul>
+<hr />
+<h2>0. 先看全景：六种机制分别插在哪一层</h2>
+<p>先把最容易混的事说清：这六种东西<strong>不在同一层</strong>。有的改"模型看到什么"，有的改"系统放不放行"，有的干脆另起一个循环。</p>
+<pre class="mermaid">flowchart LR
+    U[&quot;用户输入&quot;] --&gt; H[&quot;宿主 Runtime&quot;]
+    H --&gt; MEM[&quot;记忆文件&lt;br/&gt;每轮注入&quot;]
+    H --&gt; CMD[&quot;Command&lt;br/&gt;展开进这一轮&quot;]
+    H --&gt; SK[&quot;Skill&lt;br/&gt;描述常驻正文按需&quot;]
+    H --&gt; MCP[&quot;MCP Server&lt;br/&gt;工具定义常驻&quot;]
+    MEM --&gt; M[&quot;大模型&quot;]
+    CMD --&gt; M
+    SK --&gt; M
+    MCP --&gt; M
+    M --&gt;|&quot;决定动手&quot;| G[&quot;强制层&lt;br/&gt;权限 + Hook&quot;]
+    G --&gt;|&quot;放行&quot;| E[&quot;工具执行&quot;]
+    G --&gt;|&quot;阻断&quot;| M
+    M --&gt;|&quot;要独立上下文&quot;| S[&quot;Agent 子代理&quot;]
+    S --&gt; G
+    E --&gt;|&quot;结果回灌&quot;| M
+    style M fill:#2d2440,stroke:#a78bfa,color:#eee
+    style G fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style S fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style E fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<p>读这张图的正确方式：</p>
+<table>
+<thead>
+<tr>
+<th>你想要的</th>
+<th>该动哪一层</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>让模型<strong>知道</strong>某个常识/规范</td>
+<td>记忆文件、Skill</td>
+</tr>
+<tr>
+<td>让模型<strong>按固定套路</strong>做</td>
+<td>Command</td>
+</tr>
+<tr>
+<td>让模型<strong>自己做多步调研</strong></td>
+<td>Agent（子代理）</td>
+</tr>
+<tr>
+<td>让某件事<strong>一定能做 / 一定不能做</strong></td>
+<td>Hook、权限规则</td>
+</tr>
+<tr>
+<td>让 Agent 获得<strong>新能力</strong></td>
+<td>MCP Server、自定义工具脚本</td>
+</tr>
+<tr>
+<td>让以上<strong>能分发复用</strong></td>
+<td>打包成 Plugin（本篇不讲，见文末说明）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>1. 六种机制逐个说明</h2>
+<h3>1.1 Command：把一段提示词变成 <code>/</code> 命令</h3>
+<p><strong>是什么</strong>：一个 Markdown 文件，内容是一段<strong>给模型看的提示词</strong>。用户敲 <code>/name</code>，这段文字就被展开成"这一轮的用户消息"。</p>
+<p><strong>放在哪</strong>（以 Claude Code 为例）：</p>
+<table>
+<thead>
+<tr>
+<th>作用域</th>
+<th>路径</th>
+<th>谁能用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>项目级</td>
+<td><code>.claude/commands/&lt;name&gt;.md</code></td>
+<td>仓库所有协作者</td>
+</tr>
+<tr>
+<td>用户级</td>
+<td><code>~/.claude/commands/&lt;name&gt;.md</code></td>
+<td>只有你自己</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>怎么工作：</strong></p>
+<pre class="mermaid">flowchart LR
+    A[&quot;用户敲 /cad-review&quot;] --&gt; B[&quot;宿主读到&lt;br/&gt;commands/cad-review.md&quot;]
+    B --&gt; C[&quot;文件正文&lt;br/&gt;替换 $ARGUMENTS&quot;]
+    C --&gt; D[&quot;作为这一轮的用户消息&lt;br/&gt;发给模型&quot;]
+    D --&gt; E[&quot;模型照做&quot;]
+    style A fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style D fill:#2d2440,stroke:#a78bfa,color:#eee
+    style E fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<p class="label"><strong>关键特性：</strong></p>
+<ul>
+<li><strong>不另起循环</strong>：它在主对话里展开，用的是主 Agent 的上下文与工具。</li>
+<li><strong>可以带参数</strong>：正文里写 <code>$ARGUMENTS</code>，用户输入的剩余部分会替换进去。</li>
+<li><strong>可以限制工具</strong>：frontmatter 里写 <code>allowed-tools: Read, Grep</code>，让这个命令只能看不能改。</li>
+<li><strong>不执行代码</strong>：它只是提示词。要动手，得靠工具。</li>
+</ul>
+<p><strong>什么时候用</strong>：流程固定、你希望<strong>每次一字不差</strong>地按同一套要求做（审查、写周报、生成模板文件）。</p>
+<hr />
+<h3>1.2 Skill：给模型一本现场手册</h3>
+<p><strong>是什么</strong>：一个<strong>目录</strong>，里面至少有一个 <code>SKILL.md</code>，可以有脚本、模板、参考文档。它解决的问题是：<strong>有些知识只在特定时刻需要，不该常驻上下文</strong>。</p>
+<p><strong>核心机制叫"渐进披露"（progressive disclosure）</strong>——分三级加载：</p>
+<table>
+<thead>
+<tr>
+<th>级别</th>
+<th>加载什么</th>
+<th>何时加载</th>
+<th>成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1</td>
+<td>只有 <code>name</code> + <code>description</code></td>
+<td><strong>常驻</strong>（每次都出现在系统提示里）</td>
+<td>几十个 token</td>
+</tr>
+<tr>
+<td>L2</td>
+<td><code>SKILL.md</code> 正文</td>
+<td>模型判断"这件事和描述有关"时</td>
+<td>几百到几千 token</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>目录里的脚本/模板/参考文件</td>
+<td>正文里明确指向、且模型真的去读</td>
+<td>用多少读多少</td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid">flowchart LR
+    A[&quot;会话开始&quot;] --&gt; B[&quot;L1 只注入&lt;br/&gt;name + description&quot;]
+    B --&gt; C{&quot;模型判断&lt;br/&gt;与当前任务相关?&quot;}
+    C --&gt;|&quot;无关&quot;| D[&quot;到此为止&lt;br/&gt;没有额外成本&quot;]
+    C --&gt;|&quot;相关&quot;| E[&quot;L2 读取 SKILL.md 正文&quot;]
+    E --&gt; F{&quot;正文指向&lt;br/&gt;某个脚本/参考?&quot;}
+    F --&gt;|&quot;需要&quot;| G[&quot;L3 按需读取或执行&quot;]
+    F --&gt;|&quot;不需要&quot;| H[&quot;照着正文操作&quot;]
+    style B fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style E fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style G fill:#142b22,stroke:#34d399,color:#eee
+    style D fill:#1b2028,stroke:#6b7684,color:#eee
+</pre>
+<p class="label"><strong>放哪：</strong></p>
+<table>
+<thead>
+<tr>
+<th>作用域</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>项目级</td>
+<td><code>.claude/skills/&lt;skill-name&gt;/SKILL.md</code></td>
+</tr>
+<tr>
+<td>用户级</td>
+<td><code>~/.claude/skills/&lt;skill-name&gt;/SKILL.md</code></td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>关键特性：</strong></p>
+<ul>
+<li><strong><code>description</code> 决定一切</strong>：它常驻上下文，是模型"要不要打开这本手册"的唯一依据。写得准，胜过写得长。</li>
+<li><strong>Skill 不执行</strong>：它改变"模型怎么做"，真正的动作仍通过 Tool。</li>
+<li><strong>可以带脚本</strong>：脚本不是自动跑的，是正文里说"请运行 <code>scripts/verify.py</code>"，模型再去调 Bash。</li>
+</ul>
+<p><strong>什么时候用</strong>：某个领域有<strong>一堆坑和经验</strong>，写进记忆文件太占地方，不写又老出错。</p>
+<hr />
+<h3>1.3 Agent：派一个实习生出去</h3>
+<p><strong>是什么</strong>：一个<strong>独立模型实例</strong>——有自己的上下文窗口、自己的系统提示、可选的工具白名单与模型选择。主 Agent 把任务描述交给它，它自己跑完，<strong>只把结论交回来</strong>。</p>
+<p><strong>为什么需要它</strong>：主上下文是稀缺资源。一次"在整个仓库里找谁用了这个旧 API"会产生几十万 token 的搜索结果。<strong>让子代理在自己的上下文里翻垃圾，只带一句话结论回来</strong>，主上下文就能继续干正事。</p>
+<p class="label"><strong>放哪：</strong></p>
+<table>
+<thead>
+<tr>
+<th>作用域</th>
+<th>路径</th>
+<th>优先级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>组织级（托管）</td>
+<td>由管理员统一下发</td>
+<td>最高</td>
+</tr>
+<tr>
+<td>命令行传入</td>
+<td><code>--agents '{...}'</code></td>
+<td>高</td>
+</tr>
+<tr>
+<td>项目级</td>
+<td><code>.claude/agents/&lt;name&gt;.md</code></td>
+<td>中</td>
+</tr>
+<tr>
+<td>用户级</td>
+<td><code>~/.claude/agents/&lt;name&gt;.md</code></td>
+<td>低</td>
+</tr>
+<tr>
+<td>插件内</td>
+<td>插件目录 <code>agents/</code></td>
+<td>最低</td>
+</tr>
+</tbody>
+</table>
+<p>同名时<strong>高优先级覆盖低优先级</strong>。</p>
+<p><strong>定义格式</strong>：Markdown + YAML frontmatter。</p>
+<pre><code class="language-markdown">---
+name: code-reviewer
+description: 审查代码质量与最佳实践；当需要只读审查时使用
+tools: Read, Glob, Grep
+model: sonnet
+---
+
+你是一名代码审查者。逐项检查：错误处理、边界条件、命名、可测试性。
+只输出问题清单与改进建议，不要修改任何文件。
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>作用</th>
+<th>省掉会怎样</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>唯一标识</td>
+<td>无法被点名调用</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><strong>父模型据此决定何时委派</strong>；常驻主上下文</td>
+<td>父模型不知道它存在，永远不会用</td>
+</tr>
+<tr>
+<td><code>tools</code></td>
+<td>工具白名单</td>
+<td>子代理能改文件，可能越权</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td>指定更便宜/更强的模型</td>
+<td>成本无法路由</td>
+</tr>
+<tr>
+<td><code>permissionMode</code></td>
+<td>子代理的权限模式（可选）</td>
+<td>继承父级设置</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>一条容易被忽略的预算规则：所有自定义 agent 的 <code>description</code> 合计会占用主上下文。描述写太多（例如数十条各写一段），预算会被挤掉。</p>
+</blockquote>
+<p><strong>什么时候用</strong>：任务<strong>可独立完成</strong>、<strong>结果可摘要</strong>、且<strong>中间过程很脏</strong>（大范围搜索、批量读文件、独立调研）。</p>
+<hr />
+<h3>1.4 Hook：不经过模型的强制流水线</h3>
+<p><strong>是什么</strong>：宿主在<strong>固定时机</strong>自动执行的脚本或命令；<strong>模型既不知道它存在，也无法绕过它</strong>。</p>
+<p><strong>为什么必须单独存在</strong>：写在提示词里的规则是<strong>概率性</strong>的——模型可能忘、可能在长对话里被压缩掉、可能被用户的说法带偏。而有些事必须 100% 成立（比如"不许动生产配置"）。所以，凡是标着"必须"的事，都要放到 Hook 或权限层。</p>
+<p class="label"><strong>七个核心事件：</strong></p>
+<table>
+<thead>
+<tr>
+<th>事件</th>
+<th>时机</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SessionStart</code></td>
+<td>会话开始/恢复</td>
+<td>检查环境、注入项目状态</td>
+</tr>
+<tr>
+<td><code>UserPromptSubmit</code></td>
+<td>用户提交后、模型处理前</td>
+<td>补上下文、输入合规检查</td>
+</tr>
+<tr>
+<td><code>PreToolUse</code></td>
+<td>工具执行<strong>前</strong></td>
+<td><strong>拦截危险命令</strong>、参数校验</td>
+</tr>
+<tr>
+<td><code>PermissionRequest</code></td>
+<td>需要审批时</td>
+<td>自动放行/拒绝特定操作</td>
+</tr>
+<tr>
+<td><code>PostToolUse</code></td>
+<td>工具执行成功后</td>
+<td>自动格式化、记审计日志</td>
+</tr>
+<tr>
+<td><code>PostToolUseFailure</code></td>
+<td>工具执行失败后</td>
+<td>收集错误、触发补救</td>
+</tr>
+<tr>
+<td><code>Stop</code></td>
+<td>模型准备结束时</td>
+<td>要求继续（如"测试没过不准停"）</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>执行约定：</strong></p>
+<ul>
+<li>匹配器是<strong>大小写敏感的正则</strong>，匹配工具名（<code>Bash</code>、<code>Edit</code>、<code>Write</code>、<code>Agent</code>…）。</li>
+<li><strong>退出码 0 = 放行，2 = 阻断</strong>（并把理由回灌给模型），其他非零视为 Hook 自身出错。</li>
+<li>stdout 可以输出严格 schema 的 JSON，返回 <code>allow</code> / <code>ask</code> / <code>deny</code> 或注入额外上下文。</li>
+</ul>
+<pre class="mermaid">sequenceDiagram
+    participant M as 模型
+    participant R as 宿主
+    participant H as Hook 脚本
+    participant T as 真实工具
+    M-&gt;&gt;R: 请求调用 Bash
+    R-&gt;&gt;H: PreToolUse(matcher=Bash)
+    H--&gt;&gt;R: exit 2 拒绝
+    R--&gt;&gt;M: 拒绝原因写回上下文
+    Note over M,T: 这一次没有任何真实副作用
+</pre>
+<blockquote>
+<p>反对抗原则：被 Hook 拦下时，不要换个写法绕过去（换个命令、直接调 API）。那条规则通常是有人故意设的防线，绕过等于拆墙。正确做法是把规则给用户看。</p>
+</blockquote>
+<hr />
+<h3>1.5 MCP：用标准协议接入外部能力</h3>
+<p><strong>是什么</strong>：<strong>Model Context Protocol</strong>——一套开放协议，把外部系统（数据库、工单、浏览器、自研工具）包装成"工具列表 + 调用接口"，任何支持 MCP 的客户端都能接。</p>
+<p><strong>为什么需要标准</strong>：没有 MCP 时，每接一个系统都要为每个客户端写一遍适配；有了 MCP，<strong>服务端写一次，所有客户端通用</strong>。</p>
+<p class="label"><strong>传输方式：</strong></p>
+<table>
+<thead>
+<tr>
+<th>传输</th>
+<th>适用</th>
+<th>配置要点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stdio</code></td>
+<td>本地进程（最常用）</td>
+<td>一条命令 + 参数，进程由客户端拉起</td>
+</tr>
+<tr>
+<td><code>http</code>（streamable-http）</td>
+<td>远程服务</td>
+<td>一个 URL，可带 header</td>
+</tr>
+<tr>
+<td><code>sse</code></td>
+<td>旧式远程（已弃用）</td>
+<td>仅在服务端只支持 SSE 时使用</td>
+</tr>
+</tbody>
+</table>
+<p><strong>怎么配</strong>：项目级 <code>.mcp.json</code>：</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;cad&quot;: {
+      &quot;type&quot;: &quot;stdio&quot;,
+      &quot;command&quot;: &quot;python&quot;,
+      &quot;args&quot;: [&quot;D:/cad-agent/mcp_server/server.py&quot;],
+      &quot;env&quot;: { &quot;CAD_WORKDIR&quot;: &quot;D:/cad-work&quot; }
+    }
+  }
+}
+</code></pre>
+<blockquote>
+<p>一个高频错误：写了 <code>url</code> 却没写 <code>type</code>。客户端会把"没有 type 的条目"当成 stdio 服务，于是这条配置静默失效。远程服务必须显式写 <code>"type": "http"</code>。</p>
+</blockquote>
+<p><strong>Agent 定义与 MCP 怎么配合</strong>：子代理的 <code>tools</code> 里如果需要 MCP 工具，就写工具名（多数客户端显示为 <code>mcp__&lt;server&gt;__&lt;tool&gt;</code>）。这样"专业子代理"只需要<strong>看到自己的那几个</strong> MCP 工具。</p>
+<hr />
+<h3>1.6 记忆文件：每次都先读的那张纸</h3>
+<p><strong>是什么</strong>：项目根目录的一份 Markdown（Claude Code 读 <code>CLAUDE.md</code>，其它工具常见 <code>AGENTS.md</code>），<strong>每次请求都会（部分或全部）注入上下文</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>特性</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>加载时机</td>
+<td>会话开始 / 每次请求</td>
+</tr>
+<tr>
+<td>成本</td>
+<td><strong>常驻</strong>，写多长就占多少</td>
+</tr>
+<tr>
+<td>强度</td>
+<td><strong>软约束</strong>——模型大概会遵守，不是强制</td>
+</tr>
+<tr>
+<td>适合写</td>
+<td>项目结构、常用命令、编码规范、禁止事项</td>
+</tr>
+<tr>
+<td>不适合写</td>
+<td>大段领域手册（→ 用 Skill）、必须执行的事（→ 用 Hook）</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>判断标准很简单：</strong></p>
+<blockquote>
+<p class="label"><strong>每次都用得上 → 记忆文件；偶尔用得上但很长 → Skill；不用问、必须做到 → Hook。</strong></p>
+</blockquote>
+<hr />
+<h2>2. 六种机制对照表与选型口诀</h2>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>本质</th>
+<th>谁触发</th>
+<th>会执行代码吗</th>
+<th>占主上下文吗</th>
+<th>能否强制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>记忆文件</td>
+<td>常驻规则</td>
+<td>系统</td>
+<td>否</td>
+<td><strong>是，常驻</strong></td>
+<td>否</td>
+</tr>
+<tr>
+<td>Command</td>
+<td>提示词模板</td>
+<td><strong>用户</strong> <code>/name</code></td>
+<td>否</td>
+<td>触发时占</td>
+<td>否</td>
+</tr>
+<tr>
+<td>Skill</td>
+<td>领域手册</td>
+<td><strong>模型</strong>按描述判断</td>
+<td>否（脚本另走工具）</td>
+<td>描述常驻，正文按需</td>
+<td>否</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>独立循环</td>
+<td><strong>主模型</strong>委派</td>
+<td>是（通过它的工具）</td>
+<td>只占最终报告</td>
+<td>否</td>
+</tr>
+<tr>
+<td>Hook</td>
+<td>宿主脚本</td>
+<td><strong>宿主定时</strong></td>
+<td>是</td>
+<td><strong>完全不占</strong></td>
+<td><strong>是</strong></td>
+</tr>
+<tr>
+<td>MCP</td>
+<td>外部工具协议</td>
+<td>模型调用</td>
+<td>是</td>
+<td>工具定义常驻</td>
+<td>否</td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>选型口诀</strong></p>
+<ol>
+<li><strong>"每次都得遵守"</strong> → 记忆文件；<strong>"必须做到"</strong> → Hook。</li>
+<li><strong>"我要它固定这么做"</strong> → Command；<strong>"它遇到这类活该这么干"</strong> → Skill。</li>
+<li><strong>"中间过程很脏、我只要结论"</strong> → Agent。</li>
+<li><strong>"它现在还没这个能力"</strong> → MCP 或自定义工具脚本。</li>
+<li><strong>"这套东西想给别人用"</strong> → 打包成 Plugin（把 Command、Skill、Hook、Agent、MCP 清单装进一个目录）。</li>
+</ol>
+<hr />
+<h2>3. 实战：做一个 CAD Agent</h2>
+<h3>3.1 目标、约束与总体设计</h3>
+<p><strong>目标</strong>：在项目里新增一个 <code>cad</code> 子代理，可以：</p>
+<ul>
+<li><strong>查看</strong>：列出图纸里的所有实体</li>
+<li><strong>绘制</strong>：矩形、圆</li>
+<li><strong>编辑</strong>：移动实体</li>
+<li><strong>删除</strong>：按实体句柄删除</li>
+</ul>
+<p><strong>硬约束</strong>（来自实测，都是血泪）：</p>
+<table>
+<thead>
+<tr>
+<th>约束</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accoreconsole.exe</code> 不一定在 C 盘</td>
+<td>实测装在 <code>D:\Program Files\Autodesk\AutoCAD 2022</code></td>
+</tr>
+<tr>
+<td>脚本必须是 <strong>CRLF</strong> 换行</td>
+<td>LF 会被<strong>沉默忽略</strong>，不报错</td>
+</tr>
+<tr>
+<td>中文版界面下命令行选项不可靠</td>
+<td><code>_-LAYER</code> 的 <code>M</code> 会被当成未知命令</td>
+</tr>
+<tr>
+<td><code>exit code 0</code> <strong>不是</strong>成功标志</td>
+<td>输入文件不存在时也返回 0</td>
+</tr>
+<tr>
+<td>调试输出不能裸 <code>(princ "x")</code></td>
+<td>会污染命令流，凭空生成 <code>SAVED.dwg</code></td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>总体结构：</strong></p>
+<pre><code class="language-text">G:\github\Digital-Image-Processing\
+├─ CLAUDE.md                              # 记忆文件（加一段 CAD 说明）
+├─ .mcp.json                              # MCP 服务注册
+├─ .claude\
+│  ├─ agents\
+│  │  └─ cad.md                           # ★ Agent 定义
+│  ├─ commands\
+│  │  ├─ cad-init.md                      # 新建空白图纸
+│  │  └─ cad-entities.md                  # 列出实体
+│  ├─ skills\
+│  │  └─ autocad-headless\
+│  │     ├─ SKILL.md                      # ★ 现场手册
+│  │     └─ reference\
+│  │        └─ entmake-cheatsheet.md      # L3 按需读取
+│  └─ settings.json                       # Hook 注册
+├─ scripts\cad\
+│  ├─ cad_tool.py                         # ★ 核心工具（CLI）
+│  ├─ cad_make_scr.py                     # LISP 代码生成
+│  ├─ cad_parse.py                        # 解析读回结果
+│  ├─ cad_verify.py                       # 三层验证
+│  └─ hooks\
+│     └─ cad_guard.py                     # ★ Hook 脚本
+├─ mcp_server\
+│  └─ server.py                           # MCP 包装（可选）
+└─ logs\
+   └─ cad-audit.jsonl                     # Hook 写的审计日志
+</code></pre>
+<p class="label"><strong>数据流：</strong></p>
+<pre class="mermaid">flowchart TD
+    U[&quot;用户: 帮我画个 300x200 的框加个相切圆&quot;] --&gt; M[&quot;主 Agent&quot;]
+    M --&gt;|&quot;看到 cad 的 description&quot;| SUB[&quot;cad 子代理&lt;br/&gt;独立上下文&quot;]
+    SUB --&gt;|&quot;加载技能&quot;| SK[&quot;autocad-headless&lt;br/&gt;SKILL.md&quot;]
+    SK --&gt;|&quot;按手册调用&quot;| T[&quot;Bash&lt;br/&gt;cad_tool.py&quot;]
+    T --&gt; PRE[&quot;PreToolUse Hook&lt;br/&gt;cad_guard.py 审查&quot;]
+    PRE --&gt;|&quot;exit 0&quot;| RUN[&quot;真的执行&lt;br/&gt;accoreconsole&quot;]
+    PRE --&gt;|&quot;exit 2&quot;| BLOCK[&quot;拦下&lt;br/&gt;理由回灌&quot;]
+    RUN --&gt; POST[&quot;PostToolUse Hook&lt;br/&gt;写审计日志&quot;]
+    POST --&gt; VER[&quot;cad_verify.py&lt;br/&gt;三层验证&quot;]
+    VER --&gt;|&quot;通过&quot;| SUB
+    VER --&gt;|&quot;不通过&quot;| SUB
+    SUB --&gt;|&quot;摘要报告&quot;| M
+    M --&gt; U
+    style M fill:#2d2440,stroke:#a78bfa,color:#eee
+    style SUB fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style PRE fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style RUN fill:#142b22,stroke:#34d399,color:#eee
+    style BLOCK fill:#3a1a1a,stroke:#f87171,color:#eee
+</pre>
+<h3>3.2 第一步：封装一个可被调用的 CAD 工具</h3>
+<p><strong>为什么要先做工具</strong>：Agent 定义里只能写"用什么工具"；<strong>没有工具，Agent 就是个只会说话的实习生</strong>。</p>
+<p>核心思路：<strong>Agent 只需要会说四条命令</strong>，内部复杂度全部封装在脚本里。</p>
+<pre><code class="language-text">cad_tool.py &lt;cmd&gt; --dwg &lt;图纸&gt; [参数...]
+
+cmd = init      从模板复制一份空白图纸
+      insert    写实体（rect / circle）
+      move      移动实体（按句柄）
+      delete    删除实体（按句柄）
+      list      读回全部实体
+</code></pre>
+<p><strong>分层</strong>：<code>cad_tool.py</code> 只做"翻译"——把命令翻译成 LISP 脚本，保证 CRLF，跑 <code>accoreconsole</code>，再解析输出。真正"稳"的部分是 <code>cad_make_scr.py</code>（生成 <code>entmake</code> 代码），因为 <strong><code>entmake</code> 直接写数据、不走命令行交互，天然不受界面语言影响</strong>。</p>
+<p>关键的 <code>insert</code> 展开成 LISP 长这样（矩形用 <code>LWPOLYLINE</code>，圆用 <code>CIRCLE</code>）：</p>
+<pre><code class="language-lisp">(entmake (list '(0 . &quot;LWPOLYLINE&quot;) '(100 . &quot;AcDbEntity&quot;)
+               '(8 . &quot;0&quot;) '(100 . &quot;AcDbPolyline&quot;) '(90 . 4) '(70 . 1)
+               (cons 10 (list 0.0 0.0))
+               (cons 10 (list 300.0 0.0))
+               (cons 10 (list 300.0 200.0))
+               (cons 10 (list 0.0 200.0))))
+(entmake (list '(0 . &quot;CIRCLE&quot;) '(100 . &quot;AcDbEntity&quot;) '(8 . &quot;0&quot;)
+               '(100 . &quot;AcDbCircle&quot;)
+               (cons 10 (list 100.0 100.0 0.0))
+               (cons 40 100.0)))
+</code></pre>
+<p><code>delete</code> / <code>move</code> 用 <code>(handent "句柄")</code> 定位实体：</p>
+<pre><code class="language-lisp">;; 删除
+(if (setq e (handent &quot;1A3&quot;))
+  (progn (entdel e) (princ &quot;\nDELETED&quot; f))
+  (princ &quot;\nNOTFOUND&quot; f))
+
+;; 移动：改组码 10
+(if (setq e (handent &quot;1A3&quot;))
+  (progn
+    (setq d (entget e))
+    (entmod (subst (cons 10 (list 120.0 130.0 0.0)) (assoc 10 d) d))
+    (entupd e)))
+</code></pre>
+<p><code>list</code> 走另一条路：<strong>读回</strong>而不是修改，输出成可解析的纯文本：</p>
+<pre><code class="language-text">HANDLE=1A3 TYPE=CIRCLE LAYER=0 CX=100.0000 CY=100.0000 R=100.0000
+HANDLE=1A4 TYPE=LWPOLYLINE LAYER=0 N=4 CLOSED=1 PTS=0,0;300,0;300,200;0,200
+</code></pre>
+<blockquote>
+<p>三个实现要点必须写死在工具里，不能指望模型每次都记得：
+1. 写 <code>.scr</code> 之后<strong>强制转 CRLF</strong>；
+2. <strong>所有 LISP 输出走文件句柄</strong>，stdout 只留 <code>(princ)</code> 一句空输出；
+3. 执行完<strong>永远做产物校验</strong>，<code>returncode</code> 只当参考。</p>
+</blockquote>
+<p><strong>实现骨架</strong>（Windows + Python 3.10+，无第三方依赖）。完整代码约 140 行，结构如下——每个函数都对应一条前面踩过的坑：</p>
+<pre><code class="language-python"># cad_tool.py 的四个核心函数（其余是 argparse 与 JSON 输出）
+
+def find_engine() -&gt; Path:
+    &quot;&quot;&quot;绝不硬编码 C 盘：按候选列表探测 accoreconsole.exe&quot;&quot;&quot;
+    for c in [r&quot;D:\Program Files\Autodesk\AutoCAD 2022\accoreconsole.exe&quot;,
+              r&quot;C:\Program Files\Autodesk\AutoCAD 2022\accoreconsole.exe&quot;]:
+        if Path(c).exists():
+            return Path(c)
+    raise SystemExit(&quot;-CAD-TOOL: 未找到 accoreconsole.exe&quot;)
+
+
+def lisp_rect(x, y, w, h) -&gt; str:
+    &quot;&quot;&quot;矩形转 LWPOLYLINE：90 顶点数必须等于实际 cons 10 的个数&quot;&quot;&quot;
+    pts = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+    body = &quot;&quot;.join(f&quot; (cons 10 (list {px:.4f} {py:.4f}))&quot; for px, py in pts)
+    return (&quot;(entmake (list '(0 . \&quot;LWPOLYLINE\&quot;) '(100 . \&quot;AcDbEntity\&quot;)&quot;
+            &quot; '(8 . \&quot;0\&quot;) '(100 . \&quot;AcDbPolyline\&quot;) '(90 . 4) '(70 . 1)&quot;
+            f&quot;{body}))&quot;)
+
+
+def run_lisp(dwg: Path, lisp: str, work: Path) -&gt; dict:
+    &quot;&quot;&quot;写 .scr（强制 CRLF）再执行，同时记录执行前后的文件大小&quot;&quot;&quot;
+    scr = work / &quot;cmd.scr&quot;
+    text = lisp.replace(&quot;\r\n&quot;, &quot;\n&quot;).replace(&quot;\n&quot;, &quot;\r\n&quot;)
+    scr.write_bytes(text.encode(&quot;utf-8&quot;))
+    before = dwg.stat().st_size if dwg.exists() else 0
+    proc = subprocess.run([str(find_engine()), &quot;/i&quot;, str(dwg), &quot;/s&quot;, str(scr)],
+                          capture_output=True, timeout=180)
+    after = dwg.stat().st_size if dwg.exists() else 0
+    return {&quot;returncode&quot;: proc.returncode,      # 只作参考
+            &quot;size_before&quot;: before, &quot;size_after&quot;: after}
+
+
+def cmd_mutate(dwg: Path, lisp: str, work: Path) -&gt; dict:
+    &quot;&quot;&quot;真正的成功判据在这里：产物变了才算成功&quot;&quot;&quot;
+    if not dwg.exists():
+        return {&quot;ok&quot;: False, &quot;error&quot;: &quot;DWG_NOT_FOUND&quot;,
+                &quot;hint&quot;: &quot;先执行 cad_tool.py init 生成图纸&quot;}
+    r = run_lisp(dwg, lisp, work)
+    r[&quot;ok&quot;] = (r[&quot;size_after&quot;] != r[&quot;size_before&quot;]) or r[&quot;returncode&quot;] != 0
+    return r
+</code></pre>
+<p>四条命令的实现全部由这几个函数组合而成：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>生成的 LISP</th>
+<th>判成功的依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init</code></td>
+<td>无需 LISP，直接复制 <code>acad.dwt</code></td>
+<td>文件存在且字节数等于模板</td>
+</tr>
+<tr>
+<td><code>insert</code></td>
+<td><code>entmake</code> 建矩形或圆</td>
+<td><code>size_after != size_before</code></td>
+</tr>
+<tr>
+<td><code>move</code></td>
+<td><code>handent</code> 定位 + <code>entmod</code> 改组码 10</td>
+<td>再次 <code>list</code> 时 <code>P10</code> 已变</td>
+</tr>
+<tr>
+<td><code>delete</code></td>
+<td><code>handent</code> 定位 + <code>entdel</code></td>
+<td>再次 <code>list</code> 时 <code>count</code> 减 1</td>
+</tr>
+<tr>
+<td><code>list</code></td>
+<td><code>ssget</code> 遍历 + <code>princ</code> 写文件句柄</td>
+<td><code>entities.txt</code> 存在且有行</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么要返回 JSON</strong>：观察结果要<strong>结构化</strong>。模型读到 <code>{"ok": false, "error": "DWG_NOT_FOUND"}</code> 能立刻判断下一步；读到一坨 <code>命令: ... 命令: ...</code> 只能猜。</p>
+<h3>3.3 第二步：写 Agent 定义（Markdown + frontmatter）</h3>
+<p><code>.claude/agents/cad.md</code>：</p>
+<pre><code class="language-markdown">---
+name: cad
+description: 通过 accoreconsole 驱动 AutoCAD 绘制/编辑/删除图形。当用户要求画图、改图、查看图纸实体、生成 dwg 时使用。不适用于图像处理（那用 Python 库即可）。
+tools: Bash, Read, Glob
+model: sonnet
+---
+
+你是 AutoCAD 无头自动化专家。你的全部能力都通过 `python scripts/cad/cad_tool.py` 暴露。
+
+## 铁律（按顺序遵守，违反任何一条都算失败）
+
+1. **先 `list` 再动手**：不知道句柄时不许猜。
+2. **一次只改一个实体**：批量改动无法归因。
+3. **判成功看产物，不看返回码**：`returncode == 0` 只说明进程没崩。
+   必须确认 `size_after != size_before`，或 `list` 能读到预期结果。
+4. **图纸不存在先 `init`**：`DWG_NOT_FOUND` 不是错误，是提醒。
+5. **不绕过 Hook**：被拒绝就向用户说明原因，不要换个写法硬上。
+
+## 工作流程
+
+1. 确认图纸路径（默认 `D:/cad-work/plan.dwg`）。不存在则 `init`。
+2. 用 `list` 读回当前实体，记录句柄。
+3. 执行变更（`insert` / `move` / `delete`）。
+4. 再次 `list`，把结果与预期逐项对照，写清&quot;期望值 / 实际值 / 判定&quot;。
+5. 输出交付摘要：改了哪些实体、验证了什么、还有什么风险。
+
+## 输出格式
+
+| 步骤 | 命令 | 结果 |
+|---|---|---|
+| 读回 | `cad_tool.py list` | 3 个实体 |
+| 删除 | `--handle 1A5` | 尺寸变化 32468 → 32100 |
+
+最后给一句结论：完成 / 部分完成（说明原因）。
+</code></pre>
+<p class="label"><strong>这份文件里的每个字段都在做事：</strong></p>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>机制</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>description</code></td>
+<td>常驻主上下文</td>
+<td>让主模型知道"画图该找它"</td>
+</tr>
+<tr>
+<td><code>tools: Bash, Read, Glob</code></td>
+<td>工具白名单</td>
+<td>只读 + 执行脚本，<strong>不给 Edit/Write</strong>——图形只能通过工具改，路径唯一，可审计</td>
+</tr>
+<tr>
+<td><code>model: sonnet</code></td>
+<td>成本路由</td>
+<td>结构化调用不需要最贵的模型</td>
+</tr>
+<tr>
+<td>正文</td>
+<td>子代理的<strong>系统提示</strong></td>
+<td>铁律、流程、输出格式</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>一个设计取舍：为什么不给 <code>Write</code>？
+因为一旦它能直接写文件，就可能绕过 <code>cad_tool.py</code> 自己拼 <code>.scr</code> —— 然后踩 CRLF、踩中文选项、踩 <code>princ</code> 污染。<strong>把唯一通路留给工具，等于把知识固化进代码。</strong> 这是 Agent 设计里最值钱的一条：<strong>能用代码保证的，别指望提示词。</strong></p>
+</blockquote>
+<h3>3.4 第三步：写 Skill（现场手册）</h3>
+<p>Agent 定义里只放"铁律"，<strong>细节留给 Skill</strong>，避免每次委派都塞进几千 token。</p>
+<p><code>.claude/skills/autocad-headless/SKILL.md</code>：</p>
+<pre><code class="language-markdown">---
+name: autocad-headless
+description: 用 accoreconsole.exe 无头驱动 AutoCAD（2022 中文版实测）。当需要绘制、编辑、删除 dwg 实体，或排查&quot;脚本不执行 / 未知命令 / 退出码 0 但没效果&quot;时使用。
+---
+
+# AutoCAD 无头自动化现场手册
+
+## 环境事实
+
+| 项目 | 值 |
+|---|---|
+| 引擎 | `accoreconsole.exe`（`S.51.0.0`） |
+| 常见路径 | `D:\Program Files\Autodesk\AutoCAD 2022\`（**不是 C 盘**） |
+| 图纸版本 | `ACADVER = 24.1` |
+| 界面语言 | 中文（zh-CN）——**多数失败根源** |
+
+## 四个必踩的坑
+
+### 坑 1：`exit code 0` 不等于成功
+
+`/i` 指向不存在的 dwg 时，程序**打印 Usage 然后返回 0**。
+**判据必须换成**：产物存在 + 大小变化 + 能读回。
+
+### 坑 2：`.scr` 必须 CRLF
+
+LF 换行的脚本会被**整段沉默忽略**，日志里只有几个空 `命令:` 提示符。
+
+### 坑 3：中文版选项字母不可靠
+
+`_-LAYER` 的 `生成(M)` / `设置(S)` 在**单独一行输入**时会被当作未知命令。
+→ **不要走命令行交互，直接 `entmake` 写数据。**
+
+### 坑 4：`(princ &quot;文字&quot;)` 会污染命令流
+
+裸 `princ` 输出到 stdout，会被随后的 `_.QSAVE` 当成文件名，凭空生成 `SAVED.dwg`。
+→ **所有调试输出写文件句柄**，结尾只 `(princ)`。
+
+## entmake 速查
+
+需要具体组码时读 `reference/entmake-cheatsheet.md`（不要凭记忆写组码）。
+</code></pre>
+<p><code>.claude/skills/autocad-headless/reference/entmake-cheatsheet.md</code>（<strong>L3，只有真需要才加载</strong>）：</p>
+<pre><code class="language-markdown">| 实体 | 必填组码 | 说明 |
+|---|---|---|
+| CIRCLE | `0`, `100`×2, `10`, `40` | `10` 是圆心三维点，`40` 是半径 |
+| LWPOLYLINE | `0`, `100`×2, `90`, `70`, `10`×N | `90` 顶点数必须等于实际 `10` 的个数 |
+| LINE | `0`, `100`×2, `10`, `11` | 起点 `10`，终点 `11` |
+| TEXT | `0`, `100`×2, `10`, `40`, `1` | `1` 是文本内容 |
+| LAYER | `0`, `100`×2, `2`, `70`, `62`, `6` | `2` 名称，`62` 颜色号，`6` 线型 |
+</code></pre>
+<blockquote>
+<p>这就是渐进披露的收益：<code>SKILL.md</code> 只有几百 token，常驻描述更只有一句话；速查表几 KB，只在真写组码时才被读进来。</p>
+</blockquote>
+<h3>3.5 第四步：写 Command（固定动作）</h3>
+<p>有些动作<strong>每次一字不差</strong>，用命令比让模型自由发挥更稳。</p>
+<p><code>.claude/commands/cad-new.md</code>：</p>
+<pre><code class="language-markdown">---
+description: 新建一张空白图纸
+allowed-tools: Bash, Read
+argument-hint: &lt;图纸路径&gt;
+---
+
+为路径 `$ARGUMENTS` 新建一张空白 AutoCAD 图纸：
+
+1. 运行 `python scripts/cad/cad_tool.py init --dwg &quot;$ARGUMENTS&quot;`。
+2. 确认返回 JSON 里 `ok` 为 `true`，`bytes` 与模板大小一致（约 31540）。
+3. 若返回 `ok: false`，说明模板路径不对或目录不可写——报告具体原因，不要重试。
+4. 输出一行确认：`已创建 &lt;路径&gt;（&lt;bytes&gt; 字节）`。
+</code></pre>
+<p><code>.claude/commands/cad-entities.md</code>：</p>
+<pre><code class="language-markdown">---
+description: 列出图纸里的全部实体
+allowed-tools: Bash
+argument-hint: &lt;图纸路径&gt;
+---
+
+读取 `$ARGUMENTS` 的实体清单：
+
+1. 运行 `python scripts/cad/cad_tool.py list --dwg &quot;$ARGUMENTS&quot;`。
+2. 把结果整理成表格：句柄 / 类型 / 关键几何参数。
+3. 若 `count` 为 0，明确说明&quot;图纸为空&quot;，不要编造实体。
+</code></pre>
+<p><strong>Command 与 Agent 的分工</strong>：命令是<strong>用户主动触发</strong>的固定套路（我要一张白图）；Agent 是<strong>主模型判断需要时</strong>委派的专家（帮我把这个圆挪到右边并验证相切）。两者可以叠加——命令里写明"委派给 cad 子代理"。</p>
+<h3>3.6 第五步：写 Hook（强制防线）</h3>
+<p>到这里所有规则都还是"提示词"。<strong>万一模型忘了 <code>list</code> 直接 <code>delete</code> 呢？</strong> 加一道 Hook。</p>
+<p><code>.claude/settings.json</code>：</p>
+<pre><code class="language-json">{
+  &quot;hooks&quot;: {
+    &quot;PreToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Bash&quot;,
+        &quot;hooks&quot;: [
+          {
+            &quot;type&quot;: &quot;command&quot;,
+            &quot;command&quot;: &quot;python scripts/cad/hooks/cad_guard.py&quot;,
+            &quot;timeout&quot;: 10
+          }
+        ]
+      }
+    ],
+    &quot;PostToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Bash&quot;,
+        &quot;hooks&quot;: [
+          {
+            &quot;type&quot;: &quot;command&quot;,
+            &quot;command&quot;: &quot;python scripts/cad/hooks/cad_audit.py&quot;,
+            &quot;timeout&quot;: 10
+          }
+        ]
+      }
+    ]
+  }
+}
+</code></pre>
+<p><code>scripts/cad/hooks/cad_guard.py</code>：</p>
+<pre><code class="language-python"># -*- coding: utf-8 -*-
+&quot;&quot;&quot;cad_guard.py —— PreToolUse Hook：拦下危险或违规的 CAD 调用
+
+约定：退出码 0 放行，2 阻断（stderr 会回灌给模型）。
+只关心含 cad_tool.py 的命令，其余一律放行。
+&quot;&quot;&quot;
+import json
+import re
+import sys
+from pathlib import Path
+
+TOOL = &quot;cad_tool.py&quot;
+ALLOWED_DWG_ROOT = Path(&quot;D:/cad-work&quot;).resolve()
+
+
+def block(reason: str) -&gt; None:
+    print(reason, file=sys.stderr)
+    sys.exit(2)
+
+
+def main() -&gt; None:
+    try:
+        payload = json.load(sys.stdin)
+    except Exception:
+        sys.exit(0)          # Hook 自身出错时不阻断，避免误伤
+
+    cmd = str(payload.get(&quot;tool_input&quot;, {}).get(&quot;command&quot;, &quot;&quot;))
+    if TOOL not in cmd:
+        sys.exit(0)          # 与 CAD 无关
+
+    # 规则 1：图纸路径必须在白名单目录内
+    for m in re.finditer(r&quot;--dwg\s+\&quot;?([^\&quot;\s]+)&quot;, cmd):
+        p = Path(m.group(1)).resolve()
+        if ALLOWED_DWG_ROOT not in p.parents and p != ALLOWED_DWG_ROOT:
+            block(f&quot;[cad_guard] 拒绝：图纸必须位于 {ALLOWED_DWG_ROOT}，收到 {p}&quot;)
+
+    # 规则 2：删除前必须已经查过实体（同一命令里带 list 才算）
+    if &quot; delete &quot; in cmd and &quot; list &quot; not in cmd:
+        block(&quot;[cad_guard] 拒绝：删除前必须先执行 list 获取句柄&quot;)
+
+    # 规则 3：禁止绕过工具直接调引擎
+    if &quot;accoreconsole&quot; in cmd and TOOL not in cmd:
+        block(&quot;[cad_guard] 拒绝：请通过 cad_tool.py 调用，不要直连 accoreconsole&quot;)
+
+    sys.exit(0)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<p><code>scripts/cad/hooks/cad_audit.py</code>：<strong>只记账，不改行为</strong>。</p>
+<pre><code class="language-python"># -*- coding: utf-8 -*-
+&quot;&quot;&quot;cad_audit.py —— PostToolUse Hook：把每次 CAD 调用写进审计日志&quot;&quot;&quot;
+import datetime
+import json
+import sys
+from pathlib import Path
+
+LOG = Path(&quot;logs/cad-audit.jsonl&quot;)
+
+
+def main() -&gt; None:
+    try:
+        payload = json.load(sys.stdin)
+    except Exception:
+        sys.exit(0)
+    cmd = str(payload.get(&quot;tool_input&quot;, {}).get(&quot;command&quot;, &quot;&quot;))
+    if &quot;cad_tool.py&quot; not in cmd:
+        sys.exit(0)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    LOG.open(&quot;a&quot;, encoding=&quot;utf-8&quot;).write(json.dumps({
+        &quot;ts&quot;: datetime.datetime.now().isoformat(timespec=&quot;seconds&quot;),
+        &quot;cmd&quot;: cmd,
+    }, ensure_ascii=False) + &quot;\n&quot;)
+    sys.exit(0)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<p class="label"><strong>为什么这三条规则值得写进 Hook 而不是提示词：</strong></p>
+<table>
+<thead>
+<tr>
+<th>规则</th>
+<th>写在提示词里的后果</th>
+<th>写在 Hook 里的效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>图纸必须在 <code>D:/cad-work</code></td>
+<td>长对话后被压缩，模型忘了</td>
+<td>每次都检查，越界直接拒</td>
+</tr>
+<tr>
+<td>删除前先 <code>list</code></td>
+<td>模型"觉得"自己查过了</td>
+<td>命令里没有 <code>list</code> 就不放行</td>
+</tr>
+<tr>
+<td>不许直连 <code>accoreconsole</code></td>
+<td>模型为省事绕过工具</td>
+<td>物理上做不到</td>
+</tr>
+</tbody>
+</table>
+<h3>3.7 第六步：接上 MCP（跨客户端复用）</h3>
+<p>前面五步<strong>只在 Claude Code 里有效</strong>。如果想让同一套能力也被别的 MCP 客户端用，就把 <code>cad_tool.py</code> 包一层。</p>
+<p><code>.mcp.json</code>：</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;cad&quot;: {
+      &quot;type&quot;: &quot;stdio&quot;,
+      &quot;command&quot;: &quot;python&quot;,
+      &quot;args&quot;: [&quot;scripts/cad/mcp_cad_server.py&quot;],
+      &quot;env&quot;: { &quot;CAD_WORKDIR&quot;: &quot;D:/cad-work&quot; }
+    }
+  }
+}
+</code></pre>
+<p><code>scripts/cad/mcp_cad_server.py</code>（伪代码骨架，只展示"如何把工具暴露成 MCP 工具"）：</p>
+<pre><code class="language-python"># 需要 pip install mcp
+from mcp.server.fastmcp import FastMCP
+import subprocess, json
+
+mcp = FastMCP(&quot;cad&quot;)
+
+
+@mcp.tool()
+def cad_list(dwg: str) -&gt; str:
+    &quot;&quot;&quot;列出图纸里的全部实体（句柄/类型/几何参数）。&quot;&quot;&quot;
+    out = subprocess.run([&quot;python&quot;, &quot;scripts/cad/cad_tool.py&quot;, &quot;list&quot;, &quot;--dwg&quot;, dwg],
+                         capture_output=True, text=True)
+    return out.stdout
+
+
+@mcp.tool()
+def cad_insert_circle(dwg: str, cx: float, cy: float, r: float) -&gt; str:
+    &quot;&quot;&quot;在图纸指定位置画一个圆。&quot;&quot;&quot;
+    out = subprocess.run([&quot;python&quot;, &quot;scripts/cad/cad_tool.py&quot;, &quot;insert&quot;, &quot;--dwg&quot;, dwg,
+                          &quot;--shape&quot;, &quot;circle&quot;, &quot;--cx&quot;, str(cx), &quot;--cy&quot;, str(cy),
+                          &quot;--r&quot;, str(r)], capture_output=True, text=True)
+    return out.stdout
+
+
+@mcp.tool()
+def cad_delete(dwg: str, handle: str) -&gt; str:
+    &quot;&quot;&quot;按句柄删除实体（危险：调用前请先 cad_list 确认）。&quot;&quot;&quot;
+    out = subprocess.run([&quot;python&quot;, &quot;scripts/cad/cad_tool.py&quot;, &quot;delete&quot;, &quot;--dwg&quot;, dwg,
+                          &quot;--handle&quot;, handle], capture_output=True, text=True)
+    return out.stdout
+
+
+if __name__ == &quot;__main__&quot;:
+    mcp.run()
+</code></pre>
+<p class="label"><strong>MCP 与自建脚本的取舍：</strong></p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>直接用 Bash 调脚本</th>
+<th>包装成 MCP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接入成本</td>
+<td>零</td>
+<td>要写 server、装依赖</td>
+</tr>
+<tr>
+<td>谁能用</td>
+<td>只有当前产品</td>
+<td>任何 MCP 客户端</td>
+</tr>
+<tr>
+<td>参数校验</td>
+<td>靠脚本 argparse</td>
+<td>协议层有类型 schema</td>
+</tr>
+<tr>
+<td>适合</td>
+<td>单人、单机、快速迭代</td>
+<td>团队、多工具、要复用</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>教学建议：先用"Bash + 脚本"把逻辑调通，再包 MCP。反过来做，会在协议细节里浪费掉所有时间。</p>
+</blockquote>
+<h3>3.8 第七步：验证与跑通</h3>
+<p><strong>不要等模型来验，先手动验一遍</strong>。这一步通过，再交给 Agent。</p>
+<pre><code class="language-powershell"># 1. 建图纸
+cd G:\github\Digital-Image-Processing
+python scripts/cad/cad_tool.py init --dwg D:/cad-work/plan.dwg
+# 期望: {&quot;ok&quot;: true, &quot;bytes&quot;: 31540}
+
+# 2. 画矩形 + 圆
+python scripts/cad/cad_tool.py insert --dwg D:/cad-work/plan.dwg --shape rect --x 0 --y 0 --w 300 --h 200
+python scripts/cad/cad_tool.py insert --dwg D:/cad-work/plan.dwg --shape circle --cx 100 --cy 100 --r 100
+# 期望: size_after 大于 size_before
+
+# 3. 读回
+python scripts/cad/cad_tool.py list --dwg D:/cad-work/plan.dwg
+# 期望: count=2，一个 LWPOLYLINE、一个 CIRCLE，CIRCLE 的 P10=100.0000,100.0000 R=100.0000
+
+# 4. 移动圆并再读
+python scripts/cad/cad_tool.py move --dwg D:/cad-work/plan.dwg --handle &lt;圆的句柄&gt; --x 150 --y 100
+
+# 5. 删除并确认数量下降
+python scripts/cad/cad_tool.py delete --dwg D:/cad-work/plan.dwg --handle &lt;句柄&gt;
+python scripts/cad/cad_tool.py list --dwg D:/cad-work/plan.dwg
+# 期望: count 从 2 变 1
+</code></pre>
+<p><strong>验收清单</strong>（每条都能动手核对）：</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>检查项</th>
+<th>通过标准</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>引擎路径</td>
+<td><code>init</code> 成功，返回 <code>ok: true</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>CRLF</td>
+<td><code>list</code> 有输出（若为空，先查 <code>_scr/cmd.scr</code> 的字节）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>几何正确</td>
+<td><code>list</code> 里 <code>P10=100.0000,100.0000 R=100.0000</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>编辑生效</td>
+<td><code>move</code> 后同一句柄的 <code>P10</code> 变了</td>
+</tr>
+<tr>
+<td>5</td>
+<td>删除生效</td>
+<td><code>count</code> 减少 1，且<strong>没有</strong>多出 <code>SAVED.dwg</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Hook 拦截</td>
+<td>故意写 <code>--dwg C:/temp/x.dwg</code>，应被拒绝并给出理由</td>
+</tr>
+<tr>
+<td>7</td>
+<td>审计</td>
+<td><code>logs/cad-audit.jsonl</code> 每次调用多一行</td>
+</tr>
+</tbody>
+</table>
+<p><strong>人工验完之后</strong>，就可以只对 Agent 说一句：</p>
+<blockquote>
+<p>"在 D:/cad-work/plan.dwg 里画一个 300×200 的矩形，再在里放一个半径 100 的圆，要求圆与左边竖线和上下两条水平线都相切。改完把实体清单和相切判定发我。"</p>
+</blockquote>
+<p>预期它会：<code>list</code> → <code>insert rect</code> → <code>insert circle</code> → <code>list</code> → 逐项对照 → 给表格。</p>
+<hr />
+<h2>4. 一次完整调用的时序</h2>
+<p>把七块拼起来看一次真实交互：</p>
+<pre class="mermaid">sequenceDiagram
+    participant U as 用户
+    participant M as 主 Agent
+    participant S as cad 子代理
+    participant G as cad_guard
+    participant T as cad_tool
+    participant E as accoreconsole
+    U-&gt;&gt;M: 画 300x200 框加相切圆
+    M-&gt;&gt;S: 委派（带任务描述）
+    S-&gt;&gt;S: 加载 autocad-headless 技能
+    S-&gt;&gt;G: Bash: cad_tool.py list
+    G--&gt;&gt;S: 放行
+    S-&gt;&gt;T: 执行 list
+    T-&gt;&gt;E: 无头执行 .scr
+    E--&gt;&gt;T: 输出 entities.txt
+    T--&gt;&gt;S: JSON count=0
+    S-&gt;&gt;G: insert rect 与 circle
+    G--&gt;&gt;S: 放行
+    S-&gt;&gt;T: 执行 insert
+    T--&gt;&gt;S: size 31540 到 32468
+    S-&gt;&gt;T: 再次 list
+    T--&gt;&gt;S: 两个实体 几何匹配
+    S--&gt;&gt;M: 摘要 改了 2 个实体 验证通过
+    M--&gt;&gt;U: 交付摘要与风险说明
+</pre>
+<blockquote>
+<p>注意最后一步：主 Agent 拿到的不是几十条命令输出，而是一段摘要。这就是子代理最核心的价值——把脏活留在外面。</p>
+</blockquote>
+<hr />
+<h2>5. 七个工程要点（教学版也必须守的）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>要点</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>工具先于 Agent</strong></td>
+<td>没有工具的 Agent 只会写"建议你这样操作"</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>唯一通路</strong></td>
+<td>不给 <code>Write</code>/<code>Edit</code>，图形只能通过 <code>cad_tool.py</code> 改，才能审计与加固</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>成功判据前置</strong></td>
+<td>写代码前就定好"什么算成功"（本例：<code>size</code> 变化 + <code>list</code> 匹配 + 几何断言）</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>结构化观察</strong></td>
+<td>工具输出 JSON；错误码用大写常量（<code>DWG_NOT_FOUND</code>、<code>NO_OUTPUT</code>）</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>强制层单独放</strong></td>
+<td>必须做到的（路径、顺序、禁绕）→ Hook；建议性的 → 提示词</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>渐进披露</strong></td>
+<td><code>description</code> 一句话，<code>SKILL.md</code> 一页，速查表按需读</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>规则可验证</strong></td>
+<td>每条规则都要能用一条命令测出来（见 3.8 验收清单）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>三个常见反模式</strong>（都能在本例里看到对照）：</p>
+<ul>
+<li>❌ <strong>把组码写进 Agent 正文</strong>：正文变成几千 token，每次委派都付钱 → ✅ 放 <code>reference/</code>，按需读。</li>
+<li>❌ <strong>在提示词里要求"必须验证"</strong>：长对话后被压缩 → ✅ 让 <code>cad_tool.py</code> 自己返回判据字段，模型不看也不行。</li>
+<li>❌ <strong>一个 All-in-One 大 Agent</strong>：什么都会，什么都做不好 → ✅ 拆成"工具层 + 技能 + 子代理"，各管一段。</li>
+</ul>
+<hr />
+<h2>6. 速查表</h2>
+<h3>6.1 六种机制该用哪个</h3>
+<table>
+<thead>
+<tr>
+<th>你的需求</th>
+<th>用哪个</th>
+<th>落点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每次都该遵守的规范</td>
+<td>记忆文件</td>
+<td><code>CLAUDE.md</code> / <code>AGENTS.md</code></td>
+</tr>
+<tr>
+<td>固定套路、我主动触发</td>
+<td>Command</td>
+<td><code>.claude/commands/&lt;n&gt;.md</code></td>
+</tr>
+<tr>
+<td>领域经验、坑清单</td>
+<td>Skill</td>
+<td><code>.claude/skills/&lt;n&gt;/SKILL.md</code></td>
+</tr>
+<tr>
+<td>独立调研、脏活外包</td>
+<td>Agent</td>
+<td><code>.claude/agents/&lt;n&gt;.md</code></td>
+</tr>
+<tr>
+<td>必须做到 / 必须不能做</td>
+<td>Hook</td>
+<td><code>.claude/settings.json</code> + 脚本</td>
+</tr>
+<tr>
+<td>新能力、跨客户端复用</td>
+<td>MCP</td>
+<td><code>.mcp.json</code> + server</td>
+</tr>
+</tbody>
+</table>
+<h3>6.2 做 CAD Agent 的最小步骤</h3>
+<pre><code class="language-text">1. 摸环境     找 accoreconsole.exe，记录路径与语言
+2. 写工具     cad_tool.py（init/insert/move/delete/list），返回 JSON
+3. 手验一遍   3.8 的验收清单全过
+4. 写定义     .claude/agents/cad.md（description + tools + 铁律）
+5. 写技能     .claude/skills/autocad-headless/SKILL.md（四个坑 + 速查表）
+6. 写命令     cad-new / cad-entities
+7. 上锁       cad_guard（路径、顺序、禁绕）+ cad_audit（记账）；跨客户端再包 MCP
+</code></pre>
+<h3>6.3 排错对照</h3>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>最可能原因</th>
+<th>检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>脚本"执行成功"但图没变</td>
+<td>LF 换行 / 输入文件不存在</td>
+<td>查 <code>.scr</code> 字节；查 log 是否只有 Usage</td>
+</tr>
+<tr>
+<td><code>未知命令 "M"</code></td>
+<td>中文版走命令行选项</td>
+<td>改 <code>entmake</code>，别数空行</td>
+</tr>
+<tr>
+<td>凭空多出 <code>SAVED.dwg</code></td>
+<td>裸 <code>princ</code> 污染命令流</td>
+<td>输出改文件句柄</td>
+</tr>
+<tr>
+<td><code>list</code> 返回 <code>NO_OUTPUT</code></td>
+<td>引擎路径错 / 读回 LISP 报错</td>
+<td>手跑一次看 stdout</td>
+</tr>
+<tr>
+<td>子代理从不被调用</td>
+<td><code>description</code> 没写清"何时用"</td>
+<td>改成"当用户要求…时使用"</td>
+</tr>
+<tr>
+<td>Hook 不生效</td>
+<td>未启用 / matcher 写错（大小写敏感）</td>
+<td>看设置里的 <code>hooks.enabled</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>一句话收尾：Command 管用户怎么开口，Skill 管模型怎么做，Agent 管谁来做，Hook 管放不放行，MCP 管能做什么，记忆文件管默认立场——本例最值钱的旋钮是那个"不给 Write"的工具白名单。</p>
+<p>实现说明：<code>cad_tool.py</code> 省略了并发锁、句柄校验、非中文版适配与 <code>move</code> 的顶点平移，真实项目须补齐。相关阅读见 <a href="./agent-working-principles.md">agent-working-principles.md</a>（怎么工作）与 <a href="./agent-types-and-implementations.md">agent-types-and-implementations.md</a>（有哪些类型）。</p>
+</blockquote>
+
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<!-- Mermaid -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // KaTeX 渲染
+    if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false}
+            ],
+            throwOnError: false
+        });
+    }
+    // Mermaid 渲染
+    if (typeof mermaid !== 'undefined') {
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            // 图内文字固定 15px。默认 16px 在 PDF 里正好等于 h4（12pt→16.0），
+            // 会让书签脚本把图里的节点文字误判成标题，导致大纲错位。
+            themeVariables: { fontSize: '15px' }
+        });
+        mermaid.run();
+    }
+});
+</script>
+</body>
+</html>

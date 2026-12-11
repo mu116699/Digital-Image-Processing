@@ -1,4 +1,4 @@
-# Digital-Image-Processing
+﻿# Digital-Image-Processing
 
 数字图像处理学习笔记与知识速查仓库，涵盖颜色空间理论、色度子采样、图像描述子、经典机器学习算法、CNN / Transformer 原理、JPEG / JPEG 2000 压缩原理、内积 / 卷积 / 傅里叶变换基础以及深度学习经典论文总览等主题。每份笔记均提供 Markdown 源文件与对应的 PDF 版本。
 
@@ -17,7 +17,10 @@
 | [内积、互相关、卷积定理与傅里叶变换](inner-product-correlation-convolution-fourier.md) | 独立知识速查文件：把内积、卷积、互相关、傅里叶变换、卷积定理这五个彼此纠缠的概念一次讲清，**连续版本与离散版本分开推导、分开实现**。第 0 部分给全局地图、符号约定与连续/离散对照骨架；第一部分（1–5 章）讲连续内积、连续卷积、连续互相关、连续傅里叶变换（含 4.8 节 **12 对常用二维傅里叶变换对**）、连续卷积定理；第二部分（6–11 章）讲离散内积、离散线性卷积、离散互相关、DTFT/DFT、离散卷积定理，以及**采样定理**（14 节：采样模型、奈奎斯特–香农定理、理想重建、混叠、过采样与欠采样、抽取与内插、二维图像采样、截断泄漏、频域采样、CFT/DTFT/DFT 对照、连续→离散替换表）；第三部分（12–17 章）给统一内积视角、相同点、不同点、常见坑、图像处理落地与结论；附录含公式速查、代码速查、术语中英对照与数值验证记录（误差均为实测）。 |
 | [深度学习经典论文原理总览](deep-learning-papers-principles.md) | 基于《论文总览.xlsx》整理，覆盖 CNN、视觉 Transformer、生成模型、目标检测、对比学习、视频理解、多模态、NLP、分布式训练、GNN、优化理论、新领域应用、CLIP 生态、综述与 2023-2025 大模型进展共 15 大类；146 篇经典论文/工作按「核心思想 → 关键设计 → 影响与意义」逐篇讲解，附录提供按年份与按技术脉络的双索引速查表。 |
 | [Claude Code 使用手册](claude-code-usage-guide.md) | 工具类手册（与图像处理主题无关）：基于本机实测 Claude Code v2.1.296（Windows）的**快速掌握版**，共 13 章 + 21 个可直接敲的例子，覆盖入门命令、斜杠命令 / 快捷键速查、网关与四种形态、权限工具、上下文记忆、子代理 / 后台 / 云会话、Skill / Hook / MCP / 插件、Git 回退、无头脚本、配置排障与 30 天路线，完整参考收在第 13 章。 |
+| [Agent 类型、实现原理与产品横评](agent-types-and-implementations.md) | 工具类文档（上一文的续篇）：先定坐标（谁决定下一步 / 状态放哪 / 怎么验证），再按"控制权转移"把 Agent 切成 **11 类**——T1 ReAct、T2 显式控制流（Plan/Router/Pipeline）、T3 MRKL 路由、T4 委派子代理、T5 并行采样、T6 树搜索（ToT/LATS）、T7 反思（Reflexion）、T8 终生学习（Voyager）、T9 多智能体（层级/群聊/流水线/共享黑板）、T10 长时后台、T11 训练式（PPO/GRPO/R1）。每类逐步骤讲清**作用 / 实现 / 失效模式**，含伪代码、UCT 与投票公式、11 类横评表；再把 **Claude Code / ZCode / DeepSeek Harness / WorkBuddy** 逐一对照"支持哪些类型、用什么机制落地、边界在哪"，附四产品总对比与选型口诀。 |
 | [Claude Code 使用手册（完整版）](claude-code-usage-guide-full.md) | 上一版留档：26 章，逐章展开安装配置、启动参数全表、交互界面与快捷键全表、斜杠命令全表、内置工具、权限、上下文、子代理、Skills / Hooks / MCP / 插件、会话管理、Git / PR / CI、无头脚本、配置与故障排查、本机环境等，适合按主题深入查阅。 |
+| [Agent 工作机制：一次请求的完整调用链路](agent-working-principles.md) | 工具类文档（图解版 + 机制版合并）：用「想 → 做 → 看」循环解释 Agent 为什么不直接改文件；六个角色分工表（LLM / Runtime / Tool / Permission / Skill / Hook）；上下文如何拼装、每一轮的 token 如何增长（含公式）；改代码与浏览器填表两条场景线的逐帧回放与 Mermaid 时序图；Command / Skill / Agent / MCP / Hook / Plugin 的边界对照；权限 / Hook / 沙箱三层护栏与 Hook 七事件；上下文压缩与失效症状；末尾附三张速查表。 |
+| [Agent 定制机制与 CAD Agent 实战](agent-customization-and-cad-agent.md) | 工具类文档（Agent 三篇之三）：把 **Command / Skill / Agent / Hook / MCP** 等定制机制一次讲清——统一用「谁触发 / 上下文从哪来 / 影响谁 / 失效模式」四问定位，再给一张机制对照表与选型口诀；随后以「用 Agent 调用 AutoCAD 画图、改图、删图」为完整教学案例，从目录结构、`cad_tool.py` 骨架、`.claude/agents/cad.md`、`SKILL.md`、两个斜杠命令、`settings.json` + 护栏/审计 Hook、`.mcp.json` + MCP 服务器七步走通，配完整时序图、七个工程要点（工具收窄、护栏前置、审计留痕、失败可诊断）与验收清单。 |
 
 > 各文档的 PDF 版本与同名 Markdown 文件位于同一目录，便于离线阅读与打印。
 > 所有 PDF 均已写入**目录书签（outline）**，可在阅读器的书签面板中按层级跳转。

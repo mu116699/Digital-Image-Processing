@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Agent 类型、实现原理与产品横评</title>
+    <style>
+@page {
+    margin: 20mm 18mm 20mm 18mm;
+    size: A4;
+}
+* { box-sizing: border-box; }
+body {
+    /* 正文用宋体五号（10.5pt），与常见中文排版一致 */
+    font-family: "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    color: #000;
+    margin: 0;
+    padding: 0;
+    text-align: justify;
+    orphans: 2;
+    widows: 2;
+}
+
+/* ── 标题 ── */
+h1 {
+    font-size: 22pt;
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 8pt;
+    margin: 0 0 6pt 0;
+    page-break-after: avoid;
+}
+h2 {
+    font-size: 16pt;
+    font-weight: bold;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: always;
+    page-break-after: avoid;
+}
+h2:first-of-type { page-break-before: avoid; }
+h3 {
+    font-size: 14pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
+    page-break-after: avoid;
+}
+h4 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 4pt 0;
+    page-break-after: avoid;
+}
+
+/* ── 段落 ── */
+p { margin: 0 0 6pt 0; text-align: justify; }
+
+/* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
+   注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
+   会把 <p><strong>标签</strong>：</p> 里的 <strong> 误判为唯一子元素，
+   导致 display:block 生效、结尾的冒号被挤到下一行。
+   因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
+p.label > strong {
+    display: block;
+    font-weight: bold;
+    color: #000;
+    margin-top: 8pt;
+    margin-bottom: 2pt;
+}
+
+/* ── 列表 ── */
+ul, ol { margin: 0 0 6pt 0; padding-left: 2em; }
+li { margin: 2pt 0; }
+
+/* ── 代码 ── */
+code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 9.5pt;
+    background-color: #f2f2f2;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+pre {
+    background-color: #f7f7f7;
+    border: 0.5pt solid #ddd;
+    border-radius: 2px;
+    padding: 6pt 8pt;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: auto;
+    margin: 6pt 0;
+}
+pre code {
+    background-color: transparent;
+    padding: 0;
+    font-size: 9pt;
+    line-height: 1.45;
+}
+
+/* ── Mermaid 图 ── */
+pre.mermaid, .mermaid {
+    text-align: center;
+    background-color: white;
+    border: none;
+    padding: 6pt 0;
+    page-break-inside: avoid;
+}
+/* 限制高度，保证单张图能落在一页内，避免整块被推到下一页留下大片空白。
+   Mermaid 会给 <svg> 写内联 style="max-width:…px"，故需 !important 覆盖。 */
+.mermaid svg {
+    max-width: 100% !important;
+    max-height: 200mm !important;
+    height: auto !important;
+}
+
+/* ── 表格 ── */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 6pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    page-break-inside: auto;   /* 允许跨页，否则长表整块被推到下一页 */
+}
+thead { display: table-header-group; }  /* 跨页时每页重复表头 */
+tr { page-break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background-color: #eee; font-weight: bold; }
+tr:nth-child(even) { background-color: #fafafa; }
+
+/* ── 引用 ── */
+blockquote {
+    border-left: 2pt solid #999;
+    background-color: #f7f7f7;
+    padding: 6pt 10pt;
+    margin: 6pt 0;
+    color: #333;
+    page-break-inside: auto;
+}
+blockquote p { margin: 0 0 3pt 0; }
+
+/* ── 链接 / 分隔线 ── */
+a { color: #000; text-decoration: none; }
+hr { border: none; border-top: 0.5pt solid #ccc; margin: 10pt 0; }
+
+/* ── 打印优化 ── */
+h2, h3, h4 { page-break-after: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 17pt;          /* 刻意避开 22/16/14/12，避免被书签脚本误判为标题 */
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 1pt 0;
+    font-size: 10pt;
+    line-height: 1.4;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 11pt; font-weight: bold; margin-top: 6pt; }
+ul.toc li.lvl2 { font-weight: bold; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>Agent 类型、实现原理与产品横评</h1>
+<blockquote>
+<p>上一份文档 <a href="./agent-working-principles.md">agent-working-principles.md</a> 讲的是<strong>一条</strong>主线：<code>分析上下文 → 思考 → 选工具 → 执行 → 收观察 → 迭代 → 呈现 → 总结</code>。那是<strong>自主型 Agent（ReAct 范式）</strong>的标准流程，但<strong>只是其中一种</strong>。</p>
+<p>本文分两部分：</p>
+<ul>
+<li><strong>上半部分（第 0–7 章）</strong>：把 Agent 按"<strong>谁在控制流程、状态放在哪、如何验证</strong>"切成 11 类，逐类讲清<strong>每一步做什么、为什么需要这一步、如何实现</strong>（伪代码 + 关键机制 + 失效模式）。</li>
+<li><strong>下半部分（第 8–12 章）</strong>：横向对比 <strong>Claude Code / ZCode / DeepSeek Harness / WorkBuddy</strong> 四个产品各自支持哪些类型、用什么机制落地、边界在哪里。</li>
+</ul>
+<p>其中 <strong>2.4 节</strong>与 <strong>10.2 节</strong>用一份<strong>本机实测</strong>展开：Agent 驱动 AutoCAD 2022 画相切图，连续 4 次失败（每次都返回退出码 0）后换技术路线成功。它说明了一个论文里不会讲的问题——<strong>当外部程序连报错都不给你，"观察"这一步必须由 Agent 自己构造。</strong></p>
+</blockquote>
+<hr />
+<h2>目录</h2>
+<ul>
+<li><a href="#0-先定坐标系三个问题决定一切">0. 先定坐标系：三个问题决定一切</a></li>
+<li><a href="#1-类型地图与谱系">1. 类型地图与谱系</a></li>
+<li><a href="#2-t1-react自由交错的循环">2. T1 ReAct：自由交错的循环</a></li>
+<li><a href="#24-深入一步执行黑盒外部程序时五个环节各要做什么">2.4 深入一步：「执行」黑盒外部程序</a>- <a href="#3-t2-显式控制流plan--router--pipeline">3. T2 显式控制流（Plan / Router / Pipeline）</a></li>
+<li><a href="#4-t5t6-多路径搜索self-consistency--tot--lats">4. T5–T6 多路径搜索（Self-Consistency / ToT / LATS）</a></li>
+<li><a href="#5-t7t8-学习与适应reflexion--voyager">5. T7–T8 学习与适应（Reflexion / Voyager）</a></li>
+<li><a href="#6-t9t11-组织形态多智能体--长期记忆--训练式">6. T9–T11 组织形态（多智能体 / 长期记忆 / 训练式）</a></li>
+<li><a href="#7-一张表横评11-类流程步骤--作用--实现--失效">7. 一张表横评：11 类流程步骤 × 作用 × 实现 × 失效</a></li>
+<li><a href="#8-claude-code-支持哪些类型怎么实现">8. Claude Code 支持哪些类型、怎么实现</a></li>
+<li><a href="#9-zcode-支持哪些类型怎么实现">9. ZCode 支持哪些类型、怎么实现</a></li>
+<li><a href="#10-deepseek-harness-与-workbuddy">10. DeepSeek Harness 与 WorkBuddy</a></li>
+<li><a href="#实测证据一次真实的-cad-调用">10.2 WorkBuddy 的实测证据</a></li>
+<li><a href="#11-四产品总对比与选型">11. 四产品总对比与选型</a></li>
+<li><a href="#12-速查表">12. 速查表</a></li>
+</ul>
+<hr />
+<h2>0. 先定坐标系：三个问题决定一切</h2>
+<p>所有"Agent 类型"的差异，归根到底由三个问题决定：</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>可选答案</th>
+<th>决定了什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Q1 谁决定下一步做什么？</strong></td>
+<td>模型每轮临场决定 / 写死的代码 / 脚本 / 另一个 Agent / 训练出的策略</td>
+<td>灵活性 vs 可预测性</td>
+</tr>
+<tr>
+<td><strong>Q2 中间状态放在哪？</strong></td>
+<td>上下文窗口 / 外部变量 / 共享任务列表 / 文件与技能库 / 模型权重</td>
+<td>成本、可恢复性、能否复现</td>
+</tr>
+<tr>
+<td><strong>Q3 怎么判断"做对了"？</strong></td>
+<td>环境事实（exit code、测试）/ 自评 / 多数投票 / 价值函数 / 训练奖励</td>
+<td>是否能自纠、可靠性上限</td>
+</tr>
+</tbody>
+</table>
+<p>把这三个问题画成一条轴：</p>
+<pre class="mermaid">flowchart LR
+    A[&quot;写死代码 / 脚本&lt;br/&gt;Q1=代码&quot;] --&gt; B[&quot;显式控制流&lt;br/&gt;Q1=代码+少量模型决策&quot;]
+    B --&gt; C[&quot;ReAct 自由循环&lt;br/&gt;Q1=模型（每轮）&quot;]
+    C --&gt; D[&quot;多路径搜索&lt;br/&gt;Q1=模型+搜索算法&quot;]
+    D --&gt; E[&quot;自我反思 / 技能库&lt;br/&gt;跨试次学习&quot;]
+    E --&gt; F[&quot;训练式 Agent&lt;br/&gt;Q1=策略参数&quot;]
+    style A fill:#1b2028,stroke:#6b7684,color:#eee
+    style C fill:#2d2440,stroke:#a78bfa,color:#eee
+    style F fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<p><strong>越往左越可预测、越便宜；越往右越灵活、越贵、越难调试。</strong> 产品工程实践几乎都落在中间三类里，再往上叠加学习层。</p>
+<hr />
+<h2>1. 类型地图与谱系</h2>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>类型</th>
+<th>一句话</th>
+<th>代表工作</th>
+<th>Q1 控制者</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>T0</strong></td>
+<td>单次推理（Reflex）</td>
+<td>一次输入一次输出，不循环</td>
+<td>普通 LLM 调用</td>
+<td>不适用</td>
+</tr>
+<tr>
+<td><strong>T1</strong></td>
+<td>ReAct</td>
+<td>想→做→看 自由交错</td>
+<td>ReAct (arXiv 2210.03629)</td>
+<td>模型，每轮</td>
+</tr>
+<tr>
+<td><strong>T2</strong></td>
+<td>显式控制流</td>
+<td>流程写死在代码里</td>
+<td>Plan-and-Solve Prompting（零样本）；编程框架里的 Plan-Router-Pipeline</td>
+<td>代码</td>
+</tr>
+<tr>
+<td><strong>T3</strong></td>
+<td>工具/插件化（MRKL）</td>
+<td>模型只做"路由到哪个模块"</td>
+<td>MRKL Systems (arXiv 2205.00445)</td>
+<td>模型（路由器）</td>
+</tr>
+<tr>
+<td><strong>T4</strong></td>
+<td>委派型（Subagent as Tool）</td>
+<td>把"另一个 Agent"当成一个工具调</td>
+<td>产品工程实践（Claude Code Agent 工具等）</td>
+<td>父 Agent</td>
+</tr>
+<tr>
+<td><strong>T5</strong></td>
+<td>并行采样</td>
+<td>采多条路径再聚合</td>
+<td>Self-Consistency (arXiv 2203.11171)</td>
+<td>采样策略 + 投票</td>
+</tr>
+<tr>
+<td><strong>T6</strong></td>
+<td>树搜索</td>
+<td>用搜索算法做前瞻与回溯</td>
+<td>LATS (arXiv 2310.04406)；ToT</td>
+<td>MCTS</td>
+</tr>
+<tr>
+<td><strong>T7</strong></td>
+<td>反思型</td>
+<td>用语言反馈替代梯度更新</td>
+<td>Reflexion (arXiv 2303.11366)</td>
+<td>模型 + 记忆缓冲</td>
+</tr>
+<tr>
+<td><strong>T8</strong></td>
+<td>终生学习型</td>
+<td>技能沉淀成可执行代码库</td>
+<td>Voyager (arXiv 2305.16291)</td>
+<td>课程 + 技能库</td>
+</tr>
+<tr>
+<td><strong>T9</strong></td>
+<td>多智能体协作</td>
+<td>多个角色对话/分工</td>
+<td>AutoGen (2308.08155)、MetaGPT (2308.00352)、Generative Agents (2304.03442)</td>
+<td>群聊/编排器</td>
+</tr>
+<tr>
+<td><strong>T10</strong></td>
+<td>自主长时运行</td>
+<td>后台常驻、事件驱动、慢思考</td>
+<td>产品工程实践（agent view / 后台会话）</td>
+<td>事件 + 调度器</td>
+</tr>
+<tr>
+<td><strong>T11</strong></td>
+<td>训练式</td>
+<td>用 RL 把行为烧进权重</td>
+<td>DeepSeek-R1 (2501.12948)、GRPO (2402.03300)</td>
+<td>策略参数</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>编号顺序按"控制权转移"排列：T1–T4 是<strong>单 Agent 的控制方式</strong>，T5–T6 是<strong>在控制之上加搜索</strong>，T7–T8 是<strong>在搜索之上加学习</strong>，T9–T11 是<strong>在单 Agent 之上加组织与训练</strong>。</p>
+<p>选型建议一句话：<strong>能写死就别交给模型（T2）</strong>，<strong>不确定但单步可解就用 T1</strong>，<strong>怕单步错就用 T5/T6</strong>，<strong>需要跨次改进就叠 T7/T8</strong>，<strong>真的需要并行/长时才上 T9/T10</strong>。</p>
+</blockquote>
+<pre class="mermaid">flowchart LR
+    ROOT[&quot;Agent 类型谱系&quot;] --&gt; CTRL[&quot;流程控制&lt;br/&gt;谁决定下一步&quot;]
+    ROOT --&gt; LEARN[&quot;学习机制&lt;br/&gt;跨次改进&quot;]
+    ROOT --&gt; ORG[&quot;组织形态&lt;br/&gt;多个体 / 长时 / 训练&quot;]
+    CTRL --&gt; T2[&quot;T2 显式控制流&quot;]
+    CTRL --&gt; T1[&quot;T1 ReAct&quot;]
+    CTRL --&gt; T3[&quot;T3 MRKL 路由&quot;]
+    CTRL --&gt; T4[&quot;T4 委派子代理&quot;]
+    CTRL --&gt; T5[&quot;T5 并行采样&quot;]
+    CTRL --&gt; T6[&quot;T6 树搜索&quot;]
+    LEARN --&gt; T7[&quot;T7 Reflexion 反思&quot;]
+    LEARN --&gt; T8[&quot;T8 Voyager 技能库&quot;]
+    ORG --&gt; T9[&quot;T9 多智能体&quot;]
+    ORG --&gt; T10[&quot;T10 长时后台&quot;]
+    ORG --&gt; T11[&quot;T11 RL 训练&quot;]
+    style T1 fill:#2d2440,stroke:#a78bfa,color:#eee
+    style T2 fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style T7 fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style T9 fill:#3a1a2a,stroke:#f472b6,color:#eee
+    style T11 fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<hr />
+<h2>2. T1 ReAct：自由交错的循环</h2>
+<pre class="mermaid">flowchart TD
+    A[&quot;分析上下文&lt;br/&gt;任务 + 历史 + 观察&quot;] --&gt; B[&quot;思考&lt;br/&gt;本轮要做什么&quot;]
+    B --&gt; C{&quot;信息够了吗?&quot;}
+    C --&gt;|&quot;不够（高频）&quot;| D[&quot;选工具&lt;br/&gt;动作 + 参数&quot;]
+    D --&gt; E[&quot;执行&lt;br/&gt;Runtime 真实副作用&quot;]
+    E --&gt; F[&quot;收观察&lt;br/&gt;结果/报错转文本&quot;]
+    F --&gt; G[&quot;迭代&lt;br/&gt;追加历史，回到分析&quot;]
+    G --&gt; A
+    C --&gt;|&quot;够了&quot;| H[&quot;呈现&lt;br/&gt;输出给用户&quot;]
+    H --&gt; I[&quot;总结&lt;br/&gt;本轮结论 / 未完成事项&quot;]
+    style A fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style B fill:#2d2440,stroke:#a78bfa,color:#eee
+    style E fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style H fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<h3>2.1 每一步的作用与实现</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>这一步到底在解决什么</th>
+<th>怎么实现</th>
+<th>省掉它会怎样</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>分析上下文</strong></td>
+<td>把"任务 + 已发生的事实"装进模型眼前</td>
+<td>拼装：系统提示 + 工具 schema + 历史 + 观察</td>
+<td>模型只能凭想象猜代码/页面状态 → 幻觉</td>
+</tr>
+<tr>
+<td><strong>思考</strong></td>
+<td>产生显式推理轨迹，抑制错误传播（ReAct 论文的核心发现）</td>
+<td>思维摘要写在同一条消息里（<code>thinking</code> / <code>reasoning_content</code>），或干脆只体现在工具选择上</td>
+<td>多跳任务容易"跳到结论"，错误被后续动作继承</td>
+</tr>
+<tr>
+<td><strong>选工具</strong></td>
+<td>把"意图"压成<strong>可执行的结构化值</strong></td>
+<td>工具 schema（名/参数/枚举）+ 结构化输出（JSON）/ 原生 function calling</td>
+<td>意图无法落地；或落地成自由文本，宿主解析失败</td>
+</tr>
+<tr>
+<td><strong>执行</strong></td>
+<td>唯一的真实副作用发生点</td>
+<td>Runtime 校验参数 → 权限/沙箱 → spawn 进程 / 读写文件 / CDP 调用</td>
+<td>没有任何变化发生</td>
+</tr>
+<tr>
+<td><strong>收观察</strong></td>
+<td>把世界的反馈<strong>翻译回模型能读的文本</strong></td>
+<td>截断超长输出、保留 exit code、错误分类（<code>HarnessError</code> 带 <code>code</code>）</td>
+<td>模型看不到报错 → 无法自纠；输出刷屏 → 烧掉预算</td>
+</tr>
+<tr>
+<td><strong>迭代</strong></td>
+<td>用事实替换假设；是 Agent 强于一次性生成的根因</td>
+<td>追加历史后再次请求；设最大轮数 / token 预算 / 无进展检测</td>
+<td>单轮做完 = 成本低但正确率差；不死循环需上限</td>
+</tr>
+<tr>
+<td><strong>呈现</strong></td>
+<td>面向人的交付：diff、报告、截图</td>
+<td>UI 卡片（diff/terminal/read/search）与文本分离</td>
+<td>人得自己去翻日志</td>
+</tr>
+<tr>
+<td><strong>总结</strong></td>
+<td>交代改了什么、验证了什么、还剩什么风险</td>
+<td>结构化收尾（改动/验证/风险）+ 未完成项写入待办</td>
+<td>下次会话重复劳动</td>
+</tr>
+</tbody>
+</table>
+<h3>2.2 伪代码（最小可运行结构）</h3>
+<pre><code class="language-python">def react_loop(task, tools, budget=30):
+    history = [sys_prompt(tools), user(task)]
+    for _ in range(budget):
+        msg = llm(history, tool_schemas=tools.schemas())
+        history.append(msg)
+        if not msg.tool_calls:                 # 停止条件 1：无工具调用
+            return msg.content                 #        呈现 + 总结
+        for call in msg.tool_calls:
+            spec = tools.lookup(call.name)
+            try:
+                args = spec.validate(call.arguments)   # 参数校验在模型之外
+            except SchemaError as e:
+                history.append(err_result(call.id, e)); continue
+            verdict = policy.check(spec, args)         # allow / ask / deny
+            if verdict == &quot;deny&quot;:
+                history.append(err_result(call.id, &quot;denied&quot;)); continue
+            result = spec.execute(args)                # 执行：唯一副作用点
+            history.append(render(call.id, result))    # 收观察：规范化后回灌
+    return give_up(history)                    # 停止条件 2：预算耗尽
+</code></pre>
+<h3>2.3 实现要点与失效模式</h3>
+<ul>
+<li><strong>无状态重放</strong>：每轮都把完整历史重新喂给模型，这是 ReAct 简单、可复现、也贵的根源。</li>
+<li><strong>观察质量 &gt; 模型质量</strong>：同样的模型，<code>exit code</code> + 末 40 行比"执行成功"四个字有用得多。</li>
+<li><strong>失效模式</strong>：① 无进展打转（同一工具同参数重复）；② 观察被截断后关键信息丢失；③ 工具太多导致选错（工具描述本身吃 token）。</li>
+<li><strong>缓解手段</strong>：无进展检测、并行工具调用、工具按需加载（Skill 渐进披露）。</li>
+</ul>
+<h3>2.4 深入一步：「执行」黑盒外部程序时，五个环节各要做什么</h3>
+<p>表 2.1 把执行当成一步，但<strong>驱动不可控的外部程序</strong>（CAD、EDA、排版软件、老 ERP、没有 <code>--json</code> 的商业 CLI）时，"执行"内部还要再分五步，而且宿主帮不上忙。以下用同一份实测案例展开：<strong>Agent 调用 AutoCAD 2022 的 <code>accoreconsole.exe</code> 画一个 300×200 矩形 + R=100 相切圆</strong>（完整复盘见 <a href="./agent-working-principles.md">agent-working-principles.md 第 6.6 节</a>）。</p>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>作用</th>
+<th>实现</th>
+<th>本例实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>环境探测</strong></td>
+<td>避免用"通用默认值"猜错</td>
+<td>搜可执行文件、跑 <code>/?</code>、读版本与语言</td>
+<td>装 <code>D:\Program Files\Autodesk\AutoCAD 2022</code>，<strong>中文界面</strong>，<code>S.51.0.0</code></td>
+</tr>
+<tr>
+<td><strong>造基线输入</strong></td>
+<td>先让"空任务"能通，再谈业务</td>
+<td>从模板复制作业载体文件</td>
+<td><code>acad.dwt</code> → <code>plan.dwg</code>（31,540 字节）</td>
+</tr>
+<tr>
+<td><strong>构造输入</strong></td>
+<td>把意图编码成程序能接受的格式</td>
+<td>脚本/配置文件；<strong>注意编码与换行</strong></td>
+<td><code>.scr</code> 必须 <strong>CRLF</strong>；LF 被整段沉默忽略</td>
+</tr>
+<tr>
+<td><strong>执行</strong></td>
+<td>真实副作用点</td>
+<td><code>spawn</code> 子进程，仅拿 stdout/exit code</td>
+<td>4 次失败<strong>全部返回 0</strong></td>
+</tr>
+<tr>
+<td><strong>验收</strong></td>
+<td>把"进程没崩"升级为"事情做成了"</td>
+<td>三层：产物粗验 → 内容读回 → 数值断言</td>
+<td>大小 31540→32468；读回 2 个实体；3 处 <code>dist == R</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么这五步不能省</strong>：通用工具（<code>Read</code>/<code>Edit</code>/<code>Bash</code>/浏览器）的反馈是<strong>为机器设计的</strong>——报错带文件行号、DOM 快照结构化。黑盒程序的反馈是<strong>为人设计的</strong>，甚至干脆没有。此时 <code>观察</code> 不能被动等待，必须由 Agent 主动构造：</p>
+<pre class="mermaid">flowchart LR
+    A[&quot;意图&quot;] --&gt; B[&quot;构造输入&lt;br/&gt;编码 + 换行 + 语言&quot;]
+    B --&gt; C[&quot;spawn 执行&quot;]
+    C --&gt; D[&quot;只拿到 exit code&lt;br/&gt;+ 日志尾巴&quot;]
+    D --&gt; E[&quot;L1 产物粗验&lt;br/&gt;存在 / 大小 / 时间戳&quot;]
+    E --&gt; F[&quot;L2 独立脚本&lt;br/&gt;读回成文本&quot;]
+    F --&gt; G[&quot;L3 数值断言&lt;br/&gt;dist == R ?&quot;]
+    G --&gt;|&quot;不通过&quot;| H[&quot;定位：日志 / 字节 / 编码&quot;]
+    H --&gt; A
+    G --&gt;|&quot;通过&quot;| OK[&quot;可交付&quot;]
+    style A fill:#2d2440,stroke:#a78bfa,color:#eee
+    style C fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style F fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style OK fill:#142b22,stroke:#34d399,color:#eee
+    style H fill:#3a1a1a,stroke:#f87171,color:#eee
+</pre>
+<p><strong>本例四次失败的分类</strong>，正好落在这五步上：</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>失败</th>
+<th>归属环节</th>
+<th>是否"重试就能好"</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>/i</code> 指向不存在的 dwg → 只打印 Usage，<strong>exit 0</strong></td>
+<td>造基线输入</td>
+<td>否，要补前置条件</td>
+</tr>
+<tr>
+<td>2</td>
+<td>脚本用 LF 换行 → 一行都没执行，<strong>exit 0</strong></td>
+<td>构造输入</td>
+<td>否，属格式约束</td>
+</tr>
+<tr>
+<td>3</td>
+<td>中文版 <code>_-LAYER</code> 下单独输入 <code>M</code> → <code>未知命令</code></td>
+<td>构造输入（本地化）</td>
+<td>否，参数换顺序也解不了</td>
+</tr>
+<tr>
+<td>4</td>
+<td>换技术路线：命令行 → LISP <code>entmake</code> 直接建实体</td>
+<td>执行方式</td>
+<td><strong>这才是解法</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>对 T1 的补充：ReAct 论文里的"观察"假设环境<strong>会给出信息</strong>（文本游戏、维基检索）；真实世界里大量工具<strong>不给</strong>。所以工业级 Agent 的 <code>观察</code> 步骤必须包含一个子能力——<strong>自建观测</strong>：读产物、写校验脚本、做数值断言。<strong>能自建观测的 Agent，才能操作黑盒。</strong></p>
+</blockquote>
+<hr />
+<h2>3. T2 显式控制流（Plan / Router / Pipeline）</h2>
+<p class="label"><strong>把"下一步做什么"从模型手里拿回来，交给代码。</strong></p>
+<pre class="mermaid">flowchart LR
+    S[&quot;输入&quot;] --&gt; R{&quot;意图路由&quot;}
+    R --&gt;|&quot;代码类&quot;| S1[&quot;步骤1 检索&quot;]
+    R --&gt;|&quot;数据类&quot;| S2[&quot;步骤2 查询&quot;]
+    S1 --&gt; P[&quot;固定流水线&lt;br/&gt;步骤之间强校验&quot;]
+    S2 --&gt; P
+    P --&gt; V{&quot;校验通过?&quot;}
+    V --&gt;|&quot;否，最多重试 N 次&quot;| S1
+    V --&gt;|&quot;是&quot;| O[&quot;输出&quot;]
+    style R fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style P fill:#2d2440,stroke:#a78bfa,color:#eee
+    style O fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<h3>3.1 三种典型形态</h3>
+<table>
+<thead>
+<tr>
+<th>形态</th>
+<th>做法</th>
+<th>实现要点</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Plan-then-Execute</strong></td>
+<td>先出完整计划，再逐步执行；执行中一般不改计划</td>
+<td>计划必须是<strong>可校验结构</strong>（步骤列表 + 依赖），而不是散文；每步产物落盘</td>
+<td>步骤可预知的长流程（发布、迁移、报表）</td>
+</tr>
+<tr>
+<td><strong>Router</strong></td>
+<td>先分类，再走不同分支</td>
+<td>分类器可以是小模型/规则/embedding 检索；错分成本的代价要低</td>
+<td>客服分流、工具选择（MRKL，见 T3）</td>
+</tr>
+<tr>
+<td><strong>Pipeline</strong></td>
+<td>固定步骤链，每步强校验</td>
+<td>每步都有 schema 与断言；失败重试有上限</td>
+<td>数据清洗、文档生成、代码审查流水线</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Plan-and-Solve Prompting</strong>（arXiv 2305.04091）是这一思想的纯提示词版本：先写"计划"把任务拆成子任务，再"按计划求解"。它是<strong>零样本</strong>的，因此容易误以为它是 T1；但它考察的是"是否先制定计划"，差别在于<strong>计划被显式写出并约束后续步骤</strong>。</p>
+</blockquote>
+<h3>3.2 为什么工程上偏 T2？</h3>
+<p>$$
+P(\text{正确})_{\text{pipeline}} = \prod_{i=1}^{n} P(\text{第 } i \text{ 步正确}) \quad\text{vs}\quad P(\text{正确})_{\text{ReAct}} = \text{随轮数衰减的经验值}
+$$</p>
+<p>$n$：固定步骤数；$\prod_i$：各步独立正确率的乘积；ReAct 侧没有闭式，只能靠预算截断与观察质量控制衰减。</p>
+<p>结论：<strong>步骤确定性高时，T2 的方差远小于 T1</strong>；但步骤不确定（缺陷在哪、页面长什么样）时，T2 会"计划得头头是道、执行得步步落空"。</p>
+<hr />
+<h2>4. T5–T6 多路径搜索（Self-Consistency / ToT / LATS）</h2>
+<h3>4.1 T5 Self-Consistency：不是让 Agent 更聪明，而是让答案更稳</h3>
+<p>采样 $m$ 条推理路径，对最终答案做边缘化投票：</p>
+<p>$$
+\hat{a} = \arg\max_{a} \sum_{i=1}^{m} \mathbb{1}\!\left[\,a_i = a\,\right]
+$$</p>
+<p>$m$：采样条数（论文常用 40 左右）；$a_i$：第 $i$ 条路径给出的答案；$\mathbb{1}[\cdot]$：指示函数。</p>
+<p><strong>实现</strong>：同一 prompt 配 <code>temperature &gt; 0</code> 采样多次 → 抽取每条路径的最终答案 → 众数。<strong>作用</strong>：抵消单路径的偶发错误；<strong>代价</strong>：线性增加 token，且只对"有唯一正确答案"的任务有效（写作、开放问答没法投票）。</p>
+<h3>4.2 T6 ToT / LATS：把循环变成树</h3>
+<pre class="mermaid">flowchart TD
+    R[&quot;根：初始状态&quot;] --&gt; N1[&quot;候选动作 A&quot;]
+    R --&gt; N2[&quot;候选动作 B&quot;]
+    R --&gt; N3[&quot;候选动作 C&quot;]
+    N1 --&gt; E1[&quot;扩展 + 评估&quot;]
+    N2 --&gt; E2[&quot;扩展 + 评估&quot;]
+    N3 --&gt; E3[&quot;评估：低分&quot;]
+    E3 -.-&gt;|&quot;剪枝&quot;| X[&quot;放弃此分支&quot;]
+    E1 --&gt; PICK[&quot;按上置信界选下一个节点&quot;]
+    E2 --&gt; PICK
+    PICK --&gt; R2[&quot;继续展开 / 回溯&quot;]
+    style PICK fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style X fill:#3a1a1a,stroke:#f87171,color:#eee
+</pre>
+<p><strong>LATS（arXiv 2310.04406）</strong> 把 MCTS 用在语言 Agent 上，四个机制值得记住：</p>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>作用</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>节点扩展</strong></td>
+<td>一次生成多个候选动作</td>
+<td>对同一状态采样 $k$ 个 action</td>
+</tr>
+<tr>
+<td><strong>价值函数</strong></td>
+<td>估计"这条路值不值得走"</td>
+<td>LM 自评打分（0–1），或环境真实奖励</td>
+</tr>
+<tr>
+<td><strong>自反思</strong></td>
+<td>失败分支生成"下次不要这样做"的文字</td>
+<td>失败轨迹 + 反馈 → 反思文本，挂在回溯点上</td>
+</tr>
+<tr>
+<td><strong>真实环境反馈</strong></td>
+<td>程序员/网页环境天然有奖励</td>
+<td>跑测试、执行点击后读页面</td>
+</tr>
+</tbody>
+</table>
+<p>树选择公式（UCT）：</p>
+<p>$$
+a^\* = \arg\max_{a} \; Q(s,a) + c\sqrt{\frac{\ln N(s)}{N(s,a)}}
+$$</p>
+<p>$Q(s,a)$：节点 $a$ 的平均价值；$N(s)$：父节点访问次数；$N(s,a)$：子节点访问次数；$c$：探索常数（越大越敢试新分支）。</p>
+<p><strong>工程现实</strong>：T6 的 token 成本通常是 T1 的 5–20 倍。产品里很少整棵树跑，常见的是<strong>局部化</strong>：只在关键分叉（选了哪个方案、改了哪个文件）上做 2–3 分支采样 + 交叉验证。</p>
+<hr />
+<h2>5. T7–T8 学习与适应（Reflexion / Voyager）</h2>
+<h3>5.1 T7 Reflexion：不更新权重，更新"记忆里的教训"</h3>
+<pre class="mermaid">flowchart LR
+    T[&quot;尝试第 k 次&lt;br/&gt;ReAct 跑任务&quot;] --&gt; F[&quot;拿到反馈&lt;br/&gt;测试结果/环境信号&quot;]
+    F --&gt; J{&quot;成功?&quot;}
+    J --&gt;|&quot;是&quot;| DONE[&quot;结束&quot;]
+    J --&gt;|&quot;否&quot;| RF[&quot;自反思&lt;br/&gt;写一段教训文字&quot;]
+    RF --&gt; MEM[&quot;放入情景记忆缓冲&quot;]
+    MEM --&gt; T2[&quot;第 k+1 次尝试&lt;br/&gt;教训进上下文&quot;]
+    T2 --&gt; T
+    style RF fill:#3a2f14,stroke:#fbbf24,color:#eee
+    style MEM fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style DONE fill:#142b22,stroke:#34d399,color:#eee
+</pre>
+<p><strong>关键点</strong>：反思文本<strong>只在同一任务的重试之间生效</strong>（episodic，情景级）。论文报告 HumanEval 上 pass@1 从 80% 提到 91%——但这是<strong>多次尝试</strong>的累计效果，不是单次变强。</p>
+<p><strong>实现</strong>：<code>if failed: reflection = llm(轨迹 + 反馈 + "为什么失败/下次改什么")</code>，把 <code>reflection</code> 追加进下一次尝试的上下文。生产环境要<strong>限制反思条数</strong>，否则上下文被历史教训挤爆。</p>
+<h3>5.2 T8 Voyager：把能力沉淀成可执行资产</h3>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>作用</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>自动课程</strong></td>
+<td>决定"下一步该学什么"</td>
+<td>根据当前状态与已完成技能，由模型提出下一个难度合适的任务</td>
+</tr>
+<tr>
+<td><strong>技能库</strong></td>
+<td>存可复用的<strong>代码</strong>（不是文本）</td>
+<td>每完成一个任务，把验证过的程序存进库，附自然语言描述 + embedding 索引</td>
+</tr>
+<tr>
+<td><strong>迭代提示</strong></td>
+<td>用执行错误与自验证修代码</td>
+<td>环境反馈 + 执行异常 + 自检，框架内继续修</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>同一思想在产品上的落点</strong>：Claude Code 的 Skill、ZCode 的 Skill、DeepSeek Harness 的工具插件，本质都是"把经验固化成可复用资产"——区别只是<strong>沉淀的是文本还是代码</strong>。</p>
+</blockquote>
+<hr />
+<h2>6. T9–T11 组织形态（多智能体 / 长期记忆 / 训练式）</h2>
+<h3>6.1 T9 多智能体：四种协调拓扑</h3>
+<pre class="mermaid">flowchart TB
+    subgraph S1[&quot;① 层级（Lead 派活）&quot;]
+        L1[&quot;Lead&quot;] --&gt; W1[&quot;Worker A&quot;]
+        L1 --&gt; W2[&quot;Worker B&quot;]
+    end
+    subgraph S2[&quot;② 群聊（轮流发言）&quot;]
+        C1[&quot;Planner&quot;] --- C2[&quot;Coder&quot;]
+        C2 --- C3[&quot;Reviewer&quot;]
+        C3 --- C1
+    end
+    subgraph S3[&quot;③ 流水线（SOP 分工）&quot;]
+        P1[&quot;产品经理&quot;] --&gt; P2[&quot;架构师&quot;]
+        P2 --&gt; P3[&quot;工程师&quot;]
+        P3 --&gt; P4[&quot;测试&quot;]
+    end
+    subgraph S4[&quot;④ 共享黑板&quot;]
+        B1[&quot;共享任务列表&quot;] --- B2[&quot;任意 Agent 认领&quot;]
+    end
+    style L1 fill:#3a2f24,stroke:#fb923c,color:#eee
+    style C1 fill:#3a1a2a,stroke:#f472b6,color:#eee
+    style P1 fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style B1 fill:#3a2f14,stroke:#fbbf24,color:#eee
+</pre>
+<table>
+<thead>
+<tr>
+<th>拓扑</th>
+<th>代表</th>
+<th>协调靠什么</th>
+<th>主要风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>层级</td>
+<td>产品里的 Subagent / Agent Teams</td>
+<td>父级分派 + 子级汇报</td>
+<td>汇报丢信息（只回摘要）</td>
+</tr>
+<tr>
+<td>群聊</td>
+<td><strong>AutoGen</strong>（2308.08155）</td>
+<td>可定制的对话模式；Agent 之间直接说话</td>
+<td>串话、成本爆炸、无限互推</td>
+</tr>
+<tr>
+<td>流水线</td>
+<td><strong>MetaGPT</strong>（2308.00352）</td>
+<td>把 SOP 编码成提示词序列；中间产物结构化</td>
+<td>SOP 不适配时级联崩溃</td>
+</tr>
+<tr>
+<td>共享黑板</td>
+<td>Agent Teams 的共享任务列表</td>
+<td>认领 + 状态同步</td>
+<td>重复劳动、死锁</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Generative Agents</strong>（2304.03442）提供了另一条线：<strong>长期记忆</strong>。核心是"观察 → 记忆流 → 反思 → 规划 → 检索"，用重要性 × 时间衰减 × 相关性的加权和决定"此刻该想起什么"：</p>
+<p>$$
+\text{score}(m) = \alpha\,\text{rel}(q,m) + \beta\,\text{imp}(m) + \gamma\,\text{rec}(m)
+$$</p>
+<p>$m$：记忆条目；$\text{rel}$：与当前问题的相关度（通常用向量检索）；$\text{imp}$：当时记录的重要性评分；$\text{rec}$：时间新近度（指数衰减）；$\alpha,\beta,\gamma$：权重。</p>
+<h3>6.2 T10 自主长时运行</h3>
+<p>特征：<strong>后台常驻、事件驱动（不靠轮询）、可中断恢复、跨会话记忆</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>需求</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>不阻塞对话</td>
+<td>后台会话/进程 + 完成事件通知</td>
+</tr>
+<tr>
+<td>状态可恢复</td>
+<td>会话日志（append-only）+ 检查点</td>
+</tr>
+<tr>
+<td>不重复劳动</td>
+<td>外部化待办（Todo 列表 / 共享任务板）</td>
+</tr>
+<tr>
+<td>慢思考</td>
+<td>定期压缩上下文；长任务拆成子任务</td>
+</tr>
+</tbody>
+</table>
+<h3>6.3 T11 训练式：把行为烧进权重</h3>
+<ul>
+<li><strong>PPO</strong>（1707.06347）：用裁剪的代理目标做稳定策略梯度。</li>
+<li><strong>GRPO</strong>（2402.03300）：去掉价值网络，用<strong>同组采样</strong>的相对优势估计基线，省一半显存。</li>
+<li><strong>DeepSeek-R1</strong>（2501.12948）：大规模 RL 后训练，让"长链思考 + 自我验证"成为<strong>默认行为</strong>；并在 API 层把思维链以 <code>reasoning_content</code> 暴露出来。</li>
+</ul>
+<blockquote>
+<p><strong>对产品的影响</strong>：T11 通常不是产品选配，而是<strong>底座模型的出厂属性</strong>。但产品要决定"要不要把思考过程吐出来、思考内容是否回传上下文"——这直接影响 T1 的观察质量与成本（见 10 章）。</p>
+</blockquote>
+<h2>7. 一张表横评：11 类流程步骤 × 作用 × 实现 × 失效</h2>
+<p>"步骤"列用该类型的<strong>标准骨架</strong>；"作用"列回答<strong>为什么需要这一步</strong>；"实现"列为落地手段；"失效"列是这一步省掉/做错时的典型症状。</p>
+<h3>T1 ReAct</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>作用</th>
+<th>实现</th>
+<th>失效</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分析上下文</td>
+<td>让模型知道"世界现状"</td>
+<td>系统提示 + 工具 schema + 历史 + 观察</td>
+<td>凭空猜细节 → 幻觉路径</td>
+</tr>
+<tr>
+<td>思考</td>
+<td>显式推理抑制错误继承</td>
+<td>thinking / reasoning 通道</td>
+<td>跳到结论，错误被后续动作放大</td>
+</tr>
+<tr>
+<td>选工具</td>
+<td>意图 → 可执行结构</td>
+<td>JSON schema / function calling</td>
+<td>参数越界、工具选错</td>
+</tr>
+<tr>
+<td>执行</td>
+<td>唯一副作用点</td>
+<td>校验 → 权限 → 沙箱 → 真实进程</td>
+<td>误操作、越界写入</td>
+</tr>
+<tr>
+<td>收观察</td>
+<td>事实回灌</td>
+<td>截断 + 保留 exit code + 错误码</td>
+<td>看不到报错 → 无法自纠</td>
+</tr>
+<tr>
+<td>迭代</td>
+<td>用事实替换假设</td>
+<td>追加历史重发；轮数/预算上限</td>
+<td>打转、成本失控</td>
+</tr>
+<tr>
+<td>呈现</td>
+<td>面向人交付</td>
+<td>diff/terminal/卡片视图</td>
+<td>人得自己翻日志</td>
+</tr>
+<tr>
+<td>总结</td>
+<td>交代改动与风险</td>
+<td>结构化收尾</td>
+<td>下次重复劳动</td>
+</tr>
+</tbody>
+</table>
+<h3>T2 显式控制流</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>作用</th>
+<th>实现</th>
+<th>失效</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>路由</td>
+<td>把问题分到正确分支</td>
+<td>规则/小模型/embedding 分类</td>
+<td>错分 → 整条流水线白跑</td>
+</tr>
+<tr>
+<td>制定计划</td>
+<td>把任务拆成可校验单元</td>
+<td>步骤列表 + 依赖 + 产物路径</td>
+<td>计划漂亮但不可执行</td>
+</tr>
+<tr>
+<td>逐步执行</td>
+<td>每步职责单一</td>
+<td>代码调用（可含 LLM 节点）</td>
+<td>单步脆弱 → 级联失败</td>
+</tr>
+<tr>
+<td>步间校验</td>
+<td>阻止错误向下传播</td>
+<td>schema + 断言 + 测试</td>
+<td>错误静默传到末端</td>
+</tr>
+<tr>
+<td>有限重试</td>
+<td>抗瞬时故障</td>
+<td>指数退避 + 最大次数</td>
+<td>无限重试烧钱</td>
+</tr>
+<tr>
+<td>汇总输出</td>
+<td>统一交付格式</td>
+<td>模板渲染</td>
+<td>人工再整理</td>
+</tr>
+</tbody>
+</table>
+<h3>T4 委派型</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>作用</th>
+<th>实现</th>
+<th>失效</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>判断是否值得委派</td>
+<td>控制主上下文膨胀</td>
+<td>模型按 description 决策</td>
+<td>该委派没委派 → 主上下文爆</td>
+</tr>
+<tr>
+<td>构造子任务</td>
+<td>给足必要上下文但不多给</td>
+<td>任务描述 + 工具子集 + 模型选择</td>
+<td>上下文不足 → 子代理瞎找</td>
+</tr>
+<tr>
+<td>子循环执行</td>
+<td>独立上下文内完成</td>
+<td>独立会话 / 独立进程</td>
+<td>子代理越权改动</td>
+</tr>
+<tr>
+<td>只回报告</td>
+<td>结果摘要回主上下文</td>
+<td>结构化报告 + 引用</td>
+<td>关键细节丢失，主代理需重查</td>
+</tr>
+</tbody>
+</table>
+<h3>T5–T6 采样与搜索</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>作用</th>
+<th>实现</th>
+<th>失效</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>采样</td>
+<td>覆盖多种推理路径</td>
+<td>temperature / top_p</td>
+<td>路径同质化，投票无意义</td>
+</tr>
+<tr>
+<td>评分/价值</td>
+<td>判断分支优劣</td>
+<td>LM 自评、环境奖励</td>
+<td>自评虚高 → 选错分支</td>
+</tr>
+<tr>
+<td>聚合</td>
+<td>得出更稳的结论</td>
+<td>投票 / UCT 选择</td>
+<td>开放任务无法聚合</td>
+</tr>
+<tr>
+<td>回溯</td>
+<td>放弃死路</td>
+<td>剪枝 + 反思文本</td>
+<td>不剪枝 → 成本爆炸</td>
+</tr>
+</tbody>
+</table>
+<h3>T7–T8 学习层</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>作用</th>
+<th>实现</th>
+<th>失效</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>收集反馈</td>
+<td>知道哪里不对</td>
+<td>测试、exit code、环境信号</td>
+<td>反馈模糊 → 反思空转</td>
+</tr>
+<tr>
+<td>自反思</td>
+<td>生成可复用的教训</td>
+<td>反思文本写入情景记忆</td>
+<td>反思与问题无关，污染上下文</td>
+</tr>
+<tr>
+<td>复用资产</td>
+<td>避免重复试错</td>
+<td>技能库（代码）+ 检索索引</td>
+<td>库里垃圾技能被反复调用</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>8. Claude Code 支持哪些类型、怎么实现</h2>
+<h3>8.1 支持矩阵</h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>是否支持</th>
+<th>落地机制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1 ReAct</td>
+<td>支持（主循环）</td>
+<td>Agent loop + 内置工具；思维可见</td>
+</tr>
+<tr>
+<td>T2 显式控制流</td>
+<td>支持</td>
+<td><strong>Plan mode</strong>（<code>plan</code> 权限模式，只读调研后再改）、<strong>动态工作流</strong>（脚本编排）、<code>/batch</code></td>
+</tr>
+<tr>
+<td>T3 路由/扩展</td>
+<td>支持</td>
+<td><strong>Skills</strong>（按描述按需加载）、<strong>MCP server</strong> 注册外部工具、插件</td>
+</tr>
+<tr>
+<td>T4 委派</td>
+<td>支持</td>
+<td><strong>Subagents</strong>：<code>Agent</code> 工具 + <code>subagent_type</code>；内置 Explore / Plan / general-purpose / claude</td>
+</tr>
+<tr>
+<td>T5 采样</td>
+<td>间接</td>
+<td>多会话/多次运行；产品未暴露"投票"原语</td>
+</tr>
+<tr>
+<td>T6 树搜索</td>
+<td>不支持</td>
+<td>无内置 MCTS；可用动态工作流自建交叉验证</td>
+</tr>
+<tr>
+<td>T7 反思</td>
+<td>支持（工程化）</td>
+<td>测试失败 → 自修 → 重跑（失败驱动回路）；<code>Stop</code> hook 可强制"没过测试不准停"</td>
+</tr>
+<tr>
+<td>T8 技能沉淀</td>
+<td>支持</td>
+<td>Skills 目录（含脚本）；<code>~/.claude/skills</code>、项目 <code>.claude/skills</code></td>
+</tr>
+<tr>
+<td>T9 多智能体</td>
+<td>支持</td>
+<td><strong>Subagents</strong>（层级）+ <strong>Agent teams</strong>（实验性，lead + teammates + 共享任务列表 + 互发消息）+ <strong>动态工作流</strong>（脚本跑几十到上百个 subagent）</td>
+</tr>
+<tr>
+<td>T10 长时后台</td>
+<td>支持</td>
+<td><strong>agent view</strong>（<code>claude agents</code>，多后台会话/peek/attach）、跨会话消息、云端 Projects</td>
+</tr>
+<tr>
+<td>T11 训练式</td>
+<td>不适用</td>
+<td>由底座模型决定；产品不训练</td>
+</tr>
+</tbody>
+</table>
+<h3>8.2 关键实现细节</h3>
+<p class="label"><strong>① Subagent 的定义方式是"Markdown + YAML frontmatter"</strong></p>
+<pre><code class="language-markdown">---
+name: code-reviewer
+description: Reviews code for quality and best practices
+tools: Read, Glob, Grep
+model: sonnet
+---
+
+You are a code reviewer. Analyze the code and provide actionable feedback.
+</code></pre>
+<ul>
+<li>正文成为<strong>子代理的系统提示</strong>（不是 Claude Code 的主系统提示）。</li>
+<li><code>tools</code> 限定子代理能看到哪些工具 → 实现"只读审查员"。</li>
+<li><code>model</code> 可以指定更便宜的模型（如 haiku）→ <strong>成本路由</strong>。</li>
+<li>description 会常驻主上下文，用来让父模型判断"何时委派"；官方文档提到所有自定义 subagent 的 description 合计超过 15,000 token 会告警——这说明<strong>描述本身就是上下文预算的一部分</strong>。</li>
+</ul>
+<p><strong>② 优先级与作用域</strong>：Managed（组织级，最高）&gt; <code>--agents</code> CLI &gt; 项目 <code>.claude/agents/</code> &gt; 用户 <code>~/.claude/agents/</code> &gt; 插件 <code>agents/</code>。同名取高优先级；定义文件热更新（几秒内生效，无需重启）。</p>
+<p><strong>③ 并行三种形态的差别</strong>（官方 <code>agents</code> 文档的对照）：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Subagents</th>
+<th>Agent teams</th>
+<th>动态工作流</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上下文</td>
+<td>独立；结果回调用者</td>
+<td>独立；完全自主</td>
+<td>脚本变量之间</td>
+</tr>
+<tr>
+<td>通信</td>
+<td>回结果（命名的可互发消息）</td>
+<td>teammates 直接互发</td>
+<td>脚本书写编排</td>
+</tr>
+<tr>
+<td>谁决定下一步</td>
+<td>Claude（逐轮）</td>
+<td>Lead（逐轮）</td>
+<td><strong>脚本</strong></td>
+</tr>
+<tr>
+<td>规模</td>
+<td>每轮几个</td>
+<td>少量长时同伴</td>
+<td>单次几十到上百</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>低（只回摘要）</td>
+<td>高（每人一个实例）</td>
+<td>中高（但主上下文只留最终答案）</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>一个重要的工程判断</strong>：动态工作流把"计划"从模型搬到代码，因此中间结果不占主上下文、可断点续跑、可加入"对抗式交叉验证"。这是 T2 与 T9 的混合形态。</p>
+</blockquote>
+<p class="label"><strong>④ 权限模式（决定了 T1 每轮是否被打断）</strong></p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>免询问范围</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>default</code>（manual）</td>
+<td>只读工作区文件等</td>
+<td>敏感代码</td>
+</tr>
+<tr>
+<td><code>acceptEdits</code></td>
+<td>读 + 文件编辑 + 常见文件命令</td>
+<td>边看边改</td>
+</tr>
+<tr>
+<td><code>plan</code></td>
+<td>只读（另有 classifier 批准的只读命令）</td>
+<td>先调研</td>
+</tr>
+<tr>
+<td><code>auto</code></td>
+<td>全部，后台由<strong>第二个模型（classifier）</strong>审查</td>
+<td>长任务、减少打断</td>
+</tr>
+<tr>
+<td><code>dontAsk</code></td>
+<td>只放行预批准工具，其余一律拒</td>
+<td>CI / 脚本</td>
+</tr>
+<tr>
+<td><code>bypassPermissions</code></td>
+<td>全部（少数例外，如关键路径 <code>rm</code>）</td>
+<td>仅隔离容器</td>
+</tr>
+</tbody>
+</table>
+<p>注意：<code>deny</code> 规则<strong>在所有模式下都生效</strong>（含 <code>bypassPermissions</code>），而 <code>allow</code> 规则在 <code>bypassPermissions</code> 下无效。</p>
+<p><strong>⑤ Hooks 覆盖面极广</strong>（官方 hooks 参考列出的事件远多于七个）：按会话（<code>SessionStart</code>/<code>SessionEnd</code>）、按回合（<code>UserPromptSubmit</code>/<code>Stop</code>/<code>StopFailure</code>/<code>Interrupt</code>）、按每次工具调用（<code>PreToolUse</code>/<code>PostToolUse</code>/<code>PostToolUseFailure</code>/<code>PostToolBatch</code>）、子代理（<code>SubagentStart</code>/<code>SubagentStop</code>）、任务（<code>TaskCreated</code>/<code>TaskCompleted</code>）、上下文压缩（<code>PreCompact</code>/<code>PostCompact</code>）、工作区（<code>WorktreeCreate</code>/<code>WorktreeRemove</code>/<code>CwdChanged</code>/<code>DirectoryAdded</code>/<code>FileChanged</code>）等；还支持 <strong>prompt hook 与 agent hook</strong>——用模型做判断，补齐"规则写不出来但需要判断"的地带。</p>
+<hr />
+<h2>9. ZCode 支持哪些类型、怎么实现</h2>
+<blockquote>
+<p>依据 <a href="./agent-working-principles.md">agent-working-principles.md</a> 第 8–9 章整理的产品机制（Command / Skill / Agent / Hook / MCP / Plugin / 权限 / 子代理），以及本机配置现状。</p>
+</blockquote>
+<h3>9.1 支持矩阵</h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>是否支持</th>
+<th>落地机制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1 ReAct</td>
+<td>支持（主循环）</td>
+<td>工具集 + 权限 + Hook 的七事件注入点</td>
+</tr>
+<tr>
+<td>T2 显式控制流</td>
+<td>支持（轻量）</td>
+<td><strong>Command</strong>（<code>/review</code>、<code>/check</code> 等提示词模板，一句话触发固定流程）、<strong>Plan 模式</strong>（<code>EnterPlanMode</code> → <code>ExitPlanMode</code>）</td>
+</tr>
+<tr>
+<td>T3 路由</td>
+<td>支持</td>
+<td><strong>Skill</strong> 渐进披露（只常驻 name + description）、<strong>MCP</strong> 工具（<code>mcp__server__tool</code>）</td>
+</tr>
+<tr>
+<td>T4 委派</td>
+<td>支持</td>
+<td><strong>Agent 工具</strong> + <code>subagent_type</code>（<code>Explore</code> / <code>general-purpose</code> 等），子代理独立上下文，只回报告</td>
+</tr>
+<tr>
+<td>T5 采样</td>
+<td>间接</td>
+<td>无内置投票；可并行多个子代理再由主模型综合</td>
+</tr>
+<tr>
+<td>T6 树搜索</td>
+<td>不支持</td>
+<td>无内置搜索原语</td>
+</tr>
+<tr>
+<td>T7 反思</td>
+<td>支持（工程化）</td>
+<td>失败驱动回路（跑测试 → 读错 → 改 → 重跑）+ <code>PostToolUseFailure</code> Hook 可自动收集错误</td>
+</tr>
+<tr>
+<td>T8 技能沉淀</td>
+<td>支持</td>
+<td><code>SKILL.md</code> + 脚本 + 资源（<code>~/.zcode/skills</code>、工作区 <code>.zcode/skills</code>、插件技能）</td>
+</tr>
+<tr>
+<td>T9 多智能体</td>
+<td>支持（层级）</td>
+<td>主代理 → 子代理；多个互不依赖的子任务可并行启动。<strong>无</strong> teammates/共享任务板式的对等协作</td>
+</tr>
+<tr>
+<td>T10 长时后台</td>
+<td>支持</td>
+<td>后台 Bash/命令 + 完成事件通知；Todo 外置进度</td>
+</tr>
+<tr>
+<td>T11 训练式</td>
+<td>不适用</td>
+<td>模型可换（如 <code>new-provider/glm-5.x</code>），产品不训练</td>
+</tr>
+</tbody>
+</table>
+<h3>9.2 关键实现细节</h3>
+<p><strong>① 七类"扩展点"分层非常清晰</strong>（这是 ZCode 最值得借鉴的设计）：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>机制</th>
+<th>是否执行代码</th>
+<th>何时进入上下文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>规则层</td>
+<td>用户级 / 工作区 <code>AGENTS.md</code></td>
+<td>否</td>
+<td>每次请求常驻</td>
+</tr>
+<tr>
+<td>快捷层</td>
+<td>Command（<code>.md</code> + frontmatter，<code>$ARGUMENTS`/`$1</code>）</td>
+<td>否</td>
+<td>用户 <code>/name</code> 时展开</td>
+</tr>
+<tr>
+<td>知识层</td>
+<td>Skill（<code>SKILL.md</code> + 脚本）</td>
+<td>否（脚本另走工具）</td>
+<td>名称常驻，正文按需</td>
+</tr>
+<tr>
+<td>能力层</td>
+<td>Tool / MCP</td>
+<td>是</td>
+<td>定义常驻</td>
+</tr>
+<tr>
+<td>强制层</td>
+<td>Hook（七个事件、退出码 0/2、可返回 allow/ask/deny、可注入 <code>additionalContext</code>）</td>
+<td>是（不经模型）</td>
+<td>不进上下文</td>
+</tr>
+<tr>
+<td>容器层</td>
+<td>Plugin（skills/commands/hooks/agents/mcpServers 打包）</td>
+<td>否</td>
+<td>不直接进入</td>
+</tr>
+<tr>
+<td>边界层</td>
+<td>权限模式（plan/build/edit/yolo/guarded）+ 沙箱</td>
+<td>不适用</td>
+<td>不适用</td>
+</tr>
+</tbody>
+</table>
+<p><strong>② 七事件比 Claude Code 窄，但"够用且确定"</strong>：<code>SessionStart</code>、<code>UserPromptSubmit</code>、<code>PreToolUse</code>、<code>PermissionRequest</code>、<code>PostToolUse</code>、<code>PostToolUseFailure</code>、<code>Stop</code>。匹配器是<strong>大小写敏感正则</strong>匹配工具名；退出码 <code>2</code> 表示阻断；配置文件需显式 <code>hooks.enabled: true</code>。</p>
+<p><strong>③ Command ≠ Skill ≠ Agent 的分工</strong>（正好对应 T2 / T3 / T4）：
+- <strong>Command</strong>：用户触发（<code>/name</code>），是<strong>用户的提示词</strong>。
+- <strong>Skill</strong>：模型按语义触发，是<strong>技能的知识</strong>。
+- <strong>Agent</strong>：主模型触发，会<strong>另起一个模型循环</strong>，是<strong>子代理的循环</strong>。</p>
+<p><strong>④ ZCode 的浏览器能力是 T3+T4 的组合样板</strong>：<code>control-browser</code> 技能给流程与红线（知识层），<code>mcp__node_repl__js</code> 给执行能力（能力层），每次调用都是新 JS 内核（无状态），靠"快照 → 定位 → 动作 → 观察"完成 T1 循环。</p>
+<hr />
+<h2>10. DeepSeek Harness 与 WorkBuddy</h2>
+<h3>10.1 DeepSeek Harness：把 Agent 做成"可插拔的运行时"</h3>
+<blockquote>
+<p>官方定位：<strong>"用于构建 Agent Harness 的插件化 SDK"</strong>（<code>dsh</code>），提供 Web UI、CLI 与 Python SDK；底层用 Cordis 插件框架。</p>
+</blockquote>
+<p class="label"><strong>架构要点：</strong></p>
+<pre class="mermaid">flowchart TB
+    subgraph CORE[&quot;Cordis 运行时（ctx）&quot;]
+        direction LR
+        S1[&quot;ctx.tools&lt;br/&gt;ToolRuntime&quot;]
+        S2[&quot;ctx.llm&lt;br/&gt;LLM Service&quot;]
+        S3[&quot;ctx.agents&lt;br/&gt;Agent Service&quot;]
+        S4[&quot;ctx.jobs&lt;br/&gt;后台任务&quot;]
+        S5[&quot;ctx.shell&lt;br/&gt;Bash 能力&quot;]
+    end
+    P1[&quot;插件：defineTool&lt;br/&gt;read_file / bash / edit&quot;] -.inject.-&gt; CORE
+    P2[&quot;插件：LLM 适配器&lt;br/&gt;OpenAI/Anthropic/Gemini 协议&quot;] -.inject.-&gt; CORE
+    P3[&quot;插件：Agent / 子代理&quot;] -.inject.-&gt; CORE
+    P4[&quot;插件：策略门禁&lt;br/&gt;tools/pre-execute&quot;] -.inject.-&gt; CORE
+    style CORE fill:#1a2b38,stroke:#4fc3f7,color:#eee
+    style P1 fill:#2d2440,stroke:#a78bfa,color:#eee
+    style P4 fill:#3a2f14,stroke:#fbbf24,color:#eee
+</pre>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>是否支持</th>
+<th>落地机制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1 ReAct</td>
+<td>支持（主循环）</td>
+<td>Agent 可读改工作区文件、运行命令；工具注册进系统提示</td>
+</tr>
+<tr>
+<td>T2 显式控制流</td>
+<td>支持（可编程）</td>
+<td>在 <code>tools/execute</code>、策略钩子里加截止时间/重试/指标；插件内写流程</td>
+</tr>
+<tr>
+<td>T3 路由</td>
+<td>支持</td>
+<td>工具 schema 自动进系统提示；<strong>PTC mode</strong> 下所有工具可通过 <code>await tools.&lt;name&gt;(args)</code> 程序化调用</td>
+</tr>
+<tr>
+<td>T4 委派</td>
+<td>支持</td>
+<td><strong><code>ctx.agents</code> 服务</strong>；实现细节属框架内部（文档未展开子代理定义格式）</td>
+</tr>
+<tr>
+<td>T5 采样</td>
+<td>间接</td>
+<td>可多 provider 并跑</td>
+</tr>
+<tr>
+<td>T6 搜索</td>
+<td>不支持</td>
+<td>无内置</td>
+</tr>
+<tr>
+<td>T7 反思</td>
+<td>支持（工程化）</td>
+<td>工具失败收敛为带 <code>code</code> 的 <code>HarnessError</code>；<code>tools/post-execute</code> 可附加模型可见上下文</td>
+</tr>
+<tr>
+<td>T8 沉淀</td>
+<td>支持</td>
+<td>插件即资产：<code>dsh-tool-fs</code> / <code>dsh-tool-bash</code> 等三包结构（Definition / Provider / Consumer）</td>
+</tr>
+<tr>
+<td>T9 多智能体</td>
+<td>部分</td>
+<td>有 Agent 服务与后台任务（<code>ctx.jobs.start</code>）；未见对等 teammates 文档</td>
+</tr>
+<tr>
+<td>T10 长时后台</td>
+<td>支持</td>
+<td><code>ctx.jobs</code>：<code>run_in_background</code>、<code>job_kill</code>、owner cleanup、输出环</td>
+</tr>
+<tr>
+<td>T11 训练式</td>
+<td>底座提供</td>
+<td>模型侧提供 thinking mode、<code>reasoning_effort</code>（low/high/max 等）与 <code>reasoning_content</code></td>
+</tr>
+</tbody>
+</table>
+<p class="label"><strong>DeepSeek 特有的三个工程约束（很容易踩）：</strong></p>
+<ol>
+<li><strong><code>reasoning_content</code> 回传规则</strong>：请求<strong>带 <code>tools</code></strong> 时，所有历史轮次的 <code>reasoning_content</code> <strong>必须</strong>回传（否则 API 返回 400）；<strong>不带 <code>tools</code></strong> 时则会忽略、不拼入上下文。这直接决定 T1 循环里"思考要不要进历史"。</li>
+<li><strong>thinking mode 与采样参数互斥</strong>：thinking 模式下 <code>temperature</code> / <code>presence_penalty</code> / <code>frequency_penalty</code> 传入不报错但<strong>无效</strong>。</li>
+<li><strong>工具执行的身份不可变</strong>：注册表把 <code>arguments</code> 物化为分离 JSON 并冻结，分配不透明 <code>exec.token</code>；<code>args</code> 只读；取消走 <code>exec.signal</code>（统一记作 <code>TOOL_ABORTED</code>）。这是"把 T1 的执行步骤做成可审计"的典型做法。</li>
+</ol>
+<p><strong>能力分层的三包范式</strong>（Definition / Provider / Consumer）值得单独记；以 Bash 为例：</p>
+<pre><code class="language-text">dsh-shell (定义请求/结果类型) ← dsh-bash-local (本地执行实现)
+                              ← dsh-tool-bash (注册成模型可调工具)
+</code></pre>
+<p>换执行后端（本地 / 远程 / 沙箱）只替换 Provider，工具定义与调用方不变。</p>
+<h3>10.2 WorkBuddy</h3>
+<p><strong>已核实</strong>：WorkBuddy 是<strong>腾讯云</strong>的办公向 AI Agent 桌面应用（Windows / macOS；与 CodeBuddy 同一套文档站，<code>workbuddy.ai</code> / <code>workbuddy.cn</code> 只是品牌与区域差异）。产品描述是"运行在用户指定的文件夹上，读取其中的 PDF、Word、Excel、图片，一句话得到报告/演示/表格"。</p>
+<p><strong>未找到</strong>：公开文档站里<strong>没有</strong>发布"Agent 类型 / 子代理定义 / Hook 事件表 / 权限模式"这类实现级说明；<code>/docs</code> 直接重定向到 CodeBuddy 的文档首页。</p>
+<p>因此下表只能用<strong>公开信息 + 同类产品架构推断</strong>，并明确标注。</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>判断</th>
+<th>依据 / 说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1 ReAct</td>
+<td>已实测</td>
+<td>主循环 + 通用 Shell 工具；见 10.2 的 AutoCAD 实盘：4 次失败均返回 0，靠<strong>产物粗验 + 脚本读回 + 数值断言</strong>才判定成功</td>
+</tr>
+<tr>
+<td>T2 显式控制流</td>
+<td>支持 很可能</td>
+<td>办公产出（报告/PPT/表格）通常是固定模板流水线</td>
+</tr>
+<tr>
+<td>T3 工具/扩展</td>
+<td>支持 很可能</td>
+<td>与 CodeBuddy 共用生态，支持 MCP / 插件是一致预期（<strong>未在公开文档中确认</strong>）</td>
+</tr>
+<tr>
+<td>T4 委派</td>
+<td>不确定</td>
+<td>未见子代理配置文档</td>
+</tr>
+<tr>
+<td>T5/T6</td>
+<td>不支持</td>
+<td>办公场景无收益</td>
+</tr>
+<tr>
+<td>T7 反思</td>
+<td>已实测（局部）</td>
+<td>失败驱动换路线：文件缺失 → 转换行 → 判本地化 → 改用 <code>entmake</code>；有诊断，未见"反思文本写回记忆"的证据</td>
+</tr>
+<tr>
+<td>T8 技能</td>
+<td>不确定</td>
+<td>若有，形态应接近 Skill/插件</td>
+</tr>
+<tr>
+<td>T9 多智能体</td>
+<td>不确定</td>
+<td>可能有"多角色办公流水线"（产品演示性质），实现未公开</td>
+</tr>
+<tr>
+<td>T10 后台</td>
+<td>部分</td>
+<td>桌面应用天然可后台跑长任务（未在本例中出现）</td>
+</tr>
+<tr>
+<td>T11 训练式</td>
+<td>未知</td>
+<td>底座模型未公开</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>诚实结论：WorkBuddy 是一个<strong>面向办公场景的垂直化 Agent 产品</strong>——它把 T1 + T2 包装成"一句话产出成品"。要判断它究竟支持哪些 T4/T8/T9 能力，<strong>只能以官方文档/设置界面为准</strong>，本文不做猜测性断言。</p>
+</blockquote>
+<h4>实测证据：一次真实的 CAD 调用</h4>
+<p>上面全是推断，但有一次<strong>可复盘的实测</strong>：让 WorkBuddy 在本机 AutoCAD 2022 上画一个 300×200 矩形 + R=100 相切圆。从这次记录里能<strong>确认</strong>下面的能力（其余仍属推断）：</p>
+<table>
+<thead>
+<tr>
+<th>观察到的事实</th>
+<th>能确认的能力</th>
+<th>对应类型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自主执行 <code>PowerShell</code> 搜索 <code>accoreconsole.exe</code>，发现装在 D 盘</td>
+<td>通用 Shell 工具 + 环境探测</td>
+<td>T1 + T3</td>
+</tr>
+<tr>
+<td>纯推理算出圆心与切点，再写脚本</td>
+<td>推理与代码生成同处一条循环</td>
+<td>T1</td>
+</tr>
+<tr>
+<td>被 <code>exit 0</code> 误导前的<strong>主动产物校验</strong>（大小 31540→32468、时间戳）</td>
+<td><strong>有"验证产物"的行为，而非只看退出码</strong></td>
+<td>T1（"观察"自建）</td>
+</tr>
+<tr>
+<td>又跑<strong>独立 LISP 脚本</strong>把实体读回、判定 3 处 <code>TANGENT</code></td>
+<td><strong>会构造二次观测</strong>——这是黑盒驱动能力的关键</td>
+<td>T1 深化</td>
+</tr>
+<tr>
+<td>连续 4 次失败后<strong>换技术路线</strong>（命令行 → <code>entmake</code>）</td>
+<td>有诊断与"换假设"能力，不是无脑重试</td>
+<td>T1</td>
+</tr>
+<tr>
+<td>交付 <code>plan.dwg</code> + 测量数据</td>
+<td>有面向用户的交付步骤</td>
+<td>T1 收尾</td>
+</tr>
+</tbody>
+</table>
+<p><strong>仍无法确认</strong>：这次任务里没出现子代理、Hook、Skill 的迹象——<strong>没有出现 ≠ 不支持</strong>，只是没有证据。所以 T4/T8/T9 的判定保持"不确定"。</p>
+<blockquote>
+<p>方法论提示：判定一个"文档不公开"的产品支持哪些 Agent 类型，<strong>最好的证据不是官网文案，而是一次可复盘的实测</strong>。实测能确认"存在"（有证据），不能确认"不存在"（无证据）。这条不对称性必须写清楚。</p>
+</blockquote>
+<hr />
+<h2>11. 四产品总对比与选型</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Claude Code</th>
+<th>ZCode</th>
+<th>DeepSeek Harness</th>
+<th>WorkBuddy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>定位</strong></td>
+<td>编程 Agent（CLI/IDE/桌面/云）</td>
+<td>编程 Agent（桌面/CLI）</td>
+<td><strong>Agent 运行时 SDK</strong></td>
+<td>办公 Agent 应用</td>
+</tr>
+<tr>
+<td><strong>主循环</strong></td>
+<td>T1</td>
+<td>T1</td>
+<td>T1</td>
+<td>T1</td>
+</tr>
+<tr>
+<td><strong>显式流程</strong></td>
+<td>Plan 模式、<strong>动态工作流</strong>、<code>/batch</code></td>
+<td>Command、Plan 模式</td>
+<td>插件内编程</td>
+<td>模板化产出（推断）</td>
+</tr>
+<tr>
+<td><strong>扩展机制</strong></td>
+<td>Skills、MCP、Plugins、Hooks（≥25 事件）、prompt/agent hooks</td>
+<td>Command / Skill / MCP / Plugin / Hook（7 事件）</td>
+<td><code>ctx.*</code> 服务 + <code>defineTool</code> + 三包分层 + PTC</td>
+<td>未公开（共用 CodeBuddy 生态）</td>
+</tr>
+<tr>
+<td><strong>委派</strong></td>
+<td>Subagents（Explore/Plan/general-purpose/claude）+ <strong>Agent teams</strong> + 动态工作流</td>
+<td>Agent 工具 + 子代理类型</td>
+<td><code>ctx.agents</code></td>
+<td>未公开</td>
+</tr>
+<tr>
+<td><strong>并行</strong></td>
+<td>agent view（多后台会话）、工作树隔离</td>
+<td>并行子代理</td>
+<td><code>ctx.jobs</code> 后台任务</td>
+<td>未公开</td>
+</tr>
+<tr>
+<td><strong>权限</strong></td>
+<td>6 种模式（含 auto 的二次模型审查）；deny 全模式生效</td>
+<td>plan/build/edit/yolo/guarded + 沙箱</td>
+<td><code>tools/pre-execute</code> 策略 + <code>guard()</code> 单调拒绝 + 沙箱</td>
+<td>未公开</td>
+</tr>
+<tr>
+<td><strong>学习/沉淀</strong></td>
+<td>Skills、CLAUDE.md、动态工作流可复用</td>
+<td>Skills、AGENTS.md、Command</td>
+<td>插件包（可补丁化配置）</td>
+<td>未公开</td>
+</tr>
+<tr>
+<td><strong>训练式能力</strong></td>
+<td>底座模型</td>
+<td>可换模型</td>
+<td><strong>thinking mode + reasoning_effort + reasoning_content</strong></td>
+<td>未知</td>
+</tr>
+<tr>
+<td><strong>驱动黑盒外部程序</strong>（CAD/EDA/办公软件）</td>
+<td>通用：<code>Bash</code> + 自建校验脚本</td>
+<td>通用</td>
+<td>通用（可写自定义 tool）</td>
+<td><strong>已实测可驱动 AutoCAD</strong>（三层验证：产物→读回→断言）</td>
+</tr>
+<tr>
+<td><strong>最适合</strong></td>
+<td>大型代码库、需要并行与审计的工程</td>
+<td>中文团队、需要清晰分层与 Hook 强制的工程</td>
+<td><strong>自建 Agent 产品/平台</strong>、需要替换执行后端</td>
+<td>日常办公文档流水线、桌面软件自动化</td>
+</tr>
+</tbody>
+</table>
+<h3>选型口诀</h3>
+<ol>
+<li><strong>你要"用" Agent → 选 Claude Code / ZCode / WorkBuddy</strong>；你要"造" Agent → 选 DeepSeek Harness。</li>
+<li><strong>流程确定的部分写成 T2</strong>（Command / 工作流 / 插件代码），<strong>只把不确定的部分留给 T1</strong>。</li>
+<li><strong>上下文要爆时上 T4</strong>（委派）；<strong>单步易错时加 T5/T7</strong>（采样/反思）；<strong>真需要并行才上 T9/T10</strong>。</li>
+<li><strong>"必须做到"的规则用强制层</strong>（Hook / 策略 / 沙箱），不要写在提示词里指望模型自觉。</li>
+</ol>
+<hr />
+<h2>12. 速查表</h2>
+<table>
+<thead>
+<tr>
+<th>你想……</th>
+<th>用哪类</th>
+<th>具体落点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>流程完全确定</td>
+<td>T2</td>
+<td>Command / 提示词模板 / 动态工作流脚本 / 插件代码</td>
+</tr>
+<tr>
+<td>需要边查边改</td>
+<td>T1</td>
+<td>主循环 + 只读工具先行</td>
+</tr>
+<tr>
+<td>工具太多总选错</td>
+<td>T3</td>
+<td>渐进披露（Skill 只常驻描述）、工具分组</td>
+</tr>
+<tr>
+<td>主上下文被日志淹没</td>
+<td>T4</td>
+<td>子代理 / 后台会话，只回摘要</td>
+</tr>
+<tr>
+<td>单步不可靠但答案唯一</td>
+<td>T5</td>
+<td>多次采样 + 投票</td>
+</tr>
+<tr>
+<td>关键分叉怕选错</td>
+<td>T6</td>
+<td>2–3 分支采样 + 交叉验证</td>
+</tr>
+<tr>
+<td>同一任务反复失败</td>
+<td>T7</td>
+<td>把"教训"写进下一次尝试的上下文</td>
+</tr>
+<tr>
+<td>同类任务反复出现</td>
+<td>T8</td>
+<td>固化成 Skill / 脚本 / 工具插件</td>
+</tr>
+<tr>
+<td>多个独立子任务</td>
+<td>T9</td>
+<td>层级委派；需要讨论再上 teams</td>
+</tr>
+<tr>
+<td>任务要跑几小时</td>
+<td>T10</td>
+<td>后台会话 + 检查点 + 待办外置</td>
+</tr>
+<tr>
+<td>想让模型"天生会"</td>
+<td>T11</td>
+<td>选底座（如开启 thinking）而非改产品</td>
+</tr>
+<tr>
+<td>驱动不给报错的黑盒程序</td>
+<td>T1 深化</td>
+<td>环境探测 → 造基线 → 构造输入 → <strong>三层验证</strong>（产物/读回/断言）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<blockquote>
+<p><strong>一句话收尾</strong>：ReAct 只是"<strong>让模型自己决定下一步</strong>"这一种选择。真正的工程能力，在于<strong>知道哪一段该交给代码、哪一段该交给模型、哪一段该交给外部强制层</strong>。四款产品的差别，本质上就是这三条边界的切法不同。而一旦外部程序连报错都不给（第 2.4 节的 AutoCAD 实测），<strong>"能自建观测"就成了 T1 的分水岭</strong>。</p>
+<p><strong>相关文档</strong>：<a href="./agent-working-principles.md">Agent 工作机制：一次请求的完整调用链路</a> 讲单次请求怎么跑；<a href="./agent-customization-and-cad-agent.md">Agent 定制机制与 CAD Agent 实战</a> 讲怎么用 Command / Skill / Agent / Hook / MCP 把这 11 类能力配成可复用的产品形态。</p>
+<p>参考资料：ReAct (arXiv 2210.03629)、MRKL (2205.00445)、Self-Consistency (2203.11171)、Plan-and-Solve (2305.04091)、Reflexion (2303.11366)、Voyager (2305.16291)、LATS (2310.04406)、AutoGen (2308.08155)、MetaGPT (2308.00352)、Generative Agents (2304.03442)、PPO (1707.06347)、GRPO (2402.03300)、DeepSeek-R1 (2501.12948)、SWE-bench (2310.06770)；Claude Code 官方文档（sub-agents / agent-teams / agent-view / workflows / permission-modes / hooks / hooks-guide）；DeepSeek Harness 官方文档（quickstart / providers / develop/basic / reference/cookbook/adding-a-tool / develop/practice / framework/service）；DeepSeek API 文档（thinking_mode）；WorkBuddy 驱动 AutoCAD 2022 的本机实测记录。</p>
+</blockquote>
+
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<!-- Mermaid -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // KaTeX 渲染
+    if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false}
+            ],
+            throwOnError: false
+        });
+    }
+    // Mermaid 渲染
+    if (typeof mermaid !== 'undefined') {
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            // 图内文字固定 15px。默认 16px 在 PDF 里正好等于 h4（12pt→16.0），
+            // 会让书签脚本把图里的节点文字误判成标题，导致大纲错位。
+            themeVariables: { fontSize: '15px' }
+        });
+        mermaid.run();
+    }
+});
+</script>
+</body>
+</html>
