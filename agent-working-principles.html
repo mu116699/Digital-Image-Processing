@@ -324,29 +324,54 @@ $\mathcal{E}$ —— 宿主执行器，把工具调用变成真实副作用，�
 $\|$ —— 追加（append）操作，把新内容接在历史末尾。</p>
 <hr />
 <h2>2. 六个角色分工</h2>
-<pre class="mermaid">flowchart TB
-    subgraph SYS[&quot;宿主 Runtime（隐形主角）&quot;]
-        direction LR
-        CTX[&quot;① 组装上下文&quot;]
-        PERM[&quot;④ 权限层&quot;]
-        EXEC[&quot;③ 执行工具&quot;]
-    end
-    U[&quot;你（用户）&quot;] --&gt; CTX
-    CTX --&gt; M[&quot;② 大模型 LLM&lt;br&gt;只管'想'&quot;]
-    M --&gt; PERM
-    PERM --&gt; EXEC
-    EXEC --&gt; RESULT[&quot;工具结果&quot;]
-    RESULT --&gt; CTX
-    SKILL[&quot;⑤ Skill 技能&lt;br&gt;预置说明书&quot;] -.注入.-&gt; CTX
-    HOOK[&quot;⑥ Hook 钩子&lt;br&gt;系统级强制&quot;] -.拦截/追加.-&gt; PERM
-    EXEC -.真实副作用.-&gt; WORLD[&quot;文件系统 / 终端 / 浏览器&quot;]
-    style M fill:#2d2440,stroke:#a78bfa,color:#eee
-    style EXEC fill:#1a2b38,stroke:#4fc3f7,color:#eee
-    style PERM fill:#3a2f14,stroke:#fbbf24,color:#eee
-    style WORLD fill:#142b22,stroke:#34d399,color:#eee
-    style SKILL fill:#142b22,stroke:#34d399,color:#eee
-    style HOOK fill:#3a1a2a,stroke:#f472b6,color:#eee
-</pre>
+<div style="text-align:center; page-break-inside:avoid">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 720" role="img" aria-labelledby="roles-title roles-desc" style="width:100%; max-width:550px; height:auto">
+<title id="roles-title">Agent 六个角色的协作关系</title>
+<desc id="roles-desc">用户输入进入宿主上下文，模型提出工具调用，经权限层执行并返回结果；Skill 注入上下文，Hook 拦截或追加，工具作用于外部系统。</desc>
+<defs>
+<marker id="roles-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#333"/></marker>
+<filter id="roles-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="1" dy="2" stdDeviation="2" flood-opacity=".22"/></filter>
+</defs>
+<rect x="35" y="226" width="402" height="242" fill="#ffffdf" stroke="#a78bfa" filter="url(#roles-shadow)"/>
+<g fill="none" stroke="#555" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#roles-arrow)">
+<path d="M 124 90 V 194 Q 124 198 130 198 Q 136 198 136 204 V 278" stroke-dasharray="2 3"/>
+<path d="M 316 90 V 278" stroke-dasharray="2 3"/>
+<path d="M 448 178 V 192 Q 448 197 442 197 H 365 Q 359 197 359 204 V 278"/>
+<path d="M 316 326 V 350 Q 316 355 310 355 H 198 Q 192 355 192 362 V 494 Q 192 499 186 499 H 125 V 518"/>
+<path d="M 80 518 V 362 Q 80 355 87 355 H 108 Q 114 355 114 348 V 327"/>
+<path d="M 158 327 V 362 Q 158 368 165 368 H 275 Q 281 368 281 375 V 396"/>
+<path d="M 303 446 V 494 Q 303 499 310 499 H 387 Q 394 499 394 506 V 518"/>
+<path d="M 438 518 V 362 Q 438 355 431 355 H 365 Q 359 355 359 348 V 327"/>
+<path d="M 259 446 V 627" stroke-dasharray="2 3"/>
+</g>
+<g font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="15" text-anchor="middle">
+<text x="236" y="245" fill="#333">宿主 Runtime（隐形主角）</text>
+<g fill="#e9e9e9"><rect x="86" y="140" width="76" height="23"/><rect x="299" y="140" width="34" height="23"/><rect x="216" y="544" width="86" height="23"/></g>
+<g fill="#333"><text x="124" y="157">拦截/追加</text><text x="316" y="157">注入</text><text x="259" y="561">真实副作用</text></g>
+<g filter="url(#roles-shadow)">
+<rect x="48" y="18" width="152" height="72" fill="#3a1a2a" stroke="#f472b6"/>
+<rect x="240" y="18" width="152" height="72" fill="#142b22" stroke="#34d399"/>
+<rect x="372" y="130" width="152" height="48" fill="#eeeaff" stroke="#a78bfa"/>
+<rect x="60" y="278" width="152" height="48" fill="#3a2f14" stroke="#fbbf24"/>
+<rect x="262" y="278" width="152" height="48" fill="#eeeaff" stroke="#a78bfa"/>
+<rect x="205" y="398" width="152" height="48" fill="#1a2b38" stroke="#4fc3f7"/>
+<rect x="27" y="520" width="152" height="72" fill="#2d2440" stroke="#a78bfa"/>
+<rect x="339" y="520" width="152" height="48" fill="#eeeaff" stroke="#a78bfa"/>
+<rect x="183" y="630" width="152" height="72" fill="#142b22" stroke="#34d399"/>
+</g>
+<g fill="#fff" font-weight="bold">
+<text x="124" y="48">⑥ Hook 钩子<tspan x="124" dy="22">系统级强制</tspan></text>
+<text x="316" y="48">⑤ Skill 技能<tspan x="316" dy="22">预置说明书</tspan></text>
+<text x="136" y="307">④ 权限层</text>
+<text x="281" y="427">③ 执行工具</text>
+<text x="103" y="550">② 大模型 LLM<tspan x="103" dy="22">只管“想”</tspan></text>
+<text x="259" y="660">文件系统 / 终端<tspan x="259" dy="22">/ 浏览器</tspan></text>
+</g>
+<g fill="#333"><text x="448" y="159">你（用户）</text><text x="338" y="307">① 组装上下文</text><text x="415" y="549">工具结果</text></g>
+</g>
+</svg>
+</div>
+
 <table>
 <thead>
 <tr>

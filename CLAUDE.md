@@ -32,6 +32,24 @@ python scripts/check_diagram_coverage.py
 - 标题字号约定 `h1=36 h2=28 h3=24 h4=20` 在两处硬编码：`md_to_pdf.py` 的 CSS 与 `add_pdf_bookmarks.py` 的 `SIZE_TO_LEVEL`。改其一必须同步另一处，否则书签层级会错。
 - Windows 控制台默认 GBK；`add_bookmarks_from_contents.py` 处理含生僻字的标题时需先 `[Console]::OutputEncoding=[Text.Encoding]::UTF8`。
 
+## 示例 Agent：`simple-cad-agent/`
+
+仓库里封装了一个**可整体拷贝的示例 Agent**——`simple-cad-agent/`，它是
+`agent-customization-and-cad-agent.md` 第 3 章「实战：做一个 CAD Agent」的可运行落地实现，
+用六种机制（记忆文件 / Command / Skill / Agent / Hook / MCP）驱动 AutoCAD 无头出图。
+
+- **它不属于图像处理主线**，也不是本仓库当前生效的配置：`.claude/` 只在
+  `simple-cad-agent/` 内部，本仓库根目录没有这些文件，写笔记的流程与它无关。
+- 它同时是一个可安装的 Claude Code 插件：根目录 `.claude-plugin/marketplace.json` 是市场清单，
+  `simple-cad-agent/.claude-plugin/plugin.json` 是插件清单。改这两个文件后跑
+  `claude plugin validate .` 与 `claude plugin validate simple-cad-agent`。
+- 要跑它，可以装插件，也可以把 `simple-cad-agent/` 作为工作目录打开；安装地址、用法、目录结构、路径约定见
+  [simple-cad-agent/README.md](simple-cad-agent/README.md) 与 [simple-cad-agent/CLAUDE.md](simple-cad-agent/CLAUDE.md)。
+- 改 dwg 只能通过 `simple-cad-agent/scripts/cad/cad_tool.py` 这一条通路，不要手写 `.scr`、
+  不要直连 `accoreconsole`。
+- `.claude/settings.json` 里的 Hook 命令是绝对路径，拷贝到别处必须同步修改。
+- 改工具后跑一遍自检：`cd simple-cad-agent; python scripts/cad/selfcheck.py`。
+
 ## 脚本职责划分
 
 | 脚本 | 职责 |

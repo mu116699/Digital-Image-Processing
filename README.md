@@ -1,4 +1,4 @@
-﻿# Digital-Image-Processing
+# Digital-Image-Processing
 
 数字图像处理学习笔记与知识速查仓库，涵盖颜色空间理论、色度子采样、图像描述子、经典机器学习算法、CNN / Transformer 原理、JPEG / JPEG 2000 压缩原理、内积 / 卷积 / 傅里叶变换基础以及深度学习经典论文总览等主题。每份笔记均提供 Markdown 源文件与对应的 PDF 版本。
 
@@ -65,6 +65,39 @@ python scripts/add_all_bookmarks.py --dry
 - Windows 控制台默认 GBK，标题含生僻字时建议先执行
   `[Console]::OutputEncoding=[Text.Encoding]::UTF8`，否则打印可能乱码。
 - 字号约定需与 Markdown → PDF 的导出样式一致；若导出工具不同，请调整脚本中的 `SIZE_TO_LEVEL`。
+
+## 示例 Agent：`simple-cad-agent/`
+
+[`simple-cad-agent/`](simple-cad-agent/README.md) 是一个**可安装、可整体拷贝的示例 Agent**——它是
+[《Agent 定制机制与 CAD Agent 实战》](agent-customization-and-cad-agent.md) 第 3 章「实战：做一个 CAD Agent」
+的可运行落地实现，用六种机制（记忆文件 / Command / Skill / Agent / Hook / MCP）驱动 AutoCAD 无头出图。
+
+**安装地址**：`https://github.com/mu116699/Digital-Image-Processing`
+
+```text
+# Claude Code 2.1.275+ 一行装（会话里输入；装完 /reload-plugins）
+/plugin install simple-cad-agent --marketplace mu116699/Digital-Image-Processing
+```
+
+```powershell
+# 等价的 CLI 两步
+claude plugin marketplace add mu116699/Digital-Image-Processing
+claude plugin install simple-cad-agent@digital-image-processing
+```
+
+```powershell
+# 或者克隆后直接把该目录当工作目录（记忆文件 CLAUDE.md 也生效）
+git clone https://github.com/mu116699/Digital-Image-Processing.git
+cd Digital-Image-Processing\simple-cad-agent
+```
+
+- **不属于图像处理主线**：仓库根目录没有 `.claude/`、`scripts/cad/`，写笔记与编译 PDF 的流程完全不受影响；
+  根目录只多一个 `.claude-plugin/marketplace.json`（插件市场清单，纯声明）。
+- 目录结构、两种安装方式的差别、七项验收、本机踩过的坑见
+  [`simple-cad-agent/README.md`](simple-cad-agent/README.md)；面向 agent 的约定见 [`simple-cad-agent/CLAUDE.md`](simple-cad-agent/CLAUDE.md)。
+- 画图、改图、删图只走 `simple-cad-agent/scripts/cad/cad_tool.py` 这一条通路，不要手写 `.scr`、不要直连 `accoreconsole`。
+- 自检：`cd simple-cad-agent; python scripts/cad/selfcheck.py`（`--offline` 可跳过需要 AutoCAD 的部分）；
+  清单自检：`claude plugin validate .` 与 `claude plugin validate simple-cad-agent`。
 
 ## 许可说明
 

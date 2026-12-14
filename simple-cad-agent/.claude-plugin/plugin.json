@@ -1,0 +1,27 @@
+{
+  "name": "simple-cad-agent",
+  "version": "1.0.0",
+  "description": "用六种定制机制（记忆文件 / Command / Skill / Agent / Hook / MCP）驱动 AutoCAD 无头出图的示例 Agent",
+  "author": {
+    "name": "tianheju",
+    "url": "https://github.com/mu116699"
+  },
+  "homepage": "https://github.com/mu116699/Digital-Image-Processing/tree/main/simple-cad-agent",
+  "repository": "https://github.com/mu116699/Digital-Image-Processing",
+  "license": "MIT",
+  "keywords": [
+    "autocad",
+    "cad",
+    "dwg",
+    "headless",
+    "accoreconsole",
+    "autolisp"
+  ],
+  "commands": "./.claude/commands",
+  "agents": [
+    "./.claude/agents/cad.md"
+  ],
+  "skills": "./.claude/skills",
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": "./.mcp.json"
+}

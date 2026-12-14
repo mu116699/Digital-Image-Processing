@@ -1,0 +1,24 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "digital-image-processing",
+  "description": "数字图像处理笔记仓库附带的示例 Agent 市场（目前只有一个：simple-cad-agent）",
+  "owner": {
+    "name": "tianheju",
+    "url": "https://github.com/mu116699"
+  },
+  "plugins": [
+    {
+      "name": "simple-cad-agent",
+      "source": "./simple-cad-agent",
+      "description": "用六种定制机制（记忆文件 / Command / Skill / Agent / Hook / MCP）驱动 AutoCAD 无头出图的示例 Agent",
+      "category": "automation",
+      "tags": [
+        "autocad",
+        "cad",
+        "dwg",
+        "headless"
+      ],
+      "homepage": "https://github.com/mu116699/Digital-Image-Processing/tree/main/simple-cad-agent"
+    }
+  ]
+}
