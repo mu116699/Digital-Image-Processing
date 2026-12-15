@@ -66,38 +66,36 @@ python scripts/add_all_bookmarks.py --dry
   `[Console]::OutputEncoding=[Text.Encoding]::UTF8`，否则打印可能乱码。
 - 字号约定需与 Markdown → PDF 的导出样式一致；若导出工具不同，请调整脚本中的 `SIZE_TO_LEVEL`。
 
-## 示例 Agent：`simple-cad-agent/`
+## 示例 Agent：`simple-cad-agent`
 
-[`simple-cad-agent/`](simple-cad-agent/README.md) 是一个**可安装、可整体拷贝的示例 Agent**——它是
+[`simple-cad-agent`](https://github.com/mu116699/simple-cad-agent) 是一个**可安装的示例 Agent**——它是
 [《Agent 定制机制与 CAD Agent 实战》](agent-customization-and-cad-agent.md) 第 3 章「实战：做一个 CAD Agent」
 的可运行落地实现，用六种机制（记忆文件 / Command / Skill / Agent / Hook / MCP）驱动 AutoCAD 无头出图。
 
-**安装地址**：`https://github.com/mu116699/Digital-Image-Processing`
+**独立仓库**：`https://github.com/mu116699/simple-cad-agent`
 
 ```text
 # Claude Code 2.1.275+ 一行装（会话里输入；装完 /reload-plugins）
-/plugin install simple-cad-agent --marketplace mu116699/Digital-Image-Processing
+/plugin install simple-cad-agent --marketplace mu116699/simple-cad-agent
 ```
 
 ```powershell
 # 等价的 CLI 两步
-claude plugin marketplace add mu116699/Digital-Image-Processing
-claude plugin install simple-cad-agent@digital-image-processing
+claude plugin marketplace add mu116699/simple-cad-agent
+claude plugin install simple-cad-agent@simple-cad-agent
 ```
 
 ```powershell
-# 或者克隆后直接把该目录当工作目录（记忆文件 CLAUDE.md 也生效）
-git clone https://github.com/mu116699/Digital-Image-Processing.git
-cd Digital-Image-Processing\simple-cad-agent
+# 或者克隆后把仓库根当工作目录（记忆文件 CLAUDE.md 也生效）
+git clone https://github.com/mu116699/simple-cad-agent.git
+cd simple-cad-agent
 ```
 
-- **不属于图像处理主线**：仓库根目录没有 `.claude/`、`scripts/cad/`，写笔记与编译 PDF 的流程完全不受影响；
-  根目录只多一个 `.claude-plugin/marketplace.json`（插件市场清单，纯声明）。
-- 目录结构、两种安装方式的差别、七项验收、本机踩过的坑见
-  [`simple-cad-agent/README.md`](simple-cad-agent/README.md)；面向 agent 的约定见 [`simple-cad-agent/CLAUDE.md`](simple-cad-agent/CLAUDE.md)。
-- 画图、改图、删图只走 `simple-cad-agent/scripts/cad/cad_tool.py` 这一条通路，不要手写 `.scr`、不要直连 `accoreconsole`。
-- 自检：`cd simple-cad-agent; python scripts/cad/selfcheck.py`（`--offline` 可跳过需要 AutoCAD 的部分）；
-  清单自检：`claude plugin validate .` 与 `claude plugin validate simple-cad-agent`。
+- **不属于本仓库**：代码、配置、现场手册与踩坑记录都在那个独立仓库里，这里只留一行入口。
+  写笔记与编译 PDF 的流程完全不受影响。
+- 目录结构、两种安装方式的差别、七项验收、本机踩过的坑见该仓库的 `README.md` 与 `CLAUDE.md`。
+- 画图、改图、删图只走 `scripts/cad/cad_tool.py` 这一条通路，不要手写 `.scr`、不要直连 `accoreconsole`。
+- 自检：在该仓库里跑 `python scripts/cad/selfcheck.py`（`--offline` 可跳过需要 AutoCAD 的部分）。
 
 ## 许可说明
 

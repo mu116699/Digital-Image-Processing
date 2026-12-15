@@ -9,6 +9,3 @@ venv/
 .mimosa/hook-state/sess_1568ddd5-01f5-4a55-ae2d-ed8eca9a839d.continue.json
 .mimosa/hook-status/sess_1568ddd5-01f5-4a55-ae2d-ed8eca9a839d-0e1c53c872.json
 
-# CAD Agent 运行时产物（审计日志由 cad_audit.py 现场生成，不入库）
-simple-cad-agent/logs/
-simple-cad-agent/scripts/cad/_scratch/
