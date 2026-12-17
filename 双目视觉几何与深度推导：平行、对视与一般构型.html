@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>双目视觉几何与深度推导</title>
+    <style>
+@page {
+    margin: 20mm 18mm 20mm 18mm;
+    size: A4;
+}
+* { box-sizing: border-box; }
+body {
+    /* 正文用宋体五号（10.5pt），与常见中文排版一致 */
+    font-family: "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    color: #000;
+    margin: 0;
+    padding: 0;
+    text-align: justify;
+    orphans: 2;
+    widows: 2;
+}
+
+/* ── 标题 ── */
+h1 {
+    font-size: 22pt;
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 8pt;
+    margin: 0 0 6pt 0;
+    page-break-after: avoid;
+}
+h2 {
+    font-size: 16pt;
+    font-weight: bold;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: always;
+    page-break-after: avoid;
+}
+h2:first-of-type { page-break-before: avoid; }
+h3 {
+    font-size: 14pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
+    page-break-after: avoid;
+}
+h4 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 4pt 0;
+    page-break-after: avoid;
+}
+
+/* ── 段落 ── */
+p { margin: 0 0 6pt 0; text-align: justify; }
+
+/* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
+   注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
+   会把 <p><strong>标签</strong>：</p> 里的 <strong> 误判为唯一子元素，
+   导致 display:block 生效、结尾的冒号被挤到下一行。
+   因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
+p.label > strong {
+    display: block;
+    font-weight: bold;
+    color: #000;
+    margin-top: 8pt;
+    margin-bottom: 2pt;
+}
+
+/* ── 列表 ── */
+ul, ol { margin: 0 0 6pt 0; padding-left: 2em; }
+li { margin: 2pt 0; }
+
+/* ── 代码 ── */
+code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 9.5pt;
+    background-color: #f2f2f2;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+pre {
+    background-color: #f7f7f7;
+    border: 0.5pt solid #ddd;
+    border-radius: 2px;
+    padding: 6pt 8pt;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: auto;
+    margin: 6pt 0;
+}
+pre code {
+    background-color: transparent;
+    padding: 0;
+    font-size: 9pt;
+    line-height: 1.45;
+}
+
+/* ── Mermaid 图 ── */
+pre.mermaid, .mermaid {
+    text-align: center;
+    background-color: white;
+    border: none;
+    padding: 6pt 0;
+    page-break-inside: avoid;
+}
+/* 限制高度，保证单张图能落在一页内，避免整块被推到下一页留下大片空白。
+   Mermaid 会给 <svg> 写内联 style="max-width:…px"，故需 !important 覆盖。 */
+.mermaid svg {
+    max-width: 100% !important;
+    max-height: 200mm !important;
+    height: auto !important;
+}
+
+/* ── 表格 ── */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 6pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    page-break-inside: auto;   /* 允许跨页，否则长表整块被推到下一页 */
+}
+thead { display: table-header-group; }  /* 跨页时每页重复表头 */
+tr { page-break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background-color: #eee; font-weight: bold; }
+tr:nth-child(even) { background-color: #fafafa; }
+
+/* ── 引用 ── */
+blockquote {
+    border-left: 2pt solid #999;
+    background-color: #f7f7f7;
+    padding: 6pt 10pt;
+    margin: 6pt 0;
+    color: #333;
+    page-break-inside: auto;
+}
+blockquote p { margin: 0 0 3pt 0; }
+
+/* ── 链接 / 分隔线 ── */
+a { color: #000; text-decoration: none; }
+hr { border: none; border-top: 0.5pt solid #ccc; margin: 10pt 0; }
+
+/* ── 打印优化 ── */
+h2, h3, h4 { page-break-after: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 17pt;          /* 刻意避开 22/16/14/12，避免被书签脚本误判为标题 */
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 1pt 0;
+    font-size: 10pt;
+    line-height: 1.4;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 11pt; font-weight: bold; margin-top: 6pt; }
+ul.toc li.lvl2 { font-weight: bold; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="toc-page">
+<h2 class="toc-title">目录</h2>
+<ul class="toc">
+<li class="lvl1"><span class="t"><a href="#_1">双目视觉几何与深度推导</a></span><span class="dots"></span><span class="p">2</span></li>
+<li class="lvl2"><span class="t"><a href="#_2">本文要点</a></span><span class="dots"></span><span class="p">2</span></li>
+<li class="lvl2"><span class="t"><a href="#_3">一、约定：坐标系、针孔模型与符号</a></span><span class="dots"></span><span class="p">3</span></li>
+<li class="lvl3"><span class="t"><a href="#_4">（一）坐标系约定</a></span><span class="dots"></span><span class="p">3</span></li>
+<li class="lvl3"><span class="t"><a href="#_5">（二）向量、坐标与符号的统一格式</a></span><span class="dots"></span><span class="p">4</span></li>
+<li class="lvl3"><span class="t"><a href="#_6">（三）针孔相机模型与投影公式</a></span><span class="dots"></span><span class="p">5</span></li>
+<li class="lvl3"><span class="t"><a href="#_7">（四）符号总表</a></span><span class="dots"></span><span class="p">7</span></li>
+<li class="lvl2"><span class="t"><a href="#_8">二、核心工具：极线约束与三角测量</a></span><span class="dots"></span><span class="p">10</span></li>
+<li class="lvl3"><span class="t"><a href="#_9">（一）极线的代数表示</a></span><span class="dots"></span><span class="p">10</span></li>
+<li class="lvl3"><span class="t"><a href="#_10">（二）极线约束方程</a></span><span class="dots"></span><span class="p">11</span></li>
+<li class="lvl3"><span class="t"><a href="#_11">（三）极点的定义与计算</a></span><span class="dots"></span><span class="p">11</span></li>
+<li class="lvl3"><span class="t"><a href="#_12">（四）一般三角测量</a></span><span class="dots"></span><span class="p">12</span></li>
+<li class="lvl2"><span class="t"><a href="#_13">三、构型一：光轴平行（标准双目）</a></span><span class="dots"></span><span class="p">14</span></li>
+<li class="lvl3"><span class="t"><a href="#_14">（一）几何关系</a></span><span class="dots"></span><span class="p">14</span></li>
+<li class="lvl3"><span class="t"><a href="#_15">（二）视差与深度推导</a></span><span class="dots"></span><span class="p">14</span></li>
+<li class="lvl3"><span class="t"><a href="#_16">（三）三维坐标恢复</a></span><span class="dots"></span><span class="p">15</span></li>
+<li class="lvl3"><span class="t"><a href="#_17">（四）本质矩阵与基础矩阵</a></span><span class="dots"></span><span class="p">15</span></li>
+<li class="lvl3"><span class="t"><a href="#_18">（五）极点与极线</a></span><span class="dots"></span><span class="p">16</span></li>
+<li class="lvl2"><span class="t"><a href="#_19">四、构型二：对视（会聚光轴）</a></span><span class="dots"></span><span class="p">17</span></li>
+<li class="lvl3"><span class="t"><a href="#_20">（一）旋转矩阵的参数化</a></span><span class="dots"></span><span class="p">17</span></li>
+<li class="lvl3"><span class="t"><a href="#_21">（二）一般三角测量公式</a></span><span class="dots"></span><span class="p">18</span></li>
+<li class="lvl3"><span class="t"><a href="#_22">（三）等角会聚的简化形式</a></span><span class="dots"></span><span class="p">18</span></li>
+<li class="lvl3"><span class="t"><a href="#_23">（四）本质矩阵与基础矩阵</a></span><span class="dots"></span><span class="p">20</span></li>
+<li class="lvl3"><span class="t"><a href="#_24">（五）极点位置</a></span><span class="dots"></span><span class="p">21</span></li>
+<li class="lvl3"><span class="t"><a href="#_25">（六）常见误解</a></span><span class="dots"></span><span class="p">22</span></li>
+<li class="lvl2"><span class="t"><a href="#_26">五、构型三：一般构型（交叉／任意）</a></span><span class="dots"></span><span class="p">23</span></li>
+<li class="lvl3"><span class="t"><a href="#e">（一）本质矩阵 E 的完整推导（含几何证明）</a></span><span class="dots"></span><span class="p">23</span></li>
+<li class="lvl3"><span class="t"><a href="#e-f">（二）由 E 得到基础矩阵 F</a></span><span class="dots"></span><span class="p">24</span></li>
+<li class="lvl3"><span class="t"><a href="#e_1">（三）E 的性质</a></span><span class="dots"></span><span class="p">25</span></li>
+<li class="lvl3"><span class="t"><a href="#e-f-rt">（四）从 E 与 F 恢复 R、t</a></span><span class="dots"></span><span class="p">26</span></li>
+<li class="lvl3"><span class="t"><a href="#_27">（五）一般构型下的三角测量</a></span><span class="dots"></span><span class="p">26</span></li>
+<li class="lvl3"><span class="t"><a href="#_28">（六）三类构型的统一参数表</a></span><span class="dots"></span><span class="p">27</span></li>
+<li class="lvl2"><span class="t"><a href="#_29">六、注意事项</a></span><span class="dots"></span><span class="p">29</span></li>
+<li class="lvl3"><span class="t"><a href="#_30">（一）坐标系与符号约定</a></span><span class="dots"></span><span class="p">29</span></li>
+<li class="lvl3"><span class="t"><a href="#_31">（二）单位与内参</a></span><span class="dots"></span><span class="p">29</span></li>
+<li class="lvl3"><span class="t"><a href="#_32">（三）极线校正与构型转换</a></span><span class="dots"></span><span class="p">29</span></li>
+<li class="lvl3"><span class="t"><a href="#_33">（四）三角测量与匹配</a></span><span class="dots"></span><span class="p">29</span></li>
+<li class="lvl3"><span class="t"><a href="#_34">（五）矩阵估计与分解</a></span><span class="dots"></span><span class="p">30</span></li>
+<li class="lvl3"><span class="t"><a href="#_35">（六）数值稳定性</a></span><span class="dots"></span><span class="p">30</span></li>
+<li class="lvl3"><span class="t"><a href="#_36">（七）常见陷阱清单</a></span><span class="dots"></span><span class="p">30</span></li>
+<li class="lvl2"><span class="t"><a href="#a">附录 A　三类构型公式速查</a></span><span class="dots"></span><span class="p">32</span></li>
+<li class="lvl2"><span class="t"><a href="#b">附录 B　推导依据与参考资料</a></span><span class="dots"></span><span class="p">33</span></li>
+</ul>
+</div>
+<div class="doc-body">
+<h1 id="_1">双目视觉几何与深度推导</h1>
+<p class="label"><strong>平行、对视与一般构型 · 本质矩阵与基础矩阵 · 以第一相机坐标系为基准</strong></p>
+<p>技术专题文档 · 2026 年 12 月</p>
+<h2 id="_2">本文要点</h2>
+<ol>
+<li>本文<strong>严格规定世界坐标系与第一相机（左相机）坐标系重合，坐标原点恒为第一相机光心 $C_1$</strong>（其位置向量为 $\mathbf{C}_1=(0,0,0)^T$），$X,Y,Z$ 轴分别指向右、下、前，光轴沿 $+Z$ 方向。所有公式都在这一约定下推导。</li>
+<li>双目三角测量的统一形式：在相机 1 坐标系下空间点 $P$ 的位置向量为 $\mathbf{P}=Z\mathbf{x}_1$（$Z$ 为深度，$\mathbf{x}_1$ 为相机 1 的归一化齐次坐标），两条射线交于一点；不同构型的差别只在 $(\mathbf{R},\mathbf{t})$ 如何代入，其中 $\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵，$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量。</li>
+<li>平行构型：$\mathbf{R}=\mathbf{I}$（单位矩阵），$\mathbf{t}=(b,0,0)^T$（$b$ 为基线长度），深度 $Z=fb/d$，视差 $d=u_1-u_2$；其中 $f$ 为像素焦距，$u_1,u_2$ 分别为空间中同一点在图像 1、图像 2 中的像素横坐标。图像 1、图像 2 的极点都在水平无穷远方向 $(1,0,0)^T$。</li>
+<li>对视构型：相机 2 位于 $+X$ 一侧并向内（$-X$ 方向）偏转角度 $\theta$，相对旋转为 $\mathbf{R}=\mathbf{R}_y(-\theta)$，同名点不再逐行对齐；小角度下</li>
+</ol>
+<p>$$Z\approx\frac{fb}{\,d+\theta\left(f+(u_1-d)^2/f\right)\,},\qquad d=u_1-u_2.$$</p>
+<p>式中：$Z$ 为空间点在相机 1 坐标系中的深度（米）；$f$ 为像素焦距（像素）；$b$ 为基线长度（米）；$\theta$ 为两光轴的夹角（弧度，向内偏转为正）；$u_1,u_2$ 为同名点在图像 1、图像 2 中的像素横坐标（像素）；$d=u_1-u_2$ 为对视视差（像素）；$\approx$ 表示小角度一阶近似。该式由下文第四节（三）推导，仅当 $\theta$ 较小时使用。
+5. 本文约定 $\mathbf{X}_1=\mathbf{R}\mathbf{X}_2+\mathbf{t}$（$\mathbf{R}$ 把相机 2 坐标系下的坐标变换到相机 1 坐标系，$\mathbf{X}_1,\mathbf{X}_2$ 为空间点在相机 1、相机 2 坐标系中的三维坐标列向量），对应的本质矩阵、基础矩阵与极线约束统一为</p>
+<p>$$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R},\qquad \mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0,\qquad \mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1},\qquad \mathbf{u}_1^T\mathbf{F}\mathbf{u}_2=0.$$</p>
+<p>式中：$\mathbf{E}$ 为本质矩阵（$3\times3$）；$[\mathbf{t}]_\times$ 为平移向量 $\mathbf{t}$ 的反对称矩阵；$\mathbf{R}$ 为旋转矩阵（$3\times3$）；$\mathbf{x}_1,\mathbf{x}_2$ 为同名点的归一化齐次坐标（$3\times1$，末分量为 1）；$\mathbf{K}_1,\mathbf{K}_2$ 为相机 1、相机 2 的内参矩阵（$3\times3$）；$\mathbf{F}$ 为基础矩阵（$3\times3$）；$\mathbf{u}_1,\mathbf{u}_2$ 为同名点的像素齐次坐标（$3\times1$，末分量为 1）；$^T$ 表示转置，$^{-1}$ 表示矩阵求逆。注意约束方向是“图像 2 的点 $\to$ 图像 1 的极线”，与 $\mathbf{R},\mathbf{t}$ 的方向严格配套。</p>
+<h2 id="_3">一、约定：坐标系、针孔模型与符号</h2>
+<p>双目几何的全部公式都建立在同一套坐标系约定之上。约定一旦改变，符号、公式乃至三角测量的正负号都会随之改变，因此本节先固定约定，并给出全文统一的向量与坐标书写格式，后文所有推导都以此为准。</p>
+<h3 id="_4">（一）坐标系约定</h3>
+<p><strong>本文严格规定：世界坐标系与第一相机（左相机）坐标系重合，坐标原点恒为第一相机光心 $C_1$。</strong> 三个坐标轴 $X,Y,Z$ 分别指向右、下、前，光轴沿 $+Z$ 方向，成像平面位于 $Z=f$（虚拟像平面，位于相机前方）。约定 $f$ 为像素焦距（单位：像素）。</p>
+<p>相机 1 的光心点记为 $C_1$，其位置向量为 $\mathbf{C}_1=(0,0,0)^T$；相机 2 的光心点记为 $C_2$，其位置向量为 $\mathbf{C}_2$。相机 2 的光心在相机 1 坐标系中的位置向量（即基线向量）记为</p>
+<p>$$\mathbf{t}=\mathbf{C}_2-\mathbf{C}_1=\begin{bmatrix}t_x\\t_y\\t_z\end{bmatrix},\qquad \mathbf{C}_1=(0,0,0)^T.$$</p>
+<p>式中：$\mathbf{t}$ 为相机 2 光心相对相机 1 光心的位置向量（$3\times1$，单位：米），也就是从 $C_1$ 指向 $C_2$ 的基线向量；$\mathbf{C}_1,\mathbf{C}_2$ 分别为光心点 $C_1,C_2$ 在相机 1（世界）坐标系中的位置向量（$3\times1$，单位：米）；$t_x,t_y,t_z$ 分别为 $\mathbf{t}$ 沿相机 1 的 $X,Y,Z$ 轴的分量（单位：米），其中 $t_x$ 为水平分量、$t_y$ 为竖直分量、$t_z$ 为前后分量；由于坐标原点在 $C_1$，故 $\mathbf{C}_1=\mathbf{0}$，从而 $\mathbf{t}=\mathbf{C}_2$。标准平行双目沿 $X$ 轴布置，取 $\mathbf{t}=(b,0,0)^T$，其中 $b&gt;0$ 为基线长度（单位：米），方向沿相机 1 的 $+X$ 轴。</p>
+<p>相机 2 相对相机 1 的旋转矩阵记为 $\mathbf{R}\in SO(3)$，约定它把相机 2 坐标系下的坐标列向量变换到相机 1 坐标系。对同一空间点 $P$，记其在相机 1、相机 2 坐标系中的三维坐标列向量分别为 $\mathbf{X}_1,\mathbf{X}_2$，则</p>
+<p>$$\mathbf{X}_1=\mathbf{R}\mathbf{X}_2+\mathbf{t}.$$</p>
+<p>式中：$\mathbf{X}_1$ 为空间点 $P$ 在相机 1（世界）坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{X}_2$ 为同一点在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$，无量纲，满足 $\mathbf{R}^T\mathbf{R}=\mathbf{I}$ 且 $\det\mathbf{R}=+1$），其第 $j$ 列是相机 2 的第 $j$ 条坐标轴在相机 1 坐标系中的方向向量；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）。该式表示“先旋转、再平移”。等价地，把 $\mathbf{X}_1$ 用 $\mathbf{X}_2$ 表示，有</p>
+<p>$$\mathbf{X}_2=\mathbf{R}^T(\mathbf{X}_1-\mathbf{t}).$$</p>
+<p>式中：$\mathbf{X}_2$ 为空间点在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{X}_1$ 为同一点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}^T$ 为旋转矩阵 $\mathbf{R}$ 的转置，也就是相机 1 到相机 2 的旋转矩阵（$3\times3$，因 $\mathbf{R}$ 正交故 $\mathbf{R}^{-1}=\mathbf{R}^T$）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）。于是从相机 1 到相机 2 的完整变换为旋转 $\mathbf{R}^T$、平移 $-\mathbf{R}^T\mathbf{t}$，即 $\mathbf{X}_2=\mathbf{R}^T\mathbf{X}_1+(-\mathbf{R}^T\mathbf{t})$。</p>
+<p>这一写法与 OpenCV <code>stereoCalibrate</code> 返回的 $(\mathbf{R}_{\mathrm{cv}},\mathbf{T}_{\mathrm{cv}})$（满足 $\mathbf{X}_2=\mathbf{R}_{\mathrm{cv}}\mathbf{X}_1+\mathbf{T}_{\mathrm{cv}}$，即把相机 1 坐标变换到相机 2 坐标）的对应关系为</p>
+<p>$$\mathbf{R}=\mathbf{R}_{\mathrm{cv}}^T,\qquad \mathbf{t}=-\mathbf{R}_{\mathrm{cv}}^T\mathbf{T}_{\mathrm{cv}}.$$</p>
+<p>式中：$\mathbf{R}$ 为本文约定下相机 2 相对相机 1 的旋转矩阵（$3\times3$，把相机 2 坐标变换到相机 1 坐标）；$\mathbf{t}$ 为本文约定下相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}_{\mathrm{cv}}$ 为 OpenCV 返回的相机 1 到相机 2 的旋转矩阵（$3\times3$）；$\mathbf{T}_{\mathrm{cv}}$ 为 OpenCV 返回的相机 1 到相机 2 的平移向量（$3\times1$，单位：米）；$^T$ 表示转置。若改用别的定义，$\mathbf{t}$ 与 $-\mathbf{t}$、$\mathbf{R}$ 与 $\mathbf{R}^T$ 的对应关系必须同步调整。</p>
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-baseline-hand.png" alt="两相机光心与基线向量手绘示意图" style="display:block;margin:8pt auto 2pt auto;width:46%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 1　两相机光心 $C_1,C_2$ 与基线向量 $\mathbf{t}$（手绘示意）</p>
+
+<h3 id="_5">（二）向量、坐标与符号的统一格式</h3>
+<p>为避免“同一个字母既表示点又表示向量、同一坐标既有标量写法又有齐次写法”造成误读，全文统一采用下表规则。后文每个公式下方的“式中”均按此格式逐项解释变量。</p>
+<p>表 1　向量、坐标与矩阵的统一书写规则</p>
+<table>
+<thead>
+<tr>
+<th>对象类型</th>
+<th>统一写法</th>
+<th>示例</th>
+<th>含义与说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>标量</td>
+<td>斜体字母（可带下标）</td>
+<td>$f,\ b,\ Z,\ d,\ \theta,\ \lambda$</td>
+<td>长度、像素、角度、比例系数等普通数值</td>
+</tr>
+<tr>
+<td>几何点</td>
+<td>斜体大写字母</td>
+<td>$C_1,\ C_2,\ P,\ Q$</td>
+<td>只表示几何对象（光心、空间点）；射线名称如 $C_1P$ 也用此写法</td>
+</tr>
+<tr>
+<td>三维位置向量／三维坐标列向量</td>
+<td>粗体大写字母</td>
+<td>$\mathbf{C}_1,\ \mathbf{C}_2,\ \mathbf{P},\ \mathbf{X}_i$</td>
+<td>$3\times1$ 列向量，如 $\mathbf{P}=[X,Y,Z]^T$；单位：米</td>
+</tr>
+<tr>
+<td>平移、方向、齐次坐标向量</td>
+<td>粗体小写字母</td>
+<td>$\mathbf{t},\ \mathbf{a},\ \mathbf{c},\ \mathbf{x}_i,\ \mathbf{u}_i,\ \mathbf{e}_i$</td>
+<td>$3\times1$ 列向量；$\mathbf{x}_i,\mathbf{u}_i$ 为末分量为 1 的齐次坐标</td>
+</tr>
+<tr>
+<td>图像直线（齐次直线向量）</td>
+<td>粗斜体小写 $\ell$</td>
+<td>$\boldsymbol{\ell}_1,\ \boldsymbol{\ell}_2$</td>
+<td>$3\times1$ 列向量，表示像平面中的直线</td>
+</tr>
+<tr>
+<td>矩阵</td>
+<td>粗体大写正体</td>
+<td>$\mathbf{R},\ \mathbf{K}_i,\ \mathbf{E},\ \mathbf{F},\ \mathbf{I}$</td>
+<td>$3\times3$ 矩阵；特殊地 $\boldsymbol{\Sigma}$ 为奇异值对角阵</td>
+</tr>
+<tr>
+<td>非齐次像素坐标</td>
+<td>斜体小写加括号</td>
+<td>$(u_i,v_i)$</td>
+<td>二维标量坐标，单位：像素</td>
+</tr>
+<tr>
+<td>非齐次归一化坐标</td>
+<td>斜体小写加括号</td>
+<td>$(x_i,y_i)$</td>
+<td>二维无量纲标量，$x_i=X_i/Z_i,\ y_i=Y_i/Z_i$</td>
+</tr>
+<tr>
+<td>零向量与单位矩阵</td>
+<td>粗体</td>
+<td>$\mathbf{0},\ \mathbf{I}$</td>
+<td>$\mathbf{0}$ 为三维零向量 $(0,0,0)^T$；$\mathbf{I}$ 为 $3\times3$ 单位矩阵</td>
+</tr>
+</tbody>
+</table>
+<p>统一规则如下：</p>
+<ol>
+<li><strong>点与位置向量同字母、不同字体</strong>：例如 $C_1$ 是光心这一几何点，$\mathbf{C}_1$ 是该点在坐标系中的位置向量；$P$ 是空间点，$\mathbf{P}$ 是其位置向量。公式中凡参与加法、数乘、矩阵乘法与求导的均为粗体向量或矩阵。</li>
+<li><strong>齐次与非齐次写法不混用</strong>：像素齐次坐标写 $\mathbf{u}_i=[u_i,v_i,1]^T$，其前两个分量才是非齐次像素坐标 $(u_i,v_i)$；归一化齐次坐标写 $\mathbf{x}_i=[x_i,y_i,1]^T$，其前两个分量是非齐次归一化坐标 $(x_i,y_i)$。符号 $x_i$ 单独出现时是标量，$\mathbf{x}_i$ 才是齐次向量。</li>
+<li><strong>齐次等价用 $\sim$</strong>：$\mathbf{a}\sim\mathbf{b}$ 表示两个齐次向量相差一个非零标量因子；$\sim$ 只用于齐次坐标，非齐次坐标之间不用。</li>
+<li><strong>矩阵与向量的运算符号</strong>：$^T$ 表示转置；$^{-1}$ 表示可逆矩阵的逆；$\times$ 表示三维向量叉积；$\cdot$ 或上标 $T$ 表示点积；$\lVert\cdot\rVert$ 表示欧氏范数；$[\mathbf{t}]_\times$ 表示由 $\mathbf{t}$ 构造的反对称矩阵；$\operatorname{diag}(a,b,c)$ 表示对角元依次为 $a,b,c$ 的对角矩阵。</li>
+<li><strong>单位写在解释里</strong>：每个变量的物理量纲在首次出现及“式中”说明中给出；同一公式内各长度量单位一致（米与米、像素与像素）。</li>
+</ol>
+<h3 id="_6">（三）针孔相机模型与投影公式</h3>
+<p>相机内参矩阵 $\mathbf{K}$ 由像素焦距 $f_x,f_y$ 与主点 $c_x,c_y$ 组成：</p>
+<p>$$\mathbf{K}=\begin{bmatrix}f_x&amp;0&amp;c_x\\0&amp;f_y&amp;c_y\\0&amp;0&amp;1\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{K}$ 为相机内参矩阵（$3\times3$）；$f_x$ 为水平方向像素焦距（单位：像素），$f_y$ 为竖直方向像素焦距（单位：像素）；$c_x$ 为主点（光轴与图像平面的交点）的像素横坐标（单位：像素），$c_y$ 为主点的像素纵坐标（单位：像素）；左下角固定为 $0,0,1$ 是为了使齐次坐标投影成立；右上角 $c_x$、$c_y$ 与 $f_x,f_y$ 共同描述像素坐标与归一化坐标之间的仿射关系。本文在无偏斜（$s=0$）、无畸变的针孔模型下推导。</p>
+<p>相机 $i$ 坐标系中的空间点 $\mathbf{X}_i=[X_i,Y_i,Z_i]^T$ 投影为像素齐次坐标 $\mathbf{u}_i=[u_i,v_i,1]^T$：</p>
+<p>$$\mathbf{u}_i\sim \mathbf{K}_i\mathbf{X}_i,\qquad u_i=c_{xi}+f_{xi}\frac{X_i}{Z_i},\qquad v_i=c_{yi}+f_{yi}\frac{Y_i}{Z_i}.$$</p>
+<p>式中：下标 $i\in\{1,2\}$ 表示相机编号；$\mathbf{X}_i=[X_i,Y_i,Z_i]^T$ 为空间点在相机 $i$ 坐标系中的位置向量（$3\times1$，单位：米），$X_i,Y_i,Z_i$ 分别为其沿相机 $i$ 的 $X,Y,Z$ 轴的分量（单位：米），且 $Z_i&gt;0$ 表示点在相机前方；$\mathbf{u}_i=[u_i,v_i,1]^T$ 为投影点的像素齐次坐标（$3\times1$，无量纲齐次表示），$u_i,v_i$ 为非齐次像素坐标（单位：像素）；$\mathbf{K}_i$ 为相机 $i$ 的内参矩阵（$3\times3$）；$f_{xi},f_{yi}$ 为相机 $i$ 的像素焦距（单位：像素）；$c_{xi},c_{yi}$ 为相机 $i$ 的主点像素坐标（单位：像素）；$\sim$ 表示齐次意义下相差一个非零因子。展开后即得两个标量投影公式 $u_i=c_{xi}+f_{xi}X_i/Z_i$ 与 $v_i=c_{yi}+f_{yi}Y_i/Z_i$。</p>
+<p>归一化坐标 $\mathbf{x}_i=[x_i,y_i,1]^T$ 由 $x_i=X_i/Z_i$、$y_i=Y_i/Z_i$ 定义，满足</p>
+<p>$$\mathbf{x}_i\sim \mathbf{K}_i^{-1}\mathbf{u}_i.$$</p>
+<p>式中：$\mathbf{x}_i=[x_i,y_i,1]^T$ 为归一化齐次坐标（$3\times1$，无量纲），$x_i=X_i/Z_i$ 为归一化横坐标（无量纲），$y_i=Y_i/Z_i$ 为归一化纵坐标（无量纲）；$\mathbf{K}_i^{-1}$ 为相机 $i$ 内参矩阵的逆（$3\times3$，单位为像素$^{-1}$）；$\mathbf{u}_i=[u_i,v_i,1]^T$ 为像素齐次坐标（$3\times1$）；$\sim$ 表示齐次等价。几何上，归一化坐标就是把像素坐标去掉内参后的“焦距为 1、主点在原点”的理想像平面坐标。</p>
+<p>下文若不特别说明，取理想内参 $\mathbf{K}=\operatorname{diag}(f,f,1)$（主点在原点、无畸变、无偏斜、像元为正方形），此时 $u_i=f X_i/Z_i$、$v_i=f Y_i/Z_i$。其中 $\operatorname{diag}(f,f,1)$ 表示对角线元素依次为 $f,f,1$、其余元素为 0 的对角矩阵；$f$ 为相机 1、相机 2 共同的像素焦距（单位：像素）。</p>
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-pinhole-5.png" alt="针孔相机模型与坐标系变换示意" style="display:block;margin:8pt auto 2pt auto;width:86%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 2　针孔相机模型、像素/图像/相机/世界坐标系以及旋转与平移（参考图）</p>
+
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-pinhole-2.png" alt="小孔成像模型与相似三角形" style="display:block;margin:8pt auto 2pt auto;width:78%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 3　小孔成像模型与相似三角形（参考图）</p>
+
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-pinhole-1.png" alt="像素平面、物理成像平面与虚拟像平面" style="display:block;margin:8pt auto 2pt auto;width:66%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 4　像素坐标、图像物理坐标与虚拟像平面（参考图）</p>
+
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-pinhole-3.png" alt="相机坐标系下空间点投影到像素平面" style="display:block;margin:8pt auto 2pt auto;width:60%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 5　空间点 $(X,Y,Z)$ 投影到像素点 $(u,v)$ 与主点 $(c_x,c_y)$（参考图）</p>
+
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-pinhole-4.png" alt="像素坐标、图像坐标、相机坐标、世界坐标转换链" style="display:block;margin:8pt auto 2pt auto;width:86%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 6　像素坐标系 $\to$ 图像坐标系 $\to$ 相机坐标系 $\to$ 世界坐标系的转换链（参考图）</p>
+
+<h3 id="_7">（四）符号总表</h3>
+<p>表 2　全文符号与含义</p>
+<table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+<th>单位／量纲</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$C_1,C_2$</td>
+<td>相机 1、相机 2 的光心（几何点），$C_1$ 为世界坐标系原点</td>
+<td>长度</td>
+</tr>
+<tr>
+<td>$\mathbf{C}_1,\mathbf{C}_2$</td>
+<td>光心 $C_1,C_2$ 在相机 1 坐标系中的位置向量；$\mathbf{C}_1=\mathbf{0}$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$P,Q$</td>
+<td>空间点（几何点）</td>
+<td>—</td>
+</tr>
+<tr>
+<td>$\mathbf{P},\mathbf{Q}$</td>
+<td>空间点 $P,Q$ 在相机 1 坐标系中的位置向量</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$\mathbf{X}_1,\mathbf{X}_2$</td>
+<td>同一空间点在相机 1、相机 2 坐标系中的位置向量，$\mathbf{X}_1=\mathbf{P}$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$(X,Y,Z)$</td>
+<td>空间点在相机 1 坐标系中的非齐次坐标，即 $\mathbf{P}=[X,Y,Z]^T$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$(X_i,Y_i,Z_i)$</td>
+<td>空间点在相机 $i$ 坐标系中的非齐次坐标，即 $\mathbf{X}_i=[X_i,Y_i,Z_i]^T$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$\mathbf{t}$</td>
+<td>相机 2 光心在相机 1 坐标系中的位置向量，$\mathbf{t}=\mathbf{C}_2-\mathbf{C}_1=(t_x,t_y,t_z)^T$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$t_x,t_y,t_z$</td>
+<td>基线向量 $\mathbf{t}$ 沿 $X,Y,Z$ 轴的分量</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$b$</td>
+<td>基线长度，$b=\lVert\mathbf{t}\rVert$；平行与等角对视构型下 $b=t_x&gt;0$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$\mathbf{R}$</td>
+<td>相机 2 相对相机 1 的旋转矩阵，$\mathbf{X}_1=\mathbf{R}\mathbf{X}_2+\mathbf{t}$，$\mathbf{R}\in SO(3)$</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$\mathbf{K}_1,\mathbf{K}_2$</td>
+<td>相机 1、相机 2 的内参矩阵</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$f,f_x,f_y$</td>
+<td>像素焦距（$f$ 为两相机相同时的焦距，$f_x,f_y$ 为一般情形）</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$c_x,c_y$（或 $c_{xi},c_{yi}$）</td>
+<td>主点像素坐标（相机 $i$）</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$(u_i,v_i)$</td>
+<td>空间点在图像 $i$ 中的非齐次像素坐标</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\mathbf{u}_i=[u_i,v_i,1]^T$</td>
+<td>空间点在图像 $i$ 中的像素齐次坐标</td>
+<td>像素（前两分量）</td>
+</tr>
+<tr>
+<td>$(x_i,y_i)$</td>
+<td>空间点在图像 $i$ 中的非齐次归一化坐标，$x_i=X_i/Z_i,\ y_i=Y_i/Z_i$</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$\mathbf{x}_i=[x_i,y_i,1]^T$</td>
+<td>空间点在图像 $i$ 中的归一化齐次坐标</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$Z$</td>
+<td>深度，空间点在相机 1 坐标系中的 $Z$ 分量</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$Z_1,Z_2$</td>
+<td>空间点沿相机 1、相机 2 观测射线的深度标量</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$d$</td>
+<td>视差；平行构型下 $d=u_1-u_2$，对视构型下另有 $d_{\mathrm{conv}}$</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$d_{\mathrm{conv}}$</td>
+<td>对视构型下定义的视差 $d_{\mathrm{conv}}=u_1-u_2$</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\theta$</td>
+<td>对视构型的偏转角：相机 2 光轴相对相机 1 光轴向内（$-X$ 方向）偏转的角度，也等于两光轴夹角</td>
+<td>弧度</td>
+</tr>
+<tr>
+<td>$\mathbf{a},\mathbf{c}$</td>
+<td>一般三角测量中的中间向量，$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$，$\mathbf{c}=\mathbf{R}^T\mathbf{t}$</td>
+<td>无量纲／米</td>
+</tr>
+<tr>
+<td>$[\mathbf{t}]_\times$</td>
+<td>$\mathbf{t}$ 的反对称矩阵，满足 $[\mathbf{t}]_\times\mathbf{v}=\mathbf{t}\times\mathbf{v}$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$\mathbf{E}$</td>
+<td>本质矩阵，$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$\mathbf{F}$</td>
+<td>基础矩阵，$\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}$</td>
+<td>像素$^{-2}$（按齐次坐标整体计）</td>
+</tr>
+<tr>
+<td>$\mathbf{e}_1,\mathbf{e}_2$</td>
+<td>图像 1、图像 2 的极点（齐次坐标，可为无穷远点）</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$</td>
+<td>图像 1、图像 2 的极线（齐次直线向量）</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\mathbf{R}_y(\alpha)$</td>
+<td>绕 $+Y$ 轴右手旋转 $\alpha$ 角的旋转矩阵</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$\mathbf{R}_{\mathrm{cv}},\mathbf{T}_{\mathrm{cv}}$</td>
+<td>OpenCV <code>stereoCalibrate</code> 返回的相机 1 到相机 2 的旋转矩阵与平移向量</td>
+<td>无量纲／米</td>
+</tr>
+<tr>
+<td>$q,q_0$</td>
+<td>小角度展开的中间量 $q=u_1-fb/Z$ 及其近似 $q_0=u_1-d_{\mathrm{conv}}$</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\Delta u_2$</td>
+<td>对视时图像 2 横坐标相对平行构型的偏移 $u_2-u_2^0$</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\mathbf{U},\mathbf{V}$</td>
+<td>$\mathbf{E}$ 的奇异值分解中的左右正交矩阵</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$\boldsymbol{\Sigma}$</td>
+<td>$\mathbf{E}$ 的奇异值对角阵 $\operatorname{diag}(\sigma,\sigma,0)$</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$\mathbf{u}_3$</td>
+<td>矩阵 $\mathbf{U}$ 的第三列（单位向量）</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$\mathbf{W}$</td>
+<td>SVD 恢复旋转时使用的固定正交矩阵</td>
+<td>无量纲</td>
+</tr>
+<tr>
+<td>$\sigma$（及 $\sigma_1,\sigma_2,\sigma_3$）</td>
+<td>矩阵的奇异值</td>
+<td>米</td>
+</tr>
+<tr>
+<td>$f_{\mathrm{mm}},f_{\mathrm{px}},s$</td>
+<td>以毫米计的焦距、以像素计的焦距、像元尺寸（毫米/像素）</td>
+<td>毫米、像素、毫米/像素</td>
+</tr>
+<tr>
+<td>$\tilde d$</td>
+<td>主点对齐后的视差 $\tilde d=(u_1-c_{x1})-(u_2-c_{x2})$</td>
+<td>像素</td>
+</tr>
+<tr>
+<td>$\Delta Z,\Delta d$</td>
+<td>深度误差、视差误差</td>
+<td>米、像素</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_8">二、核心工具：极线约束与三角测量</h2>
+<p>无论相机如何摆放，只要两幅图像来自同一空间点集合，就都受极线几何约束。本节先把两条与构型无关的工具推导清楚，后文三种构型的公式都是它们的特例。</p>
+<h3 id="_9">（一）极线的代数表示</h3>
+<p>两光心 $C_1,C_2$ 与空间点 $P$ 确定一个平面，称为对极平面。该平面与图像 1 所在平面的交线称为图像 1 的极线 $\boldsymbol{\ell}_1$。注意：$C_1P$ 是三维空间中的一条射线，它在图像 1 上只投影为一个点，<strong>不是</strong>图像平面上的直线；$\boldsymbol{\ell}_1$ 是整个对极平面与图像 1 平面的交线，也可以看作另一条空间射线 $C_2P$ 上所有点在图像 1 中的投影集合。$\boldsymbol{\ell}_1$ 同时经过 $C_1P$ 的投影点与极点 $\mathbf{e}_1$。</p>
+<p>由于 $P$ 同时在射线 $C_1P$ 与 $C_2P$ 上，对极平面由 $C_1,C_2,P$ 唯一确定。反过来，对极平面与图像 1 的交线正是极线 $\boldsymbol{\ell}_1$。于是射线 $C_2P$ 上任意点 $Q$ 的位置向量可写为</p>
+<p>$$\mathbf{Q}=\mathbf{C}_2+\lambda(\mathbf{P}-\mathbf{C}_2),\qquad \lambda\in\mathbb{R}.$$</p>
+<p>式中：$\mathbf{Q}$ 为射线 $C_2P$ 上任意一点 $Q$ 在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{C}_2$ 为相机 2 光心 $C_2$ 的位置向量（$3\times1$，单位：米）；$\mathbf{P}$ 为空间点 $P$ 的位置向量（$3\times1$，单位：米）；$\lambda$ 为实数参数（无量纲），$\lambda=0$ 时点 $Q$ 与 $C_2$ 重合，$\lambda=1$ 时点 $Q$ 与 $P$ 重合；$\mathbb{R}$ 表示实数集。点 $Q$ 位于对极平面内，因此它在图像 1 中的投影（即射线 $C_1Q$ 与图像 1 的交点）落在 $\boldsymbol{\ell}_1$ 上。这就是极线约束的几何含义：<strong>图像 2 中一个像素对应一条空间射线 $C_2P$，该射线上所有空间点在图像 1 中的投影构成一条直线 $\boldsymbol{\ell}_1$</strong>；给定图像 2 的点，其在图像 1 中的对应点只能出现在 $\boldsymbol{\ell}_1$ 上。</p>
+<p><img src="images/双目视觉几何与深度推导：平行、对视与一般构型/fig-epipolar-hand.png" alt="对极平面、极线与极点手绘示意图" style="display:block;margin:8pt auto 2pt auto;width:58%;max-width:100%;height:auto;"></p>
+<p style="text-align:center;font-size:9.5pt;color:#555;">图 7　对极平面、极线 $\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$ 与极点 $\mathbf{e}_1,\mathbf{e}_2$（手绘示意）</p>
+
+<p>极线用齐次直线向量 $\boldsymbol{\ell}_1=[a,b,c]^T$ 表示，图像 1 中的点 $\mathbf{u}_1$ 落在 $\boldsymbol{\ell}_1$ 上的条件是</p>
+<p>$$\boldsymbol{\ell}_1^T\mathbf{u}_1=0.$$</p>
+<p>式中：$\boldsymbol{\ell}_1=[a,b,c]^T$ 为图像 1 中极线的齐次直线向量（$3\times1$），三个分量 $a,b,c$ 是直线方程 $a u+b v+c=0$ 的系数；$\mathbf{u}_1=[u_1,v_1,1]^T$ 为图像 1 中点的像素齐次坐标（$3\times1$，前两分量单位：像素）；$^T$ 表示转置，因此 $\boldsymbol{\ell}_1^T\mathbf{u}_1=a u_1+b v_1+c$ 是标量（单位：像素）；等式为 0 表示点落在直线上。任何过极点 $\mathbf{e}_1$ 的直线都对应某个对极平面截出的极线。</p>
+<h3 id="_10">（二）极线约束方程</h3>
+<p>由第五节（一）推导出的本质矩阵 $\mathbf{E}$ 把两幅图像间的对应关系统一写成一种双线性约束，它对任意位姿 $(\mathbf{R},\mathbf{t})$ 都成立，因此与构型无关：</p>
+<p>$$\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0,\qquad \mathbf{u}_1^T\mathbf{F}\mathbf{u}_2=0,\qquad \mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1},\qquad \mathbf{E}=[\mathbf{t}]_\times\mathbf{R}.$$</p>
+<p>式中：$\mathbf{x}_1=[x_1,y_1,1]^T$、$\mathbf{x}_2=[x_2,y_2,1]^T$ 为同名点在图像 1、图像 2 中的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{u}_1=[u_1,v_1,1]^T$、$\mathbf{u}_2=[u_2,v_2,1]^T$ 为同名点的像素齐次坐标（$3\times1$）；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{F}$ 为基础矩阵（$3\times3$）；$\mathbf{K}_1,\mathbf{K}_2$ 为相机 1、相机 2 的内参矩阵（$3\times3$，单位：像素）；$\mathbf{K}_1^{-T}$ 表示 $\mathbf{K}_1^T$ 的逆，即 $(\mathbf{K}_1^{-1})^T=(\mathbf{K}_1^T)^{-1}$；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$[\mathbf{t}]_\times$ 为 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）。第一式是归一化坐标下的本质矩阵约束，第二式是像素坐标下的基础矩阵约束，第三、四式分别是二者的换算与定义。</p>
+<p>对固定的 $\mathbf{x}_2$，满足 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$ 的 $\mathbf{x}_1$ 构成图像 1 中的一条直线，因此可得图像 1 的极线</p>
+<p>$$\boldsymbol{\ell}_1=\mathbf{E}\mathbf{x}_2.$$</p>
+<p>式中：$\boldsymbol{\ell}_1$ 为图像 1 中的极线齐次向量（$3\times1$，单位：像素）；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{x}_2=[x_2,y_2,1]^T$ 为图像 2 中给定点的归一化齐次坐标（$3\times1$，无量纲）；乘积 $\mathbf{E}\mathbf{x}_2$ 的第三分量带有因子 1，前两分量带有长度量纲，整体作为齐次直线向量使用（齐次向量整体尺度无意义）。反过来，对给定的 $\mathbf{x}_1$，图像 2 的极线为</p>
+<p>$$\boldsymbol{\ell}_2=\mathbf{E}^T\mathbf{x}_1.$$</p>
+<p>式中：$\boldsymbol{\ell}_2$ 为图像 2 中的极线齐次向量（$3\times1$）；$\mathbf{E}^T$ 为本质矩阵的转置（$3\times3$）；$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 中给定点的归一化齐次坐标（$3\times1$，无量纲）。因为 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=(\mathbf{E}^T\mathbf{x}_1)^T\mathbf{x}_2=0$，所以 $\mathbf{E}^T\mathbf{x}_1$ 正是图像 2 中满足该约束的直线。在像素坐标下相应为</p>
+<p>$$\boldsymbol{\ell}_1=\mathbf{F}\mathbf{u}_2,\qquad \boldsymbol{\ell}_2=\mathbf{F}^T\mathbf{u}_1.$$</p>
+<p>式中：$\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$ 分别为图像 1、图像 2 中的极线齐次向量（$3\times1$，单位：像素）；$\mathbf{F},\mathbf{F}^T$ 为基础矩阵及其转置（$3\times3$）；$\mathbf{u}_1=[u_1,v_1,1]^T$、$\mathbf{u}_2=[u_2,v_2,1]^T$ 分别为图像 1、图像 2 中给定点的像素齐次坐标（$3\times1$）。这两式等价于 $\mathbf{u}_1^T\mathbf{F}\mathbf{u}_2=(\mathbf{F}\mathbf{u}_2)^T\mathbf{u}_1=\boldsymbol{\ell}_1^T\mathbf{u}_1=0$ 与 $\mathbf{u}_1^T\mathbf{F}\mathbf{u}_2=(\mathbf{F}^T\mathbf{u}_1)^T\mathbf{u}_2=\boldsymbol{\ell}_2^T\mathbf{u}_2=0$。</p>
+<p>这里的方向关系必须与第一节的旋转、平移约定严格配套：本文约定 $\mathbf{X}_1=\mathbf{R}\mathbf{X}_2+\mathbf{t}$（$\mathbf{R}$ 从相机 2 到相机 1），因此本质矩阵取 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$，它把图像 2 中的点 $\mathbf{x}_2$ 映射为图像 1 中的极线 $\boldsymbol{\ell}_1$，约束写作 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$。不要与 $\mathbf{x}_2^T\mathbf{E}\mathbf{x}_1=0$、$\mathbf{E}=\mathbf{R}^T[\mathbf{t}]_\times$ 的另一套方向混用。三种构型的区别只在于把各自的 $\mathbf{R},\mathbf{t}$ 代入后矩阵的具体形式，以及极点、极线落在何处。</p>
+<h3 id="_11">（三）极点的定义与计算</h3>
+<p>图像 2 的极点 $\mathbf{e}_2$ 是相机 1 光心 $C_1$ 在图像 2 中的投影。把 $C_1$（在相机 1 坐标系中位置向量为 $\mathbf{0}$）变换到相机 2 坐标系：</p>
+<p>$$\mathbf{X}_2=\mathbf{R}^T(\mathbf{0}-\mathbf{t})=-\mathbf{R}^T\mathbf{t}.$$</p>
+<p>式中：$\mathbf{X}_2$ 为光心 $C_1$ 在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}^T$ 为相机 2 到相机 1 旋转矩阵 $\mathbf{R}$ 的转置（$3\times3$，即相机 1 到相机 2 的旋转）；$\mathbf{0}=(0,0,0)^T$ 为 $C_1$ 在相机 1 坐标系中的位置向量；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$-\mathbf{R}^T\mathbf{t}$ 为相机 1 光心在相机 2 坐标系中的位置向量（$3\times1$，单位：米）。于是图像 2 的极点齐次坐标为</p>
+<p>$$\mathbf{e}_2\sim\mathbf{K}_2(-\mathbf{R}^T\mathbf{t}).$$</p>
+<p>式中：$\mathbf{e}_2$ 为图像 2 的极点齐次坐标（$3\times1$，单位：像素）；$\mathbf{K}_2$ 为相机 2 的内参矩阵（$3\times3$）；$\mathbf{R}^T$ 为旋转矩阵的转置（$3\times3$）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\sim$ 表示齐次等价；乘积 $\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})$ 是 $3\times1$ 向量，其前两分量除以第三分量即得极点的像素坐标。同理，图像 1 的极点 $\mathbf{e}_1$ 是相机 2 光心 $C_2$ 在图像 1 中的投影，而 $C_2$ 在相机 1 坐标系中的位置向量就是 $\mathbf{t}$：</p>
+<p>$$\mathbf{e}_1\sim\mathbf{K}_1\mathbf{t}.$$</p>
+<p>式中：$\mathbf{e}_1$ 为图像 1 的极点齐次坐标（$3\times1$，单位：像素）；$\mathbf{K}_1$ 为相机 1 的内参矩阵（$3\times3$）；$\mathbf{t}$ 为相机 2 光心 $C_2$ 在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\sim$ 表示齐次等价。</p>
+<p>记 $\mathbf{e}_1=[\tilde u,\tilde v,\tilde w]^T$，则当 $\tilde w\neq0$ 时，有限极点的像素坐标为</p>
+<p>$$\left(c_{x1}+f_{x1}\frac{t_x}{t_z},\ c_{y1}+f_{y1}\frac{t_y}{t_z}\right).$$</p>
+<p>式中：$\tilde u,\tilde v,\tilde w$ 为极点齐次向量 $\mathbf{e}_1$ 的三个分量（$\tilde w$ 为齐次尺度分量，无量纲）；$\tilde w\neq0$ 表示极点不在无穷远；$(c_{x1}+f_{x1}t_x/t_z,\ c_{y1}+f_{y1}t_y/t_z)$ 为极点 $e_1$ 的非齐次像素坐标（单位：像素）；$c_{x1},c_{y1}$ 为相机 1 的主点坐标（单位：像素）；$f_{x1},f_{y1}$ 为相机 1 的像素焦距（单位：像素）；$t_x,t_y,t_z$ 为基线向量 $\mathbf{t}$ 的三个分量（单位：米），$t_z$ 是极点深浅判据。当 $t_z=0$ 时 $\tilde w=0$，极点位于无穷远，方向由 $(f_{x1}t_x,f_{y1}t_y)$ 决定（理想内参下由 $(t_x,t_y)$ 决定）。对 $\mathbf{e}_2$ 也有完全类似的结论：其齐次坐标由 $-\mathbf{R}^T\mathbf{t}$ 决定，第三分量为零时在无穷远，否则为有限像素点。注意 $\mathbf{e}_1$ 只依赖 $\mathbf{t}$ 与 $\mathbf{K}_1$，而 $\mathbf{e}_2$ 同时依赖 $\mathbf{R}$ 与 $\mathbf{t}$。</p>
+<h3 id="_12">（四）一般三角测量</h3>
+<p>给定两幅图像的同名点 $\mathbf{u}_1,\mathbf{u}_2$（或归一化坐标 $\mathbf{x}_1,\mathbf{x}_2$）以及相对位姿 $(\mathbf{R},\mathbf{t})$，空间点 $P$ 是两条反向投射射线的交点。在相机 1 坐标系中，相机 1 的观测给出射线</p>
+<p>$$\mathbf{P}=Z\mathbf{x}_1=Z\begin{bmatrix}x_1\\y_1\\1\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{P}$ 为空间点 $P$ 在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$Z$ 为空间点沿相机 1 观测射线的深度标量（单位：米），也就是 $\mathbf{P}$ 的 $Z$ 分量；$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 的归一化齐次坐标（$3\times1$，无量纲），其中 $x_1=X/Z$、$y_1=Y/Z$ 为非齐次归一化坐标，满足 $X=Zx_1$、$Y=Zy_1$。相机 2 的观测要求 $\mathbf{X}_2=\mathbf{R}^T(\mathbf{P}-\mathbf{t})$ 落在其射线方向上，即存在标量 $Z_2$ 使</p>
+<p>$$\mathbf{R}^T(\mathbf{P}-\mathbf{t})=Z_2\mathbf{x}_2.$$</p>
+<p>式中：$\mathbf{R}^T$ 为相机 2 到相机 1 旋转矩阵 $\mathbf{R}$ 的转置（$3\times3$，即相机 1 到相机 2 的旋转）；$\mathbf{P}$ 为空间点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{P}-\mathbf{t}$ 为空间点相对相机 2 光心的向量（$3\times1$，单位：米）；$Z_2$ 为空间点沿相机 2 观测射线的深度标量（单位：米），是 $\mathbf{X}_2$ 在 $\mathbf{x}_2$ 方向上的比例因子；$\mathbf{x}_2=[x_2,y_2,1]^T$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）。代入 $\mathbf{P}=Z\mathbf{x}_1$，整理得线性方程组</p>
+<p>$$Z\,\mathbf{R}^T\mathbf{x}_1-Z_2\,\mathbf{x}_2=\mathbf{R}^T\mathbf{t}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{R}^T$ 为旋转矩阵的转置（$3\times3$）；$\mathbf{x}_1$ 为图像 1 的归一化齐次坐标（$3\times1$）；$Z_2$ 为相机 2 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$）；$\mathbf{R}^T\mathbf{t}$ 为平移向量旋转到相机 2 坐标系后的向量（$3\times1$，单位：米）。记 $\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$、$\mathbf{c}=\mathbf{R}^T\mathbf{t}$，即</p>
+<p>$$Z\mathbf{a}-Z_2\mathbf{x}_2=\mathbf{c}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$ 为图像 1 归一化射线方向变换到相机 2 坐标系后的向量（$3\times1$，无量纲）；$Z_2$ 为相机 2 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{c}=\mathbf{R}^T\mathbf{t}$ 为基线向量变换到相机 2 坐标系后的向量（$3\times1$，单位：米）；$\mathbf{R}^T$ 为旋转矩阵的转置（$3\times3$）；$\mathbf{t}$ 为基线向量（$3\times1$，单位：米）。</p>
+<p>两条射线在几何上精确相交时，三向量 $\mathbf{x}_1$、$\mathbf{R}\mathbf{x}_2$ 与 $\mathbf{t}$ 共面（$\mathbf{R}\mathbf{x}_2$ 为相机 2 射线方向变换到相机 1 坐标系后的向量），上述方程相容，其中 $Z,Z_2$ 为待求的两个深度标量；有噪声时取最小二乘解。用 $\mathbf{x}_2$ 与方程两边叉乘消去 $Z_2$（因 $\mathbf{x}_2\times\mathbf{x}_2=\mathbf{0}$）：</p>
+<p>$$Z(\mathbf{x}_2\times\mathbf{a})=\mathbf{x}_2\times\mathbf{c}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$ 为变换到相机 2 坐标系的图像 1 射线方向（$3\times1$，无量纲）；$\mathbf{c}=\mathbf{R}^T\mathbf{t}$ 为变换到相机 2 坐标系的基线向量（$3\times1$，单位：米）；$\times$ 表示三维向量叉积。注意 $\mathbf{R}^T$ 是正交矩阵，不改变叉积的模长与点积结果，因此也可以在相机 1 坐标系中直接用 $\mathbf{x}_1,\mathbf{R}\mathbf{x}_2,\mathbf{t}$ 表达等价关系。再与 $\mathbf{x}_2\times\mathbf{a}$ 点乘，得到深度的闭式解</p>
+<p>$$Z=\frac{(\mathbf{x}_2\times\mathbf{a})^T(\mathbf{x}_2\times\mathbf{c})}{\lVert\mathbf{x}_2\times\mathbf{a}\rVert^2}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$）；$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$ 为变换后的图像 1 射线方向（$3\times1$）；$\mathbf{c}=\mathbf{R}^T\mathbf{t}$ 为变换后的基线向量（$3\times1$，单位：米）；$\times$ 表示三维叉积；$^T$ 表示转置，$(\mathbf{x}_2\times\mathbf{a})^T(\mathbf{x}_2\times\mathbf{c})$ 为两个叉积向量的点积（单位：$\text{米}\times\text{无量纲}$）；$\lVert\mathbf{x}_2\times\mathbf{a}\rVert^2$ 为叉积向量的欧氏范数平方（无量纲），即该向量与自身点积。利用恒等式 $(\mathbf{u}\times\mathbf{v})\cdot(\mathbf{w}\times\mathbf{z})=(\mathbf{u}\cdot\mathbf{w})(\mathbf{v}\cdot\mathbf{z})-(\mathbf{u}\cdot\mathbf{z})(\mathbf{v}\cdot\mathbf{w})$ 与 $\lVert\mathbf{u}\times\mathbf{v}\rVert^2=\lVert\mathbf{u}\rVert^2\lVert\mathbf{v}\rVert^2-(\mathbf{u}\cdot\mathbf{v})^2$ 展开，得</p>
+<p>$$Z=\frac{\lVert\mathbf{x}_2\rVert^2(\mathbf{a}\cdot\mathbf{c})-(\mathbf{x}_2\cdot\mathbf{c})(\mathbf{x}_2\cdot\mathbf{a})}{\lVert\mathbf{a}\rVert^2\lVert\mathbf{x}_2\rVert^2-(\mathbf{a}\cdot\mathbf{x}_2)^2}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$ 为变换后的图像 1 射线方向（$3\times1$，无量纲）；$\mathbf{c}=\mathbf{R}^T\mathbf{t}$ 为变换后的基线向量（$3\times1$，单位：米）；$\lVert\cdot\rVert$ 表示欧氏范数；$\cdot$ 表示点积。分子为 $\lVert\mathbf{x}_2\rVert^2(\mathbf{a}\cdot\mathbf{c})-(\mathbf{x}_2\cdot\mathbf{c})(\mathbf{x}_2\cdot\mathbf{a})$（单位：米），分母为 $\lVert\mathbf{a}\rVert^2\lVert\mathbf{x}_2\rVert^2-(\mathbf{a}\cdot\mathbf{x}_2)^2$（无量纲），故 $Z$ 的单位为米。该式对任意 $(\mathbf{R},\mathbf{t})$ 都成立，是全部构型的统一出发点；下文的平行与对视只是把具体的 $\mathbf{R},\mathbf{t}$ 代入后得到的化简形式。</p>
+<h2 id="_13">三、构型一：光轴平行（标准双目）</h2>
+<p>这是最常用的构型：两个相机的光轴方向相同、均沿 $+Z$，像平面互相平行，相机 2 相对相机 1 没有旋转、只有沿 $X$ 方向的平移。</p>
+<h3 id="_14">（一）几何关系</h3>
+<p>取</p>
+<p>$$\mathbf{R}=\mathbf{I},\qquad \mathbf{t}=(b,0,0)^T,\qquad b&gt;0.$$</p>
+<p>式中：$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$），取单位矩阵 $\mathbf{I}$ 表示两相机姿态相同、无相对旋转；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米），$(b,0,0)^T$ 表示相机 2 位于相机 1 的 $+X$ 轴方向上；$b$ 为基线长度（单位：米），$b&gt;0$ 表示相机 2 在相机 1 的右侧。两相机内参相同，取 $\mathbf{K}=\operatorname{diag}(f,f,1)$，其中 $\mathbf{K}$ 为内参矩阵（$3\times3$），$f$ 为两相机共同的像素焦距（单位：像素），$\operatorname{diag}(f,f,1)$ 表示对角元为 $f,f,1$ 的对角矩阵（主点在原点、像元为正方形）。</p>
+<p>对空间点 $P$，记其在相机 1 坐标系中的位置向量为 $\mathbf{P}=(X,Y,Z)^T$，其中 $X,Y,Z$ 分别为该点沿相机 1 的 $X,Y,Z$ 轴的坐标（单位：米），$Z$ 为深度（米）。相机 1 中的像素坐标为</p>
+<p>$$u_1=f\frac{X}{Z},\qquad v_1=f\frac{Y}{Z}.$$</p>
+<p>式中：$u_1,v_1$ 为空间点在图像 1 中的像素横、纵坐标（单位：像素）；$f$ 为像素焦距（单位：像素）；$X,Y,Z$ 为空间点在相机 1 坐标系中的三个坐标分量（单位：米），$Z\neq0$ 且 $Z&gt;0$ 表示点在相机前方。相机 2 中的坐标为</p>
+<p>$$\mathbf{X}_2=\mathbf{R}^T(\mathbf{X}_1-\mathbf{t})=\mathbf{X}_1-\mathbf{t}=(X-b,Y,Z)^T.$$</p>
+<p>式中：$\mathbf{X}_2$ 为空间点在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{X}_1=(X,Y,Z)^T$ 为同一点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}^T=\mathbf{I}$ 为旋转矩阵的转置（因 $\mathbf{R}=\mathbf{I}$）；$\mathbf{t}=(b,0,0)^T$ 为相机 2 光心相对相机 1 的位置向量（$3\times1$，单位：米）；$b$ 为基线长度（米）；$(X-b,Y,Z)$ 是相机 2 坐标系下的三个坐标分量（单位：米），表示相机 2 只是沿 $X$ 轴平移了 $b$。故</p>
+<p>$$u_2=f\frac{X-b}{Z},\qquad v_2=f\frac{Y}{Z}.$$</p>
+<p>式中：$u_2,v_2$ 为空间点在图像 2 中的像素横、纵坐标（单位：像素）；$f$ 为像素焦距（单位：像素）；$X,Y,Z$ 为空间点在相机 1 坐标系中的坐标（单位：米）；$b$ 为基线长度（单位：米）。比较两式得到两条结论：纵坐标相同 $v_1=v_2$，同名点位于同一水平线上，极线是水平线；横坐标之差与 $Y$ 无关，只取决于 $X,Z$ 与基线 $b$。</p>
+<h3 id="_15">（二）视差与深度推导</h3>
+<p>定义视差 $d=u_1-u_2$，代入得</p>
+<p>$$d=\frac{fX}{Z}-\frac{f(X-b)}{Z}=\frac{fb}{Z}.$$</p>
+<p>式中：$d$ 为视差（单位：像素）；$u_1,u_2$ 为同名点在图像 1、图像 2 中的像素横坐标（单位：像素）；$f$ 为像素焦距（单位：像素）；$X,Z$ 为空间点在相机 1 坐标系中的水平坐标与深度（单位：米）；$b$ 为基线长度（单位：米）。因为 $X$ 项相消，所以 $d$ 与 $X$ 无关、只与深度 $Z$ 成反比。整理得深度公式：</p>
+<p>$$Z=\frac{fb}{d}.$$</p>
+<p>式中：$Z$ 为空间点在相机 1 坐标系中沿光轴的深度（单位：米）；$f$ 为像素焦距（单位：像素）；$b$ 为基线长度（单位：米）；$d=u_1-u_2$ 为视差（单位：像素）。量纲校验：分子 $\text{像素}\times\text{米}$ 除以分母 $\text{像素}$ 得米。公式成立的前提是：两光轴平行、两像平面共面且无相对旋转、两相机主点已对齐（主点不在原点时用 $\tilde d=(u_1-c_{x1})-(u_2-c_{x2})$ 修正，其中 $c_{x1},c_{x2}$ 为两相机主点横坐标），且同名点已正确匹配。</p>
+<p>该式也可以从相似三角形直接得到：两条射线在归一化像平面上的横坐标分别为 $X/Z$ 与 $(X-b)/Z$（即与光轴夹角的正切），两者之差为 $b/Z$，乘以焦距 $f$ 即得视差 $d=fb/Z$，与代数推导一致。</p>
+<h3 id="_16">（三）三维坐标恢复</h3>
+<p>由 $X=Zu_1/f$、$Y=Zv_1/f$ 并把 $Z=fb/d$ 代入，得（理想内参下）</p>
+<p>$$X=\frac{u_1b}{d},\qquad Y=\frac{v_1b}{d},\qquad Z=\frac{fb}{d}.$$</p>
+<p>式中：$X,Y,Z$ 为空间点在相机 1 坐标系中的三维坐标（单位：米）；$u_1,v_1$ 为该点在图像 1 中的像素坐标（单位：像素）；$b$ 为基线长度（单位：米）；$d=u_1-u_2$ 为视差（单位：像素）；$f$ 为像素焦距（单位：像素）。以 $X$ 为例，$X=Z u_1/f=(fb/d)(u_1/f)=u_1b/d$。恢复的 $(X,Y,Z)$ 是空间点在相机 1 坐标系下的三维坐标，可按需再变换到其他坐标系。</p>
+<h3 id="_17">（四）本质矩阵与基础矩阵</h3>
+<p>按本文定义 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$，代入 $\mathbf{R}=\mathbf{I}$、$\mathbf{t}=(b,0,0)^T$：</p>
+<p>$$[\mathbf{t}]_\times=\begin{bmatrix}0&amp;0&amp;0\\0&amp;0&amp;-b\\0&amp;b&amp;0\end{bmatrix},\qquad \mathbf{E}=[\mathbf{t}]_\times\mathbf{R}=\begin{bmatrix}0&amp;0&amp;0\\0&amp;0&amp;-b\\0&amp;b&amp;0\end{bmatrix}.$$</p>
+<p>式中：$[\mathbf{t}]_\times$ 为平移向量 $\mathbf{t}=(b,0,0)^T$ 的反对称矩阵（$3\times3$，单位：米），其一般定义为 $[\mathbf{t}]_\times=\begin{bmatrix}0&amp;-t_z&amp;t_y\\t_z&amp;0&amp;-t_x\\-t_y&amp;t_x&amp;0\end{bmatrix}$，代入 $t_x=b,t_y=t_z=0$ 即得左式；$b$ 为基线长度（单位：米）；$\mathbf{R}=\mathbf{I}$ 为单位旋转矩阵；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；矩阵中 $-b$ 出现在第 2 行第 3 列、$b$ 出现在第 3 行第 2 列，对应 $X$ 轴方向的平移在 $Y,Z$ 分量上的叉积作用。归一化约束为</p>
+<p>$$\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=b(y_2-y_1)=0\quad\Longrightarrow\quad y_1=y_2.$$</p>
+<p>式中：$\mathbf{x}_1=[x_1,y_1,1]^T$、$\mathbf{x}_2=[x_2,y_2,1]^T$ 为同名点在图像 1、图像 2 中的归一化齐次坐标（$3\times1$，无量纲）；$x_1,y_1,x_2,y_2$ 为对应的非齐次归一化坐标（无量纲）；$\mathbf{E}$ 为上面的本质矩阵（$3\times3$，单位：米）；$b$ 为基线长度（单位：米）；$y_2-y_1$ 为两图像归一化纵坐标之差（无量纲）；$\Longrightarrow$ 表示“推出”。展开时因为 $\mathbf{E}$ 仅第 2 行第 3 列与第 3 行第 2 列非零，先算 $\mathbf{E}\mathbf{x}_2=b[0,-1,y_2]^T$，再左乘 $\mathbf{x}_1^T$ 得 $b(-y_1+y_2)=b(y_2-y_1)$。这正是“极线水平”的代数表述。基础矩阵 $\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}$，理想内参下 $\mathbf{K}_1=\mathbf{K}_2=\operatorname{diag}(f,f,1)$：</p>
+<p>$$\mathbf{F}=\begin{bmatrix}0&amp;0&amp;0\\0&amp;0&amp;-b/f\\0&amp;b/f&amp;0\end{bmatrix}=\frac{b}{f}\begin{bmatrix}0&amp;0&amp;0\\0&amp;0&amp;-1\\0&amp;1&amp;0\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{F}$ 为基础矩阵（$3\times3$，单位：像素$^{-2}$，按齐次坐标整体计）；$\mathbf{K}_1,\mathbf{K}_2$ 为两相机内参矩阵（$3\times3$），理想内参下均为 $\operatorname{diag}(f,f,1)$；$\mathbf{K}_1^{-T}=(\mathbf{K}_1^T)^{-1}=\operatorname{diag}(1/f,1/f,1)$，$\mathbf{K}_2^{-1}=\operatorname{diag}(1/f,1/f,1)$；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$b$ 为基线长度（单位：米）；$f$ 为像素焦距（单位：像素）；$\operatorname{diag}(f,f,1)$ 为对角矩阵；矩阵乘积的结果是第 2 行第 3 列 $-b/f$、第 3 行第 2 列 $b/f$，其余为 0。对应像素约束</p>
+<p>$$\mathbf{u}_1^T\mathbf{F}\mathbf{u}_2=\frac{b}{f}(v_2-v_1)=0\quad\Longrightarrow\quad v_1=v_2.$$</p>
+<p>式中：$\mathbf{u}_1=[u_1,v_1,1]^T$、$\mathbf{u}_2=[u_2,v_2,1]^T$ 为同名点的像素齐次坐标（$3\times1$）；$u_1,v_1,u_2,v_2$ 为非齐次像素坐标（单位：像素）；$\mathbf{F}$ 为基础矩阵（$3\times3$）；$b$ 为基线长度（单位：米）；$f$ 为像素焦距（单位：像素）；$v_2-v_1$ 为像素纵坐标之差（单位：像素）；$\Longrightarrow$ 表示“推出”。该式与几何结论 $v_1=v_2$ 一致。</p>
+<h3 id="_18">（五）极点与极线</h3>
+<p>按极点公式，</p>
+<p>$$\mathbf{e}_1\sim\mathbf{K}_1\mathbf{t}=f(b,0,0)^T\sim(1,0,0)^T.$$</p>
+<p>式中：$\mathbf{e}_1$ 为图像 1 的极点齐次坐标（$3\times1$）；$\mathbf{K}_1=\operatorname{diag}(f,f,1)$ 为相机 1 的内参矩阵（$3\times3$，$f$ 为像素焦距）；$\mathbf{t}=(b,0,0)^T$ 为基线向量（$3\times1$，单位：米，$b$ 为基线长度）；$f(b,0,0)^T$ 为 $\mathbf{K}_1\mathbf{t}$ 的结果（第三分量为 0）；$\sim$ 表示齐次等价（可约去非零尺度 $fb$）。第三分量为零，即 $\mathbf{e}_1$ 是水平方向的无穷远点；同样</p>
+<p>$$\mathbf{e}_2\sim\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})=f(-b,0,0)^T\sim(1,0,0)^T.$$</p>
+<p>式中：$\mathbf{e}_2$ 为图像 2 的极点齐次坐标（$3\times1$）；$\mathbf{K}_2=\operatorname{diag}(f,f,1)$ 为相机 2 的内参矩阵（$3\times3$，$f$ 为像素焦距）；$\mathbf{R}=\mathbf{I}$ 为旋转矩阵；$\mathbf{t}=(b,0,0)^T$ 为基线向量（$3\times1$，单位：米）；$-\mathbf{R}^T\mathbf{t}=(-b,0,0)^T$ 为相机 1 光心在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$f(-b,0,0)^T$ 为 $\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})$ 的结果（第三分量为 0）；$\sim$ 表示齐次等价。同样是水平无穷远点（齐次坐标 $(1,0,0)^T$ 与 $(-1,0,0)^T$ 表示同一个无穷远点）。过无穷远点 $(1,0,0)^T$ 的极线都满足其直线方向为水平，即直线方程中 $u$ 项系数为 0（$a=0$），都是水平线，与 $y_1=y_2$ 一致。几何上，基线平行于像平面时与像平面没有有限交点，极点只能落在无穷远。</p>
+<h2 id="_19">四、构型二：对视（会聚光轴）</h2>
+<p>对视指两台相机朝同一目标相向偏转，光轴在空间中会聚。本构型中两相机之间不仅有平移，还存在相对旋转。下面先给出旋转矩阵，再推导三角测量与本质矩阵。</p>
+<h3 id="_20">（一）旋转矩阵的参数化</h3>
+<p>相机坐标系取 $X$ 向右、$Y$ 向下、$Z$ 向前（右手系）。绕 $+Y$ 轴（向下）的右手旋转矩阵为</p>
+<p>$$\mathbf{R}_y(\alpha)=\begin{bmatrix}\cos\alpha&amp;0&amp;\sin\alpha\\0&amp;1&amp;0\\-\sin\alpha&amp;0&amp;\cos\alpha\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{R}_y(\alpha)$ 为绕 $+Y$ 轴旋转角度 $\alpha$ 的旋转矩阵（$3\times3$，无量纲）；$\alpha$ 为旋转角（弧度，绕 $+Y$ 轴按右手定则取正）；$\cos\alpha,\sin\alpha$ 分别为该角的余弦与正弦；矩阵中第 2 行第 2 列为 1 且其余第 2 行列元素为 0，表示旋转不改变 $Y$ 分量。它把 $(0,0,1)^T$ 映为 $(\sin\alpha,0,\cos\alpha)^T$：当 $\alpha&gt;0$ 时光轴向 $+X$ 一侧偏转；其中 $(0,0,1)^T$ 是沿 $+Z$ 的单位向量（光轴方向），$(\sin\alpha,0,\cos\alpha)^T$ 是旋转后的光轴方向。</p>
+<p>本文讨论的对视构型中，相机 1 固定在原点、光轴沿 $+Z$，相机 2 位于 $X$ 轴正向 $(b,0,0)^T$（$b&gt;0$）。为了“对视”（朝相机 1 一侧、即 $-X$ 方向偏转），相机 2 的光轴在相机 1 坐标系中必须是</p>
+<p>$$\mathbf{R}\begin{bmatrix}0\\0\\1\end{bmatrix}=\begin{bmatrix}-\sin\theta\\0\\\cos\theta\end{bmatrix},\qquad \theta&gt;0.$$</p>
+<p>式中：$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$[0,0,1]^T$ 为相机 2 自身坐标系中的光轴方向单位向量（沿相机 2 的 $+Z$ 轴）；$\mathbf{R}[0,0,1]^T$ 为相机 2 光轴在相机 1 坐标系中的方向向量；$\theta$ 为两光轴的夹角（弧度，$\theta&gt;0$）；$-\sin\theta$ 与 $\cos\theta$ 分别为旋转后光轴沿 $X$、$Z$ 轴的分量，负号表示光轴向 $-X$ 方向（朝相机 1）偏转；$b$ 为基线长度（单位：米），相机 2 位置为 $(b,0,0)^T$。因此相机 2 相对相机 1 的旋转矩阵取</p>
+<p>$$\mathbf{R}=\mathbf{R}_y(-\theta)=\mathbf{R}_y(\theta)^T=\begin{bmatrix}\cos\theta&amp;0&amp;-\sin\theta\\0&amp;1&amp;0\\\sin\theta&amp;0&amp;\cos\theta\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$，把相机 2 坐标变换到相机 1 坐标）；$\mathbf{R}_y(-\theta)$ 为绕 $+Y$ 轴旋转 $-\theta$ 的旋转矩阵；$\mathbf{R}_y(\theta)^T$ 为绕 $+Y$ 轴旋转 $\theta$ 的矩阵的转置（旋转矩阵的转置等于其逆，故二者相等）；$\theta$ 为两光轴夹角（弧度，向内偏转为正）；$\cos\theta,\sin\theta$ 为对应余弦、正弦。而</p>
+<p>$$\mathbf{R}^T=\mathbf{R}_y(\theta)=\begin{bmatrix}\cos\theta&amp;0&amp;\sin\theta\\0&amp;1&amp;0\\-\sin\theta&amp;0&amp;\cos\theta\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{R}^T$ 为旋转矩阵 $\mathbf{R}$ 的转置（$3\times3$，即相机 1 到相机 2 的旋转矩阵）；$\mathbf{R}_y(\theta)$ 为绕 $+Y$ 轴旋转 $+\theta$ 的旋转矩阵；$\theta$ 为两光轴夹角（弧度）；$\cos\theta,\sin\theta$ 为对应余弦、正弦。若相机 2 向相反方向偏转，只需把 $\theta$ 或 $\sin\theta$ 的符号同步改变；本文下文 $\theta&gt;0$ 均指这种向内会聚的布置。若还含俯仰（绕 $X$ 轴）或横滚（绕 $Z$ 轴），可在 $\mathbf{R}$ 上左乘相应旋转，或使用 Rodrigues 公式</p>
+<p>$$\mathbf{R}=\mathbf{I}+\sin\chi[\mathbf{k}]_\times+(1-\cos\chi)[\mathbf{k}]_\times^2.$$</p>
+<p>式中：$\mathbf{R}$ 为一般旋转矩阵（$3\times3$，把相机 2 坐标变换到相机 1 坐标）；$\mathbf{I}$ 为 $3\times3$ 单位矩阵；$\chi$ 为绕转轴 $\mathbf{k}$ 的旋转角（弧度）；$\mathbf{k}$ 为旋转轴的单位方向向量（$3\times1$，$\lVert\mathbf{k}\rVert=1$）；$[\mathbf{k}]_\times$ 为 $\mathbf{k}$ 的反对称矩阵（$3\times3$），满足 $[\mathbf{k}]_\times\mathbf{v}=\mathbf{k}\times\mathbf{v}$；$[\mathbf{k}]_\times^2=[\mathbf{k}]_\times[\mathbf{k}]_\times$ 为反对称矩阵的平方（$3\times3$）；$\sin\chi,\cos\chi$ 为旋转角的余弦、正弦。代入后推导形式不变。</p>
+<h3 id="_21">（二）一般三角测量公式</h3>
+<p>对视构型直接使用第二节的一般三角测量。由 $\mathbf{P}=Z\mathbf{x}_1$ 与 $\mathbf{R}^T(\mathbf{P}-\mathbf{t})=Z_2\mathbf{x}_2$ 得</p>
+<p>$$Z\mathbf{R}^T\mathbf{x}_1-Z_2\mathbf{x}_2=\mathbf{R}^T\mathbf{t}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$Z_2$ 为相机 2 中的深度（米）；$\mathbf{R}^T$ 为旋转矩阵 $\mathbf{R}$ 的转置（$3\times3$，相机 1 到相机 2 的旋转）；$\mathbf{x}_1,\mathbf{x}_2$ 为图像 1、图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}^T\mathbf{t}$ 为平移向量变换到相机 2 坐标系后的向量（$3\times1$，单位：米）。令 $\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$、$\mathbf{c}=\mathbf{R}^T\mathbf{t}$，用 $\mathbf{x}_2$ 叉乘消去 $Z_2$：</p>
+<p>$$Z(\mathbf{x}_2\times\mathbf{a})=\mathbf{x}_2\times\mathbf{c}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$ 为变换到相机 2 坐标系的图像 1 射线方向（$3\times1$，无量纲）；$\mathbf{c}=\mathbf{R}^T\mathbf{t}$ 为变换到相机 2 坐标系的基线向量（$3\times1$，单位：米）；$\times$ 表示三维向量叉积。与 $\mathbf{x}_2\times\mathbf{a}$ 点乘并由恒等式展开，得便于工程实现的深度公式：</p>
+<p>$$Z=\frac{\lVert\mathbf{x}_2\rVert^2(\mathbf{a}^T\mathbf{c})-(\mathbf{x}_2^T\mathbf{c})(\mathbf{x}_2^T\mathbf{a})}{\lVert\mathbf{a}\rVert^2\lVert\mathbf{x}_2\rVert^2-(\mathbf{a}^T\mathbf{x}_2)^2}.$$</p>
+<p>式中：$Z$ 为相机 1 中的深度（米）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{a}=\mathbf{R}^T\mathbf{x}_1$ 为变换后的图像 1 射线方向（$3\times1$，无量纲）；$\mathbf{c}=\mathbf{R}^T\mathbf{t}$ 为变换后的基线向量（$3\times1$，单位：米）；$\lVert\cdot\rVert$ 表示欧氏范数；上标 $T$ 表示转置，$\mathbf{a}^T\mathbf{c}$、$\mathbf{x}_2^T\mathbf{c}$、$\mathbf{x}_2^T\mathbf{a}$、$\mathbf{a}^T\mathbf{x}_2$ 均为向量点积；$\lVert\mathbf{x}_2\rVert^2$、$\lVert\mathbf{a}\rVert^2$ 分别为对应向量的欧氏范数平方。分子单位为米，分母无量纲，故 $Z$ 为米。对视几何下相机 2 的光轴不再与相机 1 的光轴平行，两幅图像同名点的纵坐标一般也不相等，因此必须使用这种含旋转的三角测量。若强行套用 $Z=fb/d$，会得到系统性偏差。</p>
+<h3 id="_22">（三）等角会聚的简化形式</h3>
+<p>考虑最规整的对视：相机 1 在原点、相机 2 在 $X$ 轴正向 $(b,0,0)^T$，相机 2 相对相机 1 的旋转取 $\mathbf{R}=\mathbf{R}_y(-\theta)$（即 $\mathbf{R}^T=\mathbf{R}_y(\theta)$）。把相机 2 中的坐标用相机 1 中的点表示：</p>
+<p>$$\mathbf{X}_2=\mathbf{R}^T(\mathbf{P}-\mathbf{t}),\qquad
+\begin{bmatrix}X_2\\Y_2\\Z_2\end{bmatrix}=
+\begin{bmatrix}
+\cos\theta(X-b)+\sin\theta\,Z\\
+Y\\
+-\sin\theta(X-b)+\cos\theta\,Z
+\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{X}_2=[X_2,Y_2,Z_2]^T$ 为空间点在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$X_2,Y_2,Z_2$ 为相机 2 坐标系下的三个坐标分量（单位：米）；$\mathbf{R}^T=\mathbf{R}_y(\theta)$ 为相机 1 到相机 2 的旋转矩阵（$3\times3$）；$\mathbf{P}=(X,Y,Z)^T$ 为空间点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$X,Y,Z$ 为相机 1 坐标系下的坐标（单位：米）；$\mathbf{t}=(b,0,0)^T$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$b$ 为基线长度（单位：米）；$\theta$ 为两光轴夹角（弧度，向内偏转为正）；$\cos\theta,\sin\theta$ 为对应余弦、正弦。第二行 $Y_2=Y$ 是因为两相机光轴都在 $XZ$ 平面内、$Y$ 轴方向未发生旋转；第一、三行分别是 $X-b$ 与 $Z$ 经旋转后的组合。</p>
+<p>由相机 1 得 $X=Zu_1/f$、$Y=Zv_1/f$（$u_1,v_1$ 为图像 1 的像素坐标，$f$ 为像素焦距），代入相机 2 的投影 $u_2=fX_2/Z_2$，整理为</p>
+<p>$$u_2=f\,\frac{\cos\theta(X-b)+\sin\theta\,Z}{-\sin\theta(X-b)+\cos\theta\,Z}
+=f\,\frac{\cos\theta\,(u_1-fb/Z)+\sin\theta\,f}{-\sin\theta\,(u_1-fb/Z)+\cos\theta\,f}.$$</p>
+<p>式中：$u_2$ 为空间点在图像 2 中的像素横坐标（单位：像素）；$f$ 为像素焦距（单位：像素）；$\theta$ 为两光轴夹角（弧度）；$X,Y,Z$ 为空间点在相机 1 坐标系中的坐标（单位：米）；$b$ 为基线长度（单位：米）；$u_1$ 为空间点在图像 1 中的像素横坐标（单位：像素）；$X-b$ 与 $Z$ 为相对相机 2 光心的坐标分量（单位：米）；$\cos\theta,\sin\theta$ 为对应余弦、正弦。第二步用了 $X=Zu_1/f$，把 $X$ 消去后出现 $u_1-fb/Z$ 与 $f$。可见 $u_2$ 同时依赖 $u_1$ 与 $Z$，因此仅凭标量视差 $u_1-u_2$ 不能单独解出 $Z$，必须同时使用绝对坐标 $u_1$（或等效的归一化坐标 $x_1$）解方程，或直接使用完整三角测量/极线约束联立求解。</p>
+<p>工程上常用其小角度近似。令</p>
+<p>$$q=u_1-\frac{fb}{Z}.$$</p>
+<p>式中：$q$ 为中间变量（单位：像素），其几何意义是 $\theta=0$ 时图像 2 的预测横坐标 $u_2^0$；$u_1$ 为图像 1 的像素横坐标（单位：像素）；$f$ 为像素焦距（单位：像素）；$b$ 为基线长度（单位：米）；$Z$ 为深度（单位：米）；$fb/Z$ 为平行构型下图像 1 与图像 2 的视差（单位：像素）。在 $\theta=0$ 附近展开到一阶：</p>
+<p>$$\Delta u_2=u_2-u_2^0\approx\theta\left(f+\frac{q^2}{f}\right).$$</p>
+<p>式中：$\Delta u_2$ 为图像 2 横坐标相对平行构型的偏移（单位：像素）；$u_2$ 为对视时图像 2 的像素横坐标（单位：像素）；$u_2^0$ 为同一空间点在 $\theta=0$（平行构型）时图像 2 的预测横坐标（单位：像素），$u_2^0=u_1-fb/Z=q$；$\theta$ 为两光轴夹角（弧度）；$f$ 为像素焦距（单位：像素）；$q$ 为上面的中间变量（单位：像素）；$\approx$ 表示小角度一阶近似。因此对视视差为</p>
+<p>$$d_{\mathrm{conv}}=u_1-u_2\approx\frac{fb}{Z}-\theta\left(f+\frac{q^2}{f}\right).$$</p>
+<p>式中：$d_{\mathrm{conv}}$ 为对视构型下的视差（单位：像素）；$u_1,u_2$ 为图像 1、图像 2 的像素横坐标（单位：像素）；$f$ 为像素焦距（单位：像素）；$b$ 为基线长度（单位：米）；$Z$ 为深度（单位：米）；$\theta$ 为两光轴夹角（弧度）；$q=u_1-fb/Z$ 为中间变量（单位：像素）；$\approx$ 表示小角度一阶近似。反解深度：</p>
+<p>$$Z\approx\frac{fb}{\,d_{\mathrm{conv}}+\theta\left(f+\dfrac{q^2}{f}\right)\,},\qquad q=u_1-\frac{fb}{Z}.$$</p>
+<p>式中：$Z$ 为深度（单位：米）；$f$ 为像素焦距（单位：像素）；$b$ 为基线长度（单位：米）；$d_{\mathrm{conv}}$ 为对视视差（单位：像素）；$\theta$ 为两光轴夹角（弧度）；$q$ 为中间变量（单位：像素），由第二式 $q=u_1-fb/Z$ 定义，$u_1$ 为图像 1 像素横坐标；$\approx$ 表示小角度近似。实际计算时，上式中的 $q$ 可先用观测值近似为 $q_0=u_1-d_{\mathrm{conv}}$（它与 $q$ 相差 $O(\theta)$，代回 $\theta$ 项后只产生 $O(\theta^2)$ 误差），得到显式近似</p>
+<p>$$Z\approx\frac{fb}{\,d_{\mathrm{conv}}+\theta\left(f+\dfrac{(u_1-d_{\mathrm{conv}})^2}{f}\right)\,}.$$</p>
+<p>式中：$Z$ 为深度（单位：米）；$f$ 为像素焦距（单位：像素）；$b$ 为基线长度（单位：米）；$d_{\mathrm{conv}}$ 为对视视差（单位：像素）；$\theta$ 为两光轴夹角（弧度）；$u_1$ 为图像 1 的像素横坐标（单位：像素）；$(u_1-d_{\mathrm{conv}})^2$ 为 $q_0^2$（单位：像素$^2$）；$f$ 为像素焦距。这里用 $q_0=u_1-d_{\mathrm{conv}}$ 代替 $q=u_1-fb/Z$，两者相差 $O(\theta)$，而 $q$ 只出现在 $\theta$ 的系数中，故替换后误差为 $O(\theta^2)$。</p>
+<p>修正项的物理含义是：对视使视差相对平行构型的 $fb/Z$ 减小 $\theta(f+q^2/f)$；该偏置当 $q=0$ 时取最小值 $\theta f$，并随 $q^2$ 增长。若直接用平行公式 $Z=fb/d$ 计算，深度会系统性偏离真实值，且距离越远相对误差越显著。</p>
+<h3 id="_23">（四）本质矩阵与基础矩阵</h3>
+<p>对视的本质矩阵仍是 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$，代入 $\mathbf{t}=(b,0,0)^T$ 与 $\mathbf{R}=\mathbf{R}_y(-\theta)$：</p>
+<p>$$\mathbf{E}=b\begin{bmatrix}0&amp;0&amp;0\\0&amp;0&amp;-1\\0&amp;1&amp;0\end{bmatrix}
+\begin{bmatrix}\cos\theta&amp;0&amp;-\sin\theta\\0&amp;1&amp;0\\\sin\theta&amp;0&amp;\cos\theta\end{bmatrix}
+=b\begin{bmatrix}0&amp;0&amp;0\\-\sin\theta&amp;0&amp;-\cos\theta\\0&amp;1&amp;0\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$b$ 为基线长度（单位：米）；第一个矩阵为 $[\mathbf{t}]_\times$ 提出公因子 $b$ 后的无量纲矩阵（$\mathbf{t}=(b,0,0)^T$）；第二个矩阵为旋转矩阵 $\mathbf{R}=\mathbf{R}_y(-\theta)$（无量纲）；$\theta$ 为两光轴夹角（弧度）；$\sin\theta,\cos\theta$ 为对应余弦、正弦；最后一个矩阵为乘积结果（无量纲部分），其第 2 行为 $[-\sin\theta,0,-\cos\theta]$、第 3 行为 $[0,1,0]$。归一化约束为 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$，展开得</p>
+<p>$$b\left[y_2-y_1(\cos\theta+\sin\theta\,x_2)\right]=0
+\quad\Longrightarrow\quad y_2=y_1(\cos\theta+\sin\theta\,x_2).$$</p>
+<p>式中：$b$ 为基线长度（非零，故可约去，单位：米）；$y_1,y_2$ 为同名点在图像 1、图像 2 中的归一化纵坐标（无量纲）；$x_2$ 为图像 2 的归一化横坐标（无量纲）；$\theta$ 为两光轴夹角（弧度）；$\cos\theta,\sin\theta$ 为对应余弦、正弦；$\mathbf{x}_1,\mathbf{x}_2$ 为归一化齐次坐标（$3\times1$，展开前）；$\Longrightarrow$ 表示“推出”。更直观地写成极线形式：固定图像 1 的点 $(x_1,y_1)$，则图像 2 的极线为</p>
+<p>$$\boldsymbol{\ell}_2=\mathbf{E}^T\mathbf{x}_1=b\begin{bmatrix}-\sin\theta\,y_1\\1\\-\cos\theta\,y_1\end{bmatrix}.$$</p>
+<p>式中：$\boldsymbol{\ell}_2$ 为图像 2 中的极线齐次向量（$3\times1$）；$\mathbf{E}^T$ 为本质矩阵的转置（$3\times3$）；$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 中给定点的归一化齐次坐标（$3\times1$，无量纲），$x_1,y_1$ 为其非齐次归一化坐标；$b$ 为基线长度（单位：米）；$\theta$ 为两光轴夹角（弧度）；$\sin\theta,\cos\theta$ 为对应余弦、正弦；结果向量的三个分量为 $b(-\sin\theta\,y_1)$、$b$、$b(-\cos\theta\,y_1)$。即图像 2 中满足 $\boldsymbol{\ell}_2^T\mathbf{x}_2=0$ 的直线：</p>
+<p>$$-\sin\theta\,y_1\,x_2+y_2-\cos\theta\,y_1=0.$$</p>
+<p>式中：$x_2,y_2$ 为图像 2 中点的归一化坐标（无量纲）；$x_1,y_1$ 为固定图像 1 点的归一化坐标（无量纲）；$\theta$ 为两光轴夹角（弧度）；$\sin\theta,\cos\theta$ 为对应余弦、正弦。这条直线相对水平方向的斜率为 $\sin\theta\,y_1$，随 $y_1$ 变化；所有这类极线都经过同一个有限极点 $\mathbf{e}_2$（见下节）。平行构型 $\theta=0$ 时上式退化为 $y_2=y_1$。相应地，图像 1 的极线 $\boldsymbol{\ell}_1=\mathbf{E}\mathbf{x}_2$ 仍为水平线，因为基线仍沿 $X$ 轴、对极平面与图像 1 的交线始终水平；这里 $\mathbf{E}$ 为本质矩阵（$3\times3$），$\mathbf{x}_2$ 为图像 2 点的归一化齐次坐标（$3\times1$）。</p>
+<p>基础矩阵按 $\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}$ 计算。两相机内参相同时 $\mathbf{K}_1=\mathbf{K}_2=\operatorname{diag}(f,f,1)$：</p>
+<p>$$\mathbf{F}=b\begin{bmatrix}0&amp;0&amp;0\\-\sin\theta/f^2&amp;0&amp;-\cos\theta/f\\0&amp;1/f&amp;0\end{bmatrix}
+=\frac{b}{f}\begin{bmatrix}0&amp;0&amp;0\\-\sin\theta/f&amp;0&amp;-\cos\theta\\0&amp;1&amp;0\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{F}$ 为基础矩阵（$3\times3$）；$b$ 为基线长度（单位：米）；$f$ 为像素焦距（单位：像素）；$\theta$ 为两光轴夹角（弧度）；$\sin\theta,\cos\theta$ 为对应余弦、正弦；$\mathbf{K}_1,\mathbf{K}_2$ 为两相机内参矩阵（$3\times3$），这里均取 $\operatorname{diag}(f,f,1)$；$\mathbf{K}_1^{-T}=(\mathbf{K}_1^T)^{-1}=\operatorname{diag}(1/f,1/f,1)$，$\mathbf{K}_2^{-1}=\operatorname{diag}(1/f,1/f,1)$；$\mathbf{E}$ 为上面的本质矩阵（$3\times3$，单位：米）。内参不同时直接代入 $\mathbf{K}_1,\mathbf{K}_2$。</p>
+<h3 id="_24">（五）极点位置</h3>
+<p>按极点公式，图像 1 的极点为</p>
+<p>$$\mathbf{e}_1\sim\mathbf{K}_1\mathbf{t}=f(b,0,0)^T\sim(1,0,0)^T.$$</p>
+<p>式中：$\mathbf{e}_1$ 为图像 1 的极点齐次坐标（$3\times1$）；$\mathbf{K}_1=\operatorname{diag}(f,f,1)$ 为相机 1 的内参矩阵（$f$ 为像素焦距）；$\mathbf{t}=(b,0,0)^T$ 为基线向量（$3\times1$，单位：米，$b$ 为基线长度）；$f(b,0,0)^T$ 为 $\mathbf{K}_1\mathbf{t}$ 的结果；$\sim$ 表示齐次等价。与平行构型相同，仍在水平无穷远。原因在于 $\mathbf{e}_1$ 只由 $\mathbf{t}$ 决定：对视时两光心位置未变、基线仍沿 $X$ 轴，故 $\mathbf{e}_1$ 不变。</p>
+<p>但图像 2 的极点不同：</p>
+<p>$$\mathbf{e}_2\sim\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})
+=b\begin{bmatrix}-f\cos\theta\\0\\\sin\theta\end{bmatrix}
+\sim\begin{bmatrix}-f\cot\theta\\0\\1\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{e}_2$ 为图像 2 的极点齐次坐标（$3\times1$）；$\mathbf{K}_2=\operatorname{diag}(f,f,1)$ 为相机 2 的内参矩阵（$3\times3$，$f$ 为像素焦距）；$\mathbf{R}^T=\mathbf{R}_y(\theta)$ 为相机 1 到相机 2 的旋转矩阵（$3\times3$）；$\mathbf{t}=(b,0,0)^T$ 为基线向量（$3\times1$，单位：米）；$\mathbf{R}^T\mathbf{t}=b(\cos\theta,0,-\sin\theta)^T$（单位：米），故 $-\mathbf{R}^T\mathbf{t}=b(-\cos\theta,0,\sin\theta)^T$；$\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})=b(-f\cos\theta,0,\sin\theta)^T$（注意内参矩阵第三行是 $[0,0,1]$，故第三分量不带 $f$）；$\sim$ 表示齐次等价，约去非零因子 $b\sin\theta$（当 $\theta\neq0$）；$\cot\theta=\cos\theta/\sin\theta$ 为余切；$f\cot\theta$ 单位为像素。当 $\theta\neq0$ 时第三分量 $b\sin\theta\neq0$，因此 $\mathbf{e}_2$ 是<strong>有限像素点</strong>（理想内参下）：</p>
+<p>$$\mathbf{e}_2=\begin{bmatrix}-f\cot\theta\\0\\1\end{bmatrix},\qquad (u_2,v_2)=(-f\cot\theta,\ 0).$$</p>
+<p>式中：$\mathbf{e}_2$ 为图像 2 的极点齐次坐标（$3\times1$），已归一化使第三分量为 1；$f$ 为像素焦距（单位：像素）；$\theta$ 为两光轴夹角（弧度）；$\cot\theta=\cos\theta/\sin\theta$ 为余切；$(u_2,v_2)$ 为极点 $e_2$ 的非齐次像素坐标（单位：像素），$u_2=-f\cot\theta$、$v_2=0$。只有当 $\theta\to0$（极限回到平行构型）时，$\sin\theta\to0$，$\mathbf{e}_2$ 才退到水平无穷远。几何上，相机 2 的像平面随相机 2 旋转后不再与基线平行，基线 $C_1C_2$ 与图像 2 平面存在有限交点；而图像 1 未旋转，基线仍平行于图像 1 平面，所以 $\mathbf{e}_1$ 仍为无穷远点。所有图像 2 的极线 $\boldsymbol{\ell}_2$ 都交于 $\mathbf{e}_2$，因此“$\mathbf{e}_1$ 无穷远、$\mathbf{e}_2$ 有限、极线倾斜”可以同时成立。</p>
+<p>若对视的同时夹带其他方向的平移（$t_z\neq0$），$\mathbf{e}_1$ 也会成为有限像素点，其位置按</p>
+<p>$$\left(c_{x1}+f_{x1}\frac{t_x}{t_z},\ c_{y1}+f_{y1}\frac{t_y}{t_z}\right)$$</p>
+<p>计算；式中：$c_{x1},c_{y1}$ 为相机 1 的主点像素坐标（单位：像素）；$f_{x1},f_{y1}$ 为相机 1 的像素焦距（单位：像素）；$t_x,t_y,t_z$ 为基线向量 $\mathbf{t}$ 的三个分量（单位：米）；括号内的两个数为极点 $e_1$ 的非齐次像素坐标（单位：像素）。而 $\mathbf{e}_2$ 仍按一般公式 $\mathbf{e}_2\sim\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})$ 计算，其中 $\mathbf{K}_2$ 为相机 2 内参矩阵，$\mathbf{R}$ 为旋转矩阵，$\mathbf{t}$ 为基线向量。</p>
+<h3 id="_25">（六）常见误解</h3>
+<p>对视构型容易弄错的三点：一是“两个相机都水平”不等于“光轴平行”，水平只约束横滚、未约束偏转；二是“对视时目标落在像主点”只在完全对称且目标位于对称轴上时近似成立，不能当精确关系；三是“对视可以用 $Z=fb/d$”——这里 $Z$ 为深度（米）、$f$ 为像素焦距（像素）、$b$ 为基线长度（米）、$d=u_1-u_2$ 为视差（像素），该式只有完成极线校正，或使用上文的小角度修正项后近似成立，直接套用会引入系统误差。此外还要注意：对视时图像 2 的极线不再水平，且图像 2 的极点是有限点而不是无穷远点。</p>
+<h2 id="_26">五、构型三：一般构型（交叉／任意）</h2>
+<p>实际中还有带俯仰、横滚或多自由度组合的布置，例如云台双目、手持设备，以及故意让两光轴交叉的相机对。这类构型没有简化的深度公式，必须依赖一般三角测量与本质矩阵。本节给出本质矩阵的完整推导（含几何证明），它是所有构型的基础。</p>
+<h3 id="e">（一）本质矩阵 E 的完整推导（含几何证明）</h3>
+<p>令相机 1 位于原点（即世界坐标系与相机 1 坐标系重合），相机 2 的位姿为 $(\mathbf{R},\mathbf{t})$，相对变换为</p>
+<p>$$\mathbf{X}_2=\mathbf{R}^T(\mathbf{X}_1-\mathbf{t}).$$</p>
+<p>式中：$\mathbf{X}_2$ 为空间点在相机 2 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{X}_1$ 为同一点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$，把相机 2 坐标变换到相机 1 坐标），$\mathbf{R}^T$ 为其转置（即相机 1 到相机 2 的旋转矩阵）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{X}_1-\mathbf{t}$ 为空间点相对相机 2 光心的向量（$3\times1$，单位：米）。设归一化图像坐标 $\mathbf{x}_1,\mathbf{x}_2$ 是同一空间点 $P$ 在两幅图像中的观测，则存在正深度 $Z_1,Z_2$ 使</p>
+<p>$$\mathbf{P}=Z_1\mathbf{x}_1=\mathbf{t}+Z_2\mathbf{R}\mathbf{x}_2.$$</p>
+<p>式中：$\mathbf{P}$ 为空间点 $P$ 在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$Z_1$ 为该点沿相机 1 观测射线的深度标量（单位：米）；$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 的归一化齐次坐标（$3\times1$，无量纲），$x_1,y_1$ 为对应的非齐次归一化坐标；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$Z_2$ 为该点沿相机 2 观测射线的深度标量（单位：米）；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$\mathbf{x}_2=[x_2,y_2,1]^T$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲），$x_2,y_2$ 为对应的非齐次归一化坐标；$\mathbf{R}\mathbf{x}_2$ 为把相机 2 的观测射线方向变换到相机 1 坐标系后的方向向量（$3\times1$，无量纲）。该式表示：从相机 1 光心出发沿 $\mathbf{x}_1$ 走 $Z_1$ 到达 $P$，等价于从相机 2 光心（位置 $\mathbf{t}$）出发沿 $\mathbf{R}\mathbf{x}_2$ 走 $Z_2$ 到达 $P$。</p>
+<p><strong>前提一：三向量共面。</strong> 由投影可知，向量 $\mathbf{x}_1$、$\mathbf{R}\mathbf{x}_2$ 与 $\mathbf{t}$ 都在对极平面内：$\mathbf{x}_1$ 与 $\mathbf{P}=Z_1\mathbf{x}_1$ 同向，是相机 1 的射线方向；$\mathbf{R}\mathbf{x}_2$ 把相机 2 的射线方向变换回相机 1 坐标系；$\mathbf{t}$ 是相机 2 光心相对相机 1 的位置，连线上两点 $C_1,C_2$ 都在对极平面内。三个向量共面，故其标量三重积为零：</p>
+<p>$$\mathbf{x}_1^T\bigl(\mathbf{t}\times(\mathbf{R}\mathbf{x}_2)\bigr)=0.$$</p>
+<p>式中：$\mathbf{x}_1$ 为图像 1 的归一化齐次坐标（$3\times1$，无量纲），此处也代表相机 1 的射线方向；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为旋转矩阵（$3\times3$）；$\mathbf{x}_2$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{R}\mathbf{x}_2$ 为变换到相机 1 坐标系的相机 2 射线方向（$3\times1$，无量纲）；$\times$ 表示三维向量叉积；$^T$ 表示转置，$^T$ 与括号的乘积为标量三重积（单位：米，等于 0 表示三向量共面）。<strong>前提二：叉积写作反对称矩阵。</strong> 对任意 $\mathbf{v}$，有 $\mathbf{t}\times\mathbf{v}=[\mathbf{t}]_\times\mathbf{v}$，其中</p>
+<p>$$[\mathbf{t}]_\times=\begin{bmatrix}0&amp;-t_z&amp;t_y\\t_z&amp;0&amp;-t_x\\-t_y&amp;t_x&amp;0\end{bmatrix}.$$</p>
+<p>式中：$[\mathbf{t}]_\times$ 为平移向量 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）；$\mathbf{t}=(t_x,t_y,t_z)^T$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米），$t_x,t_y,t_z$ 为其三个分量（单位：米）；矩阵反对称（$[\mathbf{t}]_\times^T=-[\mathbf{t}]_\times$）且对角线为 0。于是共面条件变为</p>
+<p>$$\mathbf{x}_1^T[\mathbf{t}]_\times\mathbf{R}\,\mathbf{x}_2=0.$$</p>
+<p>式中：$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 的归一化齐次坐标（$3\times1$，无量纲）；$[\mathbf{t}]_\times$ 为 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$\mathbf{x}_2=[x_2,y_2,1]^T$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{t}$ 为平移向量（$3\times1$，单位：米）；$^T$ 表示转置。令</p>
+<p>$$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R},$$</p>
+<p>式中：$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$[\mathbf{t}]_\times$ 为平移向量 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）；$\mathbf{t}=(t_x,t_y,t_z)^T$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；矩阵乘积的 $3\times3$ 结果即 $\mathbf{E}$。就得到极线约束的标准形式</p>
+<p>$$\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0.$$</p>
+<p>式中：$\mathbf{x}_1=[x_1,y_1,1]^T$、$\mathbf{x}_2=[x_2,y_2,1]^T$ 为同名点在图像 1、图像 2 中的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 为本质矩阵（$3\times3$，单位：米）；$^T$ 表示转置；整个表达式为标量，等于 0 表示两观测射线与基线共面。推导要点在于：共面条件中的 $\mathbf{x}_2$ 是相机 2 坐标系下的射线方向，必须先经 $\mathbf{R}$ 变换回相机 1 坐标系，才能与 $\mathbf{t}$、$\mathbf{x}_1$ 做叉积与点积；因此 $\mathbf{E}$ 由 $\mathbf{t}$ 的反对称矩阵左乘 $\mathbf{R}$ 构成。$\mathbf{E}$ 把图像 2 中的点 $\mathbf{x}_2$ 映射为图像 1 中的极线 $\boldsymbol{\ell}_1=\mathbf{E}\mathbf{x}_2$，这与 $\mathbf{R}$ 从相机 2 到相机 1 的方向完全配套。</p>
+<p>不同教材与库对 $\mathbf{E}$ 的定义方向不同：有的采用相反方向的相对位姿（例如 $\mathbf{X}_2=\mathbf{R}'\mathbf{X}_1+\mathbf{t}'$，其中 $\mathbf{R}'$ 为相机 1 到相机 2 的旋转矩阵、$\mathbf{t}'$ 为对应的平移向量）并写 $\mathbf{E}'=[\mathbf{t}']_\times\mathbf{R}'$ 与 $\mathbf{x}_2^T\mathbf{E}'\mathbf{x}_1=0$。它们与本文的写法相差转置与符号（整体符号不影响 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$）。本文统一采用</p>
+<p>$$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R},\qquad \mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0,$$</p>
+<p>式中：$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$[\mathbf{t}]_\times$ 为平移向量 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$\mathbf{x}_1,\mathbf{x}_2$ 为同名点的归一化齐次坐标（$3\times1$，无量纲）。移植到任意实现时，务必核对 $\mathbf{E}$ 的定义方向与所代入的方程一致。</p>
+<h3 id="e-f">（二）由 E 得到基础矩阵 F</h3>
+<p>上面的推导在归一化坐标下进行。对像素坐标 $\mathbf{u}_1,\mathbf{u}_2$，由 $\mathbf{x}_1=\mathbf{K}_1^{-1}\mathbf{u}_1$、$\mathbf{x}_2=\mathbf{K}_2^{-1}\mathbf{u}_2$ 代入 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$：</p>
+<p>$$\mathbf{u}_1^T\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}\mathbf{u}_2=0
+\quad\Longrightarrow\quad
+\mathbf{u}_1^T\mathbf{F}\mathbf{u}_2=0,\qquad
+\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}.$$</p>
+<p>式中：$\mathbf{u}_1=[u_1,v_1,1]^T$、$\mathbf{u}_2=[u_2,v_2,1]^T$ 为同名点的像素齐次坐标（$3\times1$，前两分量单位：像素）；$u_1,v_1,u_2,v_2$ 为非齐次像素坐标（单位：像素）；$\mathbf{x}_1,\mathbf{x}_2$ 为对应的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{K}_1,\mathbf{K}_2$ 为相机 1、相机 2 的内参矩阵（$3\times3$，单位：像素）；$\mathbf{K}_1^{-T}=(\mathbf{K}_1^T)^{-1}=(\mathbf{K}_1^{-1})^T$，$\mathbf{K}_2^{-1}$ 为内参矩阵的逆或其转置；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{F}$ 为基础矩阵（$3\times3$）；$\Longrightarrow$ 表示“推出”。二者的关系：$\mathbf{E}$ 在归一化坐标下成立，只含外参信息（旋转与归一化平移）；$\mathbf{F}$ 在像素坐标下成立，编码两幅图像之间全部对极几何，可直接由像素匹配点估计，无需事先标定。工程上常用像素匹配点直接估计 $\mathbf{F}$，或在已知内参时由 $\mathbf{E}$ 换算 $\mathbf{F}$。</p>
+<h3 id="e_1">（三）E 的性质</h3>
+<p>由 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 可以列出几条结构性质，在 SVD 分解时用来区分候选解：</p>
+<p>（1）<strong>秩为 2</strong>：$\mathbf{R}$ 可逆，而 $[\mathbf{t}]_\times$ 的秩为 2（$\det[\mathbf{t}]_\times=0$，因 $[\mathbf{t}]_\times\mathbf{t}=\mathbf{t}\times\mathbf{t}=\mathbf{0}$），因此 $\det\mathbf{E}=0$，$\operatorname{rank}\mathbf{E}=2$。这里 $\mathbf{E}$ 为本质矩阵（$3\times3$），$\mathbf{R}$ 为旋转矩阵（$3\times3$），$\mathbf{t}$ 为平移向量（$3\times1$，单位：米），$[\mathbf{t}]_\times$ 为其反对称矩阵（$3\times3$），$\det$ 表示行列式，$\operatorname{rank}$ 表示秩，$\mathbf{0}$ 为零向量。</p>
+<p>（2）<strong>两个非零奇异值相等</strong>：在 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 的尺度下</p>
+<p>$$\sigma_1(\mathbf{E})=\sigma_2(\mathbf{E})=\lVert\mathbf{t}\rVert,\qquad \sigma_3(\mathbf{E})=0.$$</p>
+<p>式中：$\sigma_1(\mathbf{E}),\sigma_2(\mathbf{E}),\sigma_3(\mathbf{E})$ 为本质矩阵 $\mathbf{E}$ 的三个奇异值（按从大到小排列，单位：米）；$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 为本质矩阵（$3\times3$）；$\mathbf{t}$ 为平移向量（$3\times1$，单位：米），$[\mathbf{t}]_\times$ 为其反对称矩阵（$3\times3$）；$\mathbf{R}$ 为旋转矩阵（$3\times3$）；$\lVert\mathbf{t}\rVert$ 为平移向量的欧氏范数，即基线长度（单位：米）。这是 $[\mathbf{t}]_\times$ 的奇异值结构在正交变换下的不变性；若 $\mathbf{E}$ 乘以非零尺度 $\alpha$，所有奇异值同乘 $|\alpha|$（$\alpha$ 为无量纲标量）。</p>
+<p>（3）<strong>矩阵恒等式</strong>：</p>
+<p>$$\mathbf{E}\mathbf{E}^T=([\mathbf{t}]_\times\mathbf{R})([\mathbf{t}]_\times\mathbf{R})^T=[\mathbf{t}]_\times[\mathbf{t}]_\times^T=(\mathbf{t}^T\mathbf{t})\mathbf{I}-\mathbf{t}\mathbf{t}^T.$$</p>
+<p>式中：$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 为本质矩阵（$3\times3$，单位：米）；$[\mathbf{t}]_\times$ 为平移向量 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为旋转矩阵（$3\times3$），$\mathbf{R}^T$ 为其转置；$\mathbf{E}\mathbf{E}^T$ 与 $[\mathbf{t}]_\times[\mathbf{t}]_\times^T$ 均为 $3\times3$ 矩阵（单位：米$^2$）；$([\mathbf{t}]_\times\mathbf{R})^T=\mathbf{R}^T[\mathbf{t}]_\times^T=-\mathbf{R}^T[\mathbf{t}]_\times$，结合 $\mathbf{R}^T\mathbf{R}=\mathbf{I}$（正交性）可得第二个等号；$\mathbf{t}^T\mathbf{t}=\lVert\mathbf{t}\rVert^2$ 为标量（单位：米$^2$）；$\mathbf{t}\mathbf{t}^T$ 为 $3\times3$ 外积矩阵（单位：米$^2$）；$\mathbf{I}$ 为 $3\times3$ 单位矩阵；最后一步用了叉积矩阵恒等式 $[\mathbf{t}]_\times[\mathbf{t}]_\times^T=(\mathbf{t}^T\mathbf{t})\mathbf{I}-\mathbf{t}\mathbf{t}^T$。该式说明 $\mathbf{E}$ 的左奇异向量中，与 $\mathbf{t}$ 正交的两个方向奇异值相等。同理有</p>
+<p>$$\mathbf{E}^T\mathbf{E}=(\mathbf{t}^T\mathbf{t})\mathbf{I}-(\mathbf{R}^T\mathbf{t})(\mathbf{R}^T\mathbf{t})^T.$$</p>
+<p>式中：$\mathbf{E}^T\mathbf{E}$ 为本质矩阵与其转置的乘积（$3\times3$，单位：米$^2$）；$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{R}$ 为旋转矩阵（$3\times3$），$\mathbf{R}^T$ 为其转置；$\mathbf{t}^T\mathbf{t}=\lVert\mathbf{t}\rVert^2$ 为标量（单位：米$^2$）；$\mathbf{R}^T\mathbf{t}$ 为平移向量旋转到相机 2 坐标系后的向量（$3\times1$，单位：米）；$(\mathbf{R}^T\mathbf{t})(\mathbf{R}^T\mathbf{t})^T$ 为 $3\times3$ 外积矩阵（单位：米$^2$）；$\mathbf{I}$ 为 $3\times3$ 单位矩阵。该式说明 $\mathbf{E}$ 的右奇异向量中，与 $\mathbf{R}^T\mathbf{t}$ 正交的两个方向奇异值相等。这些恒等式可用于检验 $\mathbf{E}$ 的结构。</p>
+<p>（4）<strong>极点可由零空间读出</strong>：右零空间（满足 $\mathbf{E}\mathbf{x}=0$ 的向量 $\mathbf{x}$）对应图像 2 的极点方向</p>
+<p>$$\mathbf{E}\mathbf{e}_2=\mathbf{0};$$</p>
+<p>式中：$\mathbf{E}$ 为本质矩阵（$3\times3$）；$\mathbf{e}_2$ 为图像 2 的极点齐次坐标（$3\times1$）；$\mathbf{0}$ 为三维零向量；因 $\mathbf{E}=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$ 的第三右奇异向量对应零奇异值，故 $\mathbf{E}\mathbf{e}_2=0$ 的解就是图像 2 的极点方向。左零空间（满足 $\mathbf{E}^T\mathbf{y}=0$ 的向量 $\mathbf{y}$）对应图像 1 的极点方向</p>
+<p>$$\mathbf{E}^T\mathbf{e}_1=\mathbf{0}.$$</p>
+<p>式中：$\mathbf{E}^T$ 为本质矩阵的转置（$3\times3$）；$\mathbf{e}_1$ 为图像 1 的极点齐次坐标（$3\times1$）；$\mathbf{0}$ 为三维零向量；这是 $\mathbf{E}\mathbf{x}=0$ 的转置形式，与 SVD 的左零奇异向量一致。注意：$\mathbf{e}_2$ 是 $\mathbf{E}$ 的右零空间向量，$\mathbf{e}_1$ 是 $\mathbf{E}^T$ 的零空间向量（即 $\mathbf{E}$ 的左零空间向量）。</p>
+<p>（5）$\mathbf{E}$ 只确定到尺度：$\alpha\mathbf{E}$ 描述相同的极线约束，故基线长度 $b$ 只能按尺度恢复，真实尺度需由已知量确定。这里 $\alpha$ 为非零实数尺度因子（无量纲），$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米），$b$ 为基线长度（单位：米）。</p>
+<h3 id="e-f-rt">（四）从 E 与 F 恢复 R、t</h3>
+<p>由 $\mathbf{E}$ 的 SVD</p>
+<p>$$\mathbf{E}=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T,\qquad \boldsymbol{\Sigma}=\operatorname{diag}(\sigma,\sigma,0),\quad \sigma&gt;0.$$</p>
+<p>式中：$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{U},\mathbf{V}$ 为 $3\times3$ 正交矩阵（满足 $\mathbf{U}^T\mathbf{U}=\mathbf{I}$、$\mathbf{V}^T\mathbf{V}=\mathbf{I}$，本处选取使 $\det\mathbf{U}=\det\mathbf{V}=+1$，即属于 $SO(3)$）；$\boldsymbol{\Sigma}$ 为奇异值对角矩阵（$3\times3$，单位：米），$\operatorname{diag}(\sigma,\sigma,0)$ 表示对角元依次为 $\sigma,\sigma,0$；$\sigma$ 为前两个相等的非零奇异值（单位：米，$\sigma=\lVert\mathbf{t}\rVert$）；$^T$ 表示转置。可选取 $\mathbf{U},\mathbf{V}\in SO(3)$（即 $\det\mathbf{U}=\det\mathbf{V}=+1$；若 SVD 给出的正交矩阵行列式为 $-1$，可翻转其第三列符号，因为第三个奇异值为 0，不改变 $\mathbf{E}$）。四个候选解由下式给出：</p>
+<p>$$\hat{\mathbf{t}}=\pm\sigma\,\mathbf{u}_3\quad(\text{或任意非零尺度}\pm\mathbf{u}_3),\qquad
+\mathbf{R}_1=\mathbf{U}\mathbf{W}\mathbf{V}^T,\qquad
+\mathbf{R}_2=\mathbf{U}\mathbf{W}^T\mathbf{V}^T.$$</p>
+<p>式中：$\hat{\mathbf{t}}$ 为候选平移向量（$3\times1$，单位：米，或任意非零尺度）；$\sigma$ 为非零奇异值（单位：米）；$\mathbf{u}_3$ 为矩阵 $\mathbf{U}$ 的第三列（$3\times1$ 单位向量，无量纲），对应零奇异值的方向；$\pm$ 表示符号有两种可能；$\mathbf{R}_1,\mathbf{R}_2$ 为两个候选旋转矩阵（$3\times3$）；$\mathbf{U},\mathbf{V}$ 为 SVD 的左右正交矩阵（$3\times3$）；$\mathbf{V}^T$ 为 $\mathbf{V}$ 的转置；$\mathbf{W},\mathbf{W}^T$ 为下面的固定正交矩阵及其转置。其中 $\mathbf{u}_3$ 是 $\mathbf{U}$ 的第三列，</p>
+<p>$$\mathbf{W}=\begin{bmatrix}0&amp;-1&amp;0\\1&amp;0&amp;0\\0&amp;0&amp;1\end{bmatrix}.$$</p>
+<p>式中：$\mathbf{W}$ 为 SVD 恢复旋转所用的固定正交矩阵（$3\times3$，无量纲），其作用是把 $\boldsymbol{\Sigma}$ 中的前两个奇异值对应的子空间旋转 $90^\circ$；$\mathbf{W}^T$ 为其转置（$\mathbf{W}^T=\mathbf{W}^{-1}$）。$\mathbf{t}$ 的方向为 $\mathbf{U}$ 的第三列（等价地，$\mathbf{e}_1\propto\mathbf{t}$，即图像 1 的极点方向与平移方向一致），符号有两种可能；$\mathbf{R}$ 有两种可能，共有 4 个 $(\mathbf{R},\mathbf{t})$ 组合。四个候选解中只有 1 个满足“所有空间点都在两台相机前方”（三角测量得到的 $Z&gt;0$ 且 $Z_2&gt;0$），可通过三角测量、重投影与深度正性检验选出唯一解。$\mathbf{t}$ 只能恢复方向与尺度因子，真实基线长度 $b$ 仍需由已知量确定。若先估计出 $\mathbf{F}$，可先按</p>
+<p>$$\mathbf{E}=\mathbf{K}_1^T\mathbf{F}\mathbf{K}_2$$</p>
+<p>转化为 $\mathbf{E}$ 再做上述分解。式中：$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{K}_1,\mathbf{K}_2$ 为相机 1、相机 2 的内参矩阵（$3\times3$，单位：像素）；$\mathbf{K}_1^T$ 为 $\mathbf{K}_1$ 的转置；$\mathbf{F}$ 为基础矩阵（$3\times3$）。该式由 $\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}$ 两边左乘 $\mathbf{K}_1^T$、右乘 $\mathbf{K}_2$ 得到。</p>
+<h3 id="_27">（五）一般构型下的三角测量</h3>
+<p>一般构型直接使用第二节的三角测量，这里把系数矩阵写开以便实现。两条射线写作</p>
+<p>$$\mathbf{P}=Z\mathbf{x}_1,\qquad \mathbf{P}=\mathbf{t}+Z_2\mathbf{R}\mathbf{x}_2.$$</p>
+<p>式中：$\mathbf{P}$ 为空间点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$Z$ 为相机 1 中的深度（米）；$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$Z_2$ 为相机 2 中的深度（米）；$\mathbf{R}$ 为旋转矩阵（$3\times3$）；$\mathbf{x}_2=[x_2,y_2,1]^T$ 为图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{R}\mathbf{x}_2$ 为变换到相机 1 坐标系的图像 2 射线方向（$3\times1$，无量纲）。两式相减并写成 $A[Z,Z_2]^T=\mathbf{t}$：</p>
+<p>$$\begin{bmatrix}\mathbf{x}_1&amp;-\mathbf{R}\mathbf{x}_2\end{bmatrix}
+\begin{bmatrix}Z\\Z_2\end{bmatrix}=\mathbf{t}.$$</p>
+<p>式中：$A=[\mathbf{x}_1,\ -\mathbf{R}\mathbf{x}_2]$ 为 $3\times2$ 系数矩阵（第一列 $\mathbf{x}_1$ 为图像 1 的归一化齐次坐标，$3\times1$，无量纲；第二列 $-\mathbf{R}\mathbf{x}_2$ 为负的变换后图像 2 射线方向，$3\times1$，无量纲）；$[Z,Z_2]^T$ 为待求的深度列向量（$2\times1$，单位：米），$Z$ 为相机 1 中的深度、$Z_2$ 为相机 2 中的深度；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）。方程来自 $Z\mathbf{x}_1-(Z_2\mathbf{R}\mathbf{x}_2)=\mathbf{t}$，即把 $\mathbf{P}=Z\mathbf{x}_1$ 与 $\mathbf{P}=\mathbf{t}+Z_2\mathbf{R}\mathbf{x}_2$ 联立。最小二乘解为</p>
+<p>$$\begin{bmatrix}Z\\Z_2\end{bmatrix}=(A^TA)^{-1}A^T\mathbf{t},\qquad A=\begin{bmatrix}\mathbf{x}_1&amp;-\mathbf{R}\mathbf{x}_2\end{bmatrix},$$</p>
+<p>式中：$Z,Z_2$ 分别为相机 1、相机 2 中的深度（单位：米）；$A=[\mathbf{x}_1,-\mathbf{R}\mathbf{x}_2]$ 为 $3\times2$ 系数矩阵；$\mathbf{x}_1,\mathbf{x}_2$ 为图像 1、图像 2 的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{R}$ 为旋转矩阵（$3\times3$）；$A^T$ 为 $A$ 的转置（$2\times3$）；$A^TA$ 为 $2\times2$ 正规矩阵，当两条射线不平行时它可逆；$(A^TA)^{-1}$ 为其逆（$2\times2$）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）。当两条射线不平行时 $A^TA$ 可逆。其中 $\mathbf{x}_1,\mathbf{x}_2$ 为归一化坐标（像素坐标先乘 $\mathbf{K}^{-1}$，$\mathbf{K}$ 为对应相机的内参矩阵 $3\times3$），$Z$ 即所求深度。与叉积闭式解相比，矩阵形式便于做 SVD 或最小二乘以抗噪；有噪声时还可用重投影误差最小化（非线性最小二乘）进一步优化。该形式对任何 $\mathbf{R},\mathbf{t}$ 均有效，因此也覆盖平行与对视构型。</p>
+<h3 id="_28">（六）三类构型的统一参数表</h3>
+<p>表 3　平行、对视、一般构型的核心公式对照（相机 1 坐标系，理想内参）</p>
+<table>
+<thead>
+<tr>
+<th>构型</th>
+<th>$\mathbf{R}$ 与 $\mathbf{t}$</th>
+<th>深度求解</th>
+<th>极点与极线</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>平行</td>
+<td>$\mathbf{R}=\mathbf{I}$，$\mathbf{t}=(b,0,0)^T$</td>
+<td>$Z=fb/d$，$d=u_1-u_2$，逐行匹配 $v_1=v_2$</td>
+<td>$\mathbf{e}_1=\mathbf{e}_2=(1,0,0)^T$ 水平无穷远；极线水平 $y_1=y_2$</td>
+</tr>
+<tr>
+<td>对视（会聚）</td>
+<td>$\mathbf{R}=\mathbf{R}_y(-\theta)$，$\mathbf{t}=(b,0,0)^T$</td>
+<td>一般三角测量联立；小角度近似 $Z\approx\dfrac{fb}{d+\theta\left(f+(u_1-d)^2/f\right)}$，$d=u_1-u_2$</td>
+<td>$\mathbf{e}_1=(1,0,0)^T$ 仍在水平无穷远；$\mathbf{e}_2\sim(-f\cot\theta,0,1)^T$ 为有限点；$\boldsymbol{\ell}_1$ 水平、$\boldsymbol{\ell}_2$ 倾斜且均过 $\mathbf{e}_2$</td>
+</tr>
+<tr>
+<td>一般（交叉／任意）</td>
+<td>任意 $\mathbf{R}\in SO(3)$，$\mathbf{t}=(t_x,t_y,t_z)^T$</td>
+<td>$\begin{bmatrix}Z\\Z_2\end{bmatrix}=(A^TA)^{-1}A^T\mathbf{t}$，$A=\begin{bmatrix}\mathbf{x}_1&amp;-\mathbf{R}\mathbf{x}_2\end{bmatrix}$</td>
+<td>$\mathbf{e}_1\sim\mathbf{K}_1\mathbf{t}$，$\mathbf{e}_2\sim\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})$；相应齐次坐标第三分量为 0 时在无穷远，否则为有限像素点</td>
+</tr>
+</tbody>
+</table>
+<p>表中：$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$\mathbf{I}$ 为单位矩阵；$\mathbf{R}_y(-\theta)$ 为绕 $+Y$ 轴旋转 $-\theta$ 的矩阵，$\theta$ 为两光轴夹角（弧度）；$b$ 为基线长度（米）；$Z$ 为深度（米）；$f$ 为像素焦距（像素）；$d=u_1-u_2$ 为视差（像素），$u_1,u_2$ 为图像 1、图像 2 的像素横坐标；$v_1,v_2$ 为像素纵坐标；$y_1,y_2$ 为归一化纵坐标；$\mathbf{e}_1,\mathbf{e}_2$ 为图像 1、图像 2 的极点齐次坐标（$3\times1$）；$\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$ 为图像 1、图像 2 的极线齐次向量；$\mathbf{x}_1,\mathbf{x}_2$ 为归一化齐次坐标（$3\times1$）；$\mathbf{K}_1,\mathbf{K}_2$ 为内参矩阵（$3\times3$）；$Z_2$ 为相机 2 中的深度（米）；$A=[\mathbf{x}_1,-\mathbf{R}\mathbf{x}_2]$ 为 $3\times2$ 系数矩阵；$\cot\theta=\cos\theta/\sin\theta$；上标 $T$ 表示转置。除上表中的深度求解与极点极线外，本质矩阵 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 与基础矩阵 $\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}$ 的统一形式对三类构型完全相同：把各自的 $\mathbf{R},\mathbf{t}$ 代入即可得到平行与对视的矩阵形式，一般构型则没有简化形式。换言之，构型只是外参 $(\mathbf{R},\mathbf{t})$ 的特化，几何框架本身不因构型而改变。</p>
+<h2 id="_29">六、注意事项</h2>
+<h3 id="_30">（一）坐标系与符号约定</h3>
+<p>前文公式都依赖“以相机 1 坐标系为世界坐标系、原点在相机 1 光心 $C_1$（位置向量 $\mathbf{C}_1=\mathbf{0}$）、$\mathbf{X}_1=\mathbf{R}\mathbf{X}_2+\mathbf{t}$、光轴 $+Z$、像素坐标原点左上、$u$ 向右、$v$ 向下”这组约定，并遵循第一节（二）的统一格式：标量为斜体、几何点为斜体大写、位置向量与齐次向量为粗体、矩阵为粗体大写、齐次等价用 $\sim$。若实际数据使用别的约定（如某些库以相机 2 为世界坐标系，或 $u$ 向左），公式中的符号与 $\mathbf{R},\mathbf{t}$ 的对应关系要重新核对，否则深度会出现符号错误或方向翻转。$\mathbf{t}$ 的符号决定视差正负，$\mathbf{R}$ 与 $\mathbf{R}^T$ 的选取决定分解出的旋转方向是否正确；同时必须保证 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 与 $\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$、$\mathbf{F}=\mathbf{K}_1^{-T}\mathbf{E}\mathbf{K}_2^{-1}$ 三者方向一致，其中 $\mathbf{x}_1,\mathbf{x}_2$ 为归一化齐次坐标（$3\times1$），$\mathbf{K}_1,\mathbf{K}_2$ 为内参矩阵（$3\times3$）。</p>
+<h3 id="_31">（二）单位与内参</h3>
+<p>深度公式中 $f$ 必须以像素为单位，$d$ 也是像素，$b,Z$ 用同一长度单位，三者混用会导致数量级错误。若标定结果以毫米给出焦距 $f_{\mathrm{mm}}$，需除以像元尺寸（毫米/像素）换算：</p>
+<p>$$f_{\mathrm{px}}=\frac{f_{\mathrm{mm}}}{s}.$$</p>
+<p>式中：$f_{\mathrm{px}}$ 为以像素为单位的焦距（单位：像素）；$f_{\mathrm{mm}}$ 为以毫米为单位的物理焦距（单位：毫米）；$s$ 为像元尺寸（单位：毫米/像素），即每个像素对应的物理边长；相除后量纲为 $\text{毫米}/(\text{毫米}/\text{像素})=\text{像素}$。内参矩阵 $\mathbf{K}$ 中主点与焦距的标定误差会传给所有派生量：水平主点差会变成“零视差基线”的偏移，平行构型中应使用</p>
+<p>$$\tilde d=(u_1-c_{x1})-(u_2-c_{x2})$$</p>
+<p>校正。式中：$\tilde d$ 为主点对齐后的视差（单位：像素）；$u_1,u_2$ 为同名点在图像 1、图像 2 中的像素横坐标（单位：像素）；$c_{x1},c_{x2}$ 为相机 1、相机 2 的主点横坐标（单位：像素）；相减消去了主点不在原点造成的固定偏移。</p>
+<h3 id="_32">（三）极线校正与构型转换</h3>
+<p>对视或一般构型若要使用逐行匹配与 $Z=fb/d$，需要做极线校正：按 $\mathbf{R},\mathbf{t}$ 构造左右虚拟相机的旋转，把原始图像重采样到等效平行构型后再匹配。其中 $Z$ 为深度（米），$f$ 为像素焦距（像素），$b$ 为基线长度（米），$d=u_1-u_2$ 为视差（像素），$\mathbf{R}$ 为旋转矩阵，$\mathbf{t}$ 为平移向量。校正的前提是内参、畸变与相对位姿标定准确；校正后有效视场通常略有损失，边缘区域可能出现黑边或无效像素。对深度精度要求高的场景，建议用棋盘格等标定物一次性求出 $\mathbf{K}_1,\mathbf{K}_2,\mathbf{R},\mathbf{t}$（$\mathbf{K}_1,\mathbf{K}_2$ 为两相机内参矩阵，$\mathbf{R},\mathbf{t}$ 为相对位姿），不要仅凭“相机平行”等几何假设硬套 $Z=fb/d$。</p>
+<h3 id="_33">（四）三角测量与匹配</h3>
+<p>三角测量对观测噪声敏感：两条射线夹角越小（远距离、小基线或目标接近无穷远），交点对噪声越敏感。平行构型下误差近似为</p>
+<p>$$\Delta Z\approx\frac{Z^2}{fb}\Delta d,$$</p>
+<p>式中：$\Delta Z$ 为深度估计误差（单位：米）；$Z$ 为真实深度（单位：米）；$f$ 为像素焦距（单位：像素）；$b$ 为基线长度（单位：米）；$\Delta d$ 为视差测量误差（单位：像素）；$\approx$ 表示一阶误差近似；量纲为 $\text{米}^2/(\text{像素}\cdot\text{米})\times\text{像素}=\text{米}$。该误差随距离平方增长。深度的正负号也需检查：若解出 $Z&lt;0$（$Z$ 为深度，米），通常意味着对应点匹配错误、$\mathbf{R},\mathbf{t}$ 的符号约定与位姿方向不一致，或点位于相机后方。遮挡处（被左相机看到、在右相机被遮挡）无法正确匹配，会在深度图上表现为空洞或错误值。平行构型下只需沿水平线做一维搜索；对视或一般构型沿倾斜极线</p>
+<p>$$\boldsymbol{\ell}_2=\mathbf{E}^T\mathbf{x}_1\quad(\text{像素形式 }\boldsymbol{\ell}_2=\mathbf{F}^T\mathbf{u}_1)$$</p>
+<p>在图像 2 中搜索，必要时可用前向-后向一致性检验去除错误匹配。式中：$\boldsymbol{\ell}_2$ 为图像 2 中的极线齐次向量（$3\times1$）；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米），$\mathbf{E}^T$ 为其转置；$\mathbf{x}_1=[x_1,y_1,1]^T$ 为图像 1 中给定点的归一化齐次坐标（$3\times1$，无量纲）；$\mathbf{F}$ 为基础矩阵（$3\times3$），$\mathbf{F}^T$ 为其转置；$\mathbf{u}_1=[u_1,v_1,1]^T$ 为图像 1 中给定点的像素齐次坐标（$3\times1$，前两分量单位：像素）。</p>
+<h3 id="_34">（五）矩阵估计与分解</h3>
+<p>用匹配点估计 $\mathbf{F}$ 或 $\mathbf{E}$ 时，至少需要 5 个点（本质矩阵，需内参）或 7 个点（基础矩阵，通用；7 点法可能给出多解，工程上常用 8 点线性法配合 RANSAC 剔除误匹配）。这里 $\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米），$\mathbf{F}$ 为基础矩阵（$3\times3$）。估计出的 $\mathbf{E}$ 应做归一化并用 SVD 投影使奇异值满足 $\sigma_1=\sigma_2,\ \sigma_3=0$ 再分解；从 $\mathbf{F}$ 估 $\mathbf{E}$ 时要用</p>
+<p>$$\mathbf{E}=\mathbf{K}_1^T\mathbf{F}\mathbf{K}_2$$</p>
+<p>并注意与 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 的定义一致。式中：$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$\mathbf{K}_1,\mathbf{K}_2$ 为相机 1、相机 2 的内参矩阵（$3\times3$，单位：像素）；$\mathbf{K}_1^T$ 为 $\mathbf{K}_1$ 的转置；$\mathbf{F}$ 为估计出的基础矩阵（$3\times3$）；$\sigma_1,\sigma_2,\sigma_3$ 为 $\mathbf{E}$ 的三个奇异值（单位：米），$\mathbf{t}$ 为平移向量（$3\times1$，单位：米），$\mathbf{R}$ 为旋转矩阵（$3\times3$）。分解得到的四个 $(\mathbf{R},\mathbf{t})$ 候选中要用“深度为正、点在前方”的唯一解。</p>
+<h3 id="_35">（六）数值稳定性</h3>
+<p>平行构型的极点为无穷远（$t_z=0$，$t_z$ 为平移向量 $\mathbf{t}$ 的 $Z$ 分量，单位：米），极点齐次坐标的第三分量为零，数值上不宜直接做归一化除法；对视构型的矩阵元素含 $\sin\theta,\cos\theta$，当 $\theta$ 较大时应检查旋转分解是否落在正确分支，其中 $\theta$ 为两光轴夹角（弧度）。远距离点的深度估计方差很大，深度的置信度通常需要用多帧、多视角或滤波器（时域平滑、置信度阈值）来约束。</p>
+<h3 id="_36">（七）常见陷阱清单</h3>
+<ul>
+<li>把“相机水平”误当作“光轴平行”：水平只约束横滚，不约束偏转，对视时仍需校正或一般三角测量。</li>
+<li>把“对视、基线水平”的两个极点都当作有限点或都当作无穷远点：图像 1 的极点 $\mathbf{e}_1$ 仍在水平无穷远（基线平行于图像 1 平面），但图像 2 的像平面随相机 2 旋转，不再与基线平行，因此 $\mathbf{e}_2$ 是有限点（理想内参下位于 $(-f\cot\theta,0)$，齐次坐标 $(-f\cot\theta,0,1)^T$，其中 $f$ 为像素焦距、$\theta$ 为两光轴夹角）；所有图像 2 的极线 $\boldsymbol{\ell}_2$ 均交于 $\mathbf{e}_2$。</li>
+<li>在未校正的图像上直接使用 $Z=fb/d$：$Z$ 为深度（米）、$f$ 为像素焦距（像素）、$b$ 为基线长度（米）、$d=u_1-u_2$ 为视差（像素）；对视与一般构型下视差与深度不再简单成反比，会产生系统误差。</li>
+<li>把 $\mathbf{E}$ 与 $\mathbf{F}$ 的定义方向弄反：不同教材对 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$ 或 $\mathbf{E}=\mathbf{R}^T[\mathbf{t}]_\times$、$\mathbf{t}$ 的方向有不同写法，必须与所代入的方程（$\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$ 还是 $\mathbf{x}_2^T\mathbf{E}\mathbf{x}_1=0$）配套。</li>
+<li>假设匹配唯一：极线约束只把二维搜索降到一维，沿极线仍有多个候选对应，弱纹理或重复纹理处需要额外约束（连续性、唯一性、次像素插值等）。</li>
+</ul>
+<h2 id="a">附录 A　三类构型公式速查</h2>
+<p>表 4　常用量在不同构型下的形式（相机 1 坐标系，理想内参）</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>平行</th>
+<th>对视（向内偏转 $\theta$）</th>
+<th>一般</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>相对旋转 $\mathbf{R}$</td>
+<td>$\mathbf{I}$</td>
+<td>$\mathbf{R}_y(-\theta)=\begin{bmatrix}c&amp;0&amp;-s\\0&amp;1&amp;0\\s&amp;0&amp;c\end{bmatrix}$</td>
+<td>任意 $SO(3)$</td>
+</tr>
+<tr>
+<td>平移 $\mathbf{t}$</td>
+<td>$(b,0,0)^T$</td>
+<td>$(b,0,0)^T$</td>
+<td>$(t_x,t_y,t_z)^T$</td>
+</tr>
+<tr>
+<td>本质矩阵 $\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$</td>
+<td>$b\begin{bmatrix}0&amp;0&amp;0\\0&amp;0&amp;-1\\0&amp;1&amp;0\end{bmatrix}$</td>
+<td>$b\begin{bmatrix}0&amp;0&amp;0\\-s&amp;0&amp;-c\\0&amp;1&amp;0\end{bmatrix}$</td>
+<td>$[\mathbf{t}]_\times\mathbf{R}$</td>
+</tr>
+<tr>
+<td>归一化约束</td>
+<td>$y_1=y_2$</td>
+<td>$y_2=y_1(c+s x_2)$</td>
+<td>$\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$</td>
+</tr>
+<tr>
+<td>极点 $\mathbf{e}_1$</td>
+<td>$(1,0,0)^T$</td>
+<td>$(1,0,0)^T$</td>
+<td>$\mathbf{K}_1\mathbf{t}$（齐次）</td>
+</tr>
+<tr>
+<td>极点 $\mathbf{e}_2$</td>
+<td>$(1,0,0)^T$</td>
+<td>$(-f\cot\theta,0,1)^T$（有限点）</td>
+<td>$\mathbf{K}_2(-\mathbf{R}^T\mathbf{t})$（齐次）</td>
+</tr>
+<tr>
+<td>深度</td>
+<td>$fb/d$，$d=u_1-u_2$</td>
+<td>见一般三角测量；小角度 $Z\approx\dfrac{fb}{d+\theta\left(f+(u_1-d)^2/f\right)}$</td>
+<td>$A[Z,Z_2]^T=\mathbf{t}$ 的最小二乘解</td>
+</tr>
+<tr>
+<td>三维坐标</td>
+<td>$(u_1b/d,\ v_1b/d,\ fb/d)$</td>
+<td>由 $Z$ 与 $u_1,v_1$ 换算：$X=Zu_1/f,\ Y=Zv_1/f$</td>
+<td>由 $Z$ 与 $\mathbf{x}_1$ 换算：$\mathbf{P}=Z\mathbf{x}_1$</td>
+</tr>
+</tbody>
+</table>
+<p>表中符号：$\mathbf{R}$ 为相机 2 相对相机 1 的旋转矩阵（$3\times3$）；$\mathbf{I}$ 为 $3\times3$ 单位矩阵；$\theta$ 为对视构型两光轴的夹角（弧度，向内偏转为正）；$c=\cos\theta$、$s=\sin\theta$ 分别为其余弦、正弦；$\mathbf{R}_y(-\theta)$ 为绕 $+Y$ 轴旋转 $-\theta$ 的旋转矩阵；$SO(3)$ 为三维旋转群；$\mathbf{t}$ 为相机 2 光心在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$b$ 为基线长度（单位：米）；$t_x,t_y,t_z$ 为 $\mathbf{t}$ 的三个分量（单位：米）；$\mathbf{E}$ 为本质矩阵（$3\times3$，单位：米）；$[\mathbf{t}]_\times$ 为 $\mathbf{t}$ 的反对称矩阵（$3\times3$，单位：米）；$y_1,y_2$ 为图像 1、图像 2 的归一化纵坐标（无量纲）；$x_1,x_2$ 为图像 1、图像 2 的归一化横坐标（无量纲）；$\mathbf{x}_1,\mathbf{x}_2$ 为归一化齐次坐标（$3\times1$）；$\mathbf{e}_1,\mathbf{e}_2$ 为图像 1、图像 2 的极点齐次坐标（$3\times1$）；$\mathbf{K}_1,\mathbf{K}_2$ 为相机 1、相机 2 的内参矩阵（$3\times3$）；$f$ 为像素焦距（单位：像素）；$\cot\theta=\cos\theta/\sin\theta$；$d=u_1-u_2$ 为视差（单位：像素），$u_1,u_2$ 为像素横坐标（单位：像素）；$Z,Z_2$ 为相机 1、相机 2 中的深度（单位：米）；$v_1,v_2$ 为像素纵坐标（单位：像素）；$X,Y,Z$ 为空间点在相机 1 坐标系中的三维坐标（单位：米）；$\mathbf{P}$ 为空间点在相机 1 坐标系中的位置向量（$3\times1$，单位：米）；$A=[\mathbf{x}_1,-\mathbf{R}\mathbf{x}_2]$ 为 $3\times2$ 系数矩阵；上标 $T$ 表示转置。对视构型的 $\boldsymbol{\ell}_1$ 水平、$\boldsymbol{\ell}_2$ 倾斜且全部过 $\mathbf{e}_2$；平行构型的 $\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$ 都水平且过水平无穷远点。其中 $\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$ 为图像 1、图像 2 的极线齐次向量（$3\times1$）。</p>
+<h2 id="b">附录 B　推导依据与参考资料</h2>
+<p>本文推导基于以下经典结论与标准方法：针孔相机模型与齐次坐标投影；对极几何、本质矩阵与基础矩阵的定义及其 SVD 分解方法；三角测量的射线交点法。相关结论可在计算机视觉教科书（如 Hartley &amp; Zisserman《Multiple View Geometry in Computer Vision》）与现代视觉库文档中查到。若相机使用鱼眼或明显径向畸变的镜头，公式需先经畸变模型校正或作相应扩展。</p>
+<p>说明：本文中对视的小角度展开式为基于一阶泰勒展开的近似，其中 $Z$ 为深度（米）、$f$ 为像素焦距（像素）、$b$ 为基线长度（米）、$\theta$ 为两光轴夹角（弧度）、$d=u_1-u_2$ 为视差（像素）、$u_1,u_2$ 为像素横坐标（像素）；需要精确值时应使用完整的一般三角测量公式或先做极线校正。全文遵循第一节给出的统一符号格式：几何点用斜体大写（如 $C_1,P$），位置向量与齐次向量用粗体（如 $\mathbf{C}_1,\mathbf{P},\mathbf{x}_i,\mathbf{u}_i,\mathbf{t}$），矩阵用粗体大写（如 $\mathbf{R},\mathbf{K}_1,\mathbf{E},\mathbf{F}$），图像直线用粗斜体 $\boldsymbol{\ell}_1,\boldsymbol{\ell}_2$，标量用斜体。公式中的符号与坐标系约定已在第一节与第六节说明，移植到具体代码前请再次核对；尤其注意本文严格取第一相机光心为坐标原点，并使用 $\mathbf{X}_1=\mathbf{R}\mathbf{X}_2+\mathbf{t}$、$\mathbf{E}=[\mathbf{t}]_\times\mathbf{R}$、$\mathbf{x}_1^T\mathbf{E}\mathbf{x}_2=0$ 这一整套相互配套的约定。</p>
+</div>
+
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<!-- Mermaid -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // KaTeX 渲染
+    if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false}
+            ],
+            throwOnError: false
+        });
+    }
+    // Mermaid 渲染
+    if (typeof mermaid !== 'undefined') {
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            // 图内文字固定 15px。默认 16px 在 PDF 里正好等于 h4（12pt→16.0），
+            // 会让书签脚本把图里的节点文字误判成标题，导致大纲错位。
+            themeVariables: { fontSize: '15px' }
+        });
+        mermaid.run();
+    }
+});
+</script>
+</body>
+</html>
