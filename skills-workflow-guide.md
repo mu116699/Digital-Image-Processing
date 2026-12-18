@@ -114,7 +114,26 @@
 修 bug：先复现测试 → 高目标做根因修复 → 回归验证 → correct 防复发
 ```
 
-## 7. 调用方式与注意事项
+## 7. 如何安装
+
+把下面的 skills 都安装到全局 skill 目录：
+
+- https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words
+- https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling
+- https://github.com/cursor/plugins/tree/main/pstack/skills/reframe
+- https://github.com/cursor/plugins/tree/main/pstack/skills/sharpen
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets
+- https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill
+- https://github.com/cursor/plugins/tree/main/pstack/skills/bro
+- https://github.com/cursor/plugins/tree/main/pstack/skills/correct
+- https://github.com/cursor/plugins/tree/main/pstack/skills/no-prose
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/retro
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture
+- https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff
+
+## 8. 调用方式与注意事项
 
 ### 调用方式
 
@@ -141,6 +160,3 @@
 
 - 全局技能根目录：`C:\Users\Administrator\.dsh\skills`；每个技能目录内均有 `SKILL.md`，上游附带的其他文件（参考文档、`agents/openai.yaml` 等）也一并安装并保持上游内容。
 - 技能仓库：`cursor/plugins`（pstack）与 `mattpocock/skills`。
-- 参考视频：
-  - [盘点外网AI高手的Skills，解读Matt跟土豆姐AI核心思想](https://www.bilibili.com/video/BV1vfyczoE7U/)（技术爬爬虾）
-  - [全网疯传！土豆姐的 7 条顶级 AI 提示词，就这？](https://www.bilibili.com/video/BV1jnCJzkEvD/)（程序员鱼皮）
