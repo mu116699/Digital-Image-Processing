@@ -193,6 +193,8 @@ table {
 thead { display: table-header-group; }  /* 跨页时每页重复表头 */
 tr { page-break-inside: avoid; }
 th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+td { overflow-wrap: break-word; }
+td code, th code { overflow-wrap: anywhere; }  /* 长代码标识符可断行，避免挤压其他列 */
 th { background-color: #eee; font-weight: bold; }
 tr:nth-child(even) { background-color: #fafafa; }
 
