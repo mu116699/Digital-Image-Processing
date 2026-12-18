@@ -114,28 +114,7 @@
 修 bug：先复现测试 → 高目标做根因修复 → 回归验证 → correct 防复发
 ```
 
-## 7. 如何安装
-
-安装插件：首先打开 GitHub Copilot、Codex、ZCode、DeepSeek Harness、WorkBuddy，然后在聊天对话框中粘贴以下内容，回车等待安装完成。
-
-把下面的 skills 都安装到全局 skill 目录：
-
-- https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words
-- https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling
-- https://github.com/cursor/plugins/tree/main/pstack/skills/reframe
-- https://github.com/cursor/plugins/tree/main/pstack/skills/sharpen
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets
-- https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill
-- https://github.com/cursor/plugins/tree/main/pstack/skills/bro
-- https://github.com/cursor/plugins/tree/main/pstack/skills/correct
-- https://github.com/cursor/plugins/tree/main/pstack/skills/no-prose
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/retro
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture
-- https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff
-
-## 8. 调用方式与注意事项
+## 7. 调用方式与注意事项
 
 ### 调用方式
 
@@ -162,3 +141,24 @@
 
 - 全局技能根目录：`C:\Users\Administrator\.dsh\skills`；每个技能目录内均有 `SKILL.md`，上游附带的其他文件（参考文档、`agents/openai.yaml` 等）也一并安装并保持上游内容。
 - 技能仓库：`cursor/plugins`（pstack）与 `mattpocock/skills`。
+
+## 8. 如何安装
+
+安装插件：首先打开 GitHub Copilot、Codex、ZCode、DeepSeek Harness、WorkBuddy，然后在聊天对话框中粘贴以下内容，回车等待安装完成。
+
+把下面的 skills 都安装到全局 skill 目录：
+
+- https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words
+- https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling
+- https://github.com/cursor/plugins/tree/main/pstack/skills/reframe
+- https://github.com/cursor/plugins/tree/main/pstack/skills/sharpen
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets
+- https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill
+- https://github.com/cursor/plugins/tree/main/pstack/skills/bro
+- https://github.com/cursor/plugins/tree/main/pstack/skills/correct
+- https://github.com/cursor/plugins/tree/main/pstack/skills/no-prose
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/retro
+- https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture
+- https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff

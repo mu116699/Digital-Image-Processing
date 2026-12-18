@@ -204,12 +204,12 @@ ul.toc a { color: inherit; text-decoration: none; }
 <li class="lvl2"><span class="t"><a href="#4-0-1">4. 新项目怎么用（从 0 到 1）</a></span><span class="dots"></span><span class="p">6</span></li>
 <li class="lvl2"><span class="t"><a href="#5">5. 已完成项目怎么用（接手 / 继续迭代）</a></span><span class="dots"></span><span class="p">7</span></li>
 <li class="lvl2"><span class="t"><a href="#6">6. 一页记忆口令</a></span><span class="dots"></span><span class="p">8</span></li>
-<li class="lvl2"><span class="t"><a href="#7">7. 如何安装</a></span><span class="dots"></span><span class="p">9</span></li>
-<li class="lvl2"><span class="t"><a href="#8">8. 调用方式与注意事项</a></span><span class="dots"></span><span class="p">10</span></li>
-<li class="lvl3"><span class="t"><a href="#_1">调用方式</a></span><span class="dots"></span><span class="p">10</span></li>
-<li class="lvl3"><span class="t"><a href="#_2">相关配套依赖</a></span><span class="dots"></span><span class="p">10</span></li>
-<li class="lvl3"><span class="t"><a href="#dsh">DSH 的项目级路径</a></span><span class="dots"></span><span class="p">10</span></li>
-<li class="lvl3"><span class="t"><a href="#_3">文件位置与来源</a></span><span class="dots"></span><span class="p">10</span></li>
+<li class="lvl2"><span class="t"><a href="#7">7. 调用方式与注意事项</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#_1">调用方式</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#_2">相关配套依赖</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#dsh">DSH 的项目级路径</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#_3">文件位置与来源</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl2"><span class="t"><a href="#8">8. 如何安装</a></span><span class="dots"></span><span class="p">10</span></li>
 </ul>
 </div>
 <div class="doc-body">
@@ -480,26 +480,7 @@ ul.toc a { color: inherit; text-decoration: none; }
 老项目：摸底架构 → 清规则/纠错 → 补验收 → 按新项目迭代 → 复盘
 修 bug：先复现测试 → 高目标做根因修复 → 回归验证 → correct 防复发
 </code></pre>
-<h2 id="7">7. 如何安装</h2>
-<p>安装插件：首先打开 GitHub Copilot、Codex、ZCode、DeepSeek Harness、WorkBuddy，然后在聊天对话框中粘贴以下内容，回车等待安装完成。</p>
-<p>把下面的 skills 都安装到全局 skill 目录：</p>
-<ul>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling</li>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/reframe</li>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/sharpen</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets</li>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill</li>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/bro</li>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/correct</li>
-<li>https://github.com/cursor/plugins/tree/main/pstack/skills/no-prose</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/retro</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture</li>
-<li>https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff</li>
-</ul>
-<h2 id="8">8. 调用方式与注意事项</h2>
+<h2 id="7">7. 调用方式与注意事项</h2>
 <h3 id="_1">调用方式</h3>
 <ul>
 <li>大多数技能设置了 <code>disable-model-invocation: true</code>，不会出现在模型的自动技能列表里，适合由用户通过 <code>/技能名</code> 手动调用；不调用就不占上下文。</li>
@@ -522,6 +503,25 @@ ul.toc a { color: inherit; text-decoration: none; }
 <ul>
 <li>全局技能根目录：<code>C:\Users\Administrator\.dsh\skills</code>；每个技能目录内均有 <code>SKILL.md</code>，上游附带的其他文件（参考文档、<code>agents/openai.yaml</code> 等）也一并安装并保持上游内容。</li>
 <li>技能仓库：<code>cursor/plugins</code>（pstack）与 <code>mattpocock/skills</code>。</li>
+</ul>
+<h2 id="8">8. 如何安装</h2>
+<p>安装插件：首先打开 GitHub Copilot、Codex、ZCode、DeepSeek Harness、WorkBuddy，然后在聊天对话框中粘贴以下内容，回车等待安装完成。</p>
+<p>把下面的 skills 都安装到全局 skill 目录：</p>
+<ul>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling</li>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/reframe</li>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/sharpen</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets</li>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill</li>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/bro</li>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/correct</li>
+<li>https://github.com/cursor/plugins/tree/main/pstack/skills/no-prose</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/retro</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture</li>
+<li>https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff</li>
 </ul>
 </div>
 
