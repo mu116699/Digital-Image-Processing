@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>DSH Skills 使用指南</title>
+    <style>
+@page {
+    margin: 20mm 18mm 20mm 18mm;
+    size: A4;
+}
+* { box-sizing: border-box; }
+body {
+    /* 正文用宋体五号（10.5pt），与常见中文排版一致 */
+    font-family: "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    font-size: 10.5pt;
+    line-height: 1.6;
+    color: #000;
+    margin: 0;
+    padding: 0;
+    text-align: justify;
+    orphans: 2;
+    widows: 2;
+}
+
+/* ── 标题 ── */
+h1 {
+    font-size: 22pt;
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 8pt;
+    margin: 0 0 6pt 0;
+    page-break-after: avoid;
+}
+h2 {
+    font-size: 16pt;
+    font-weight: bold;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: always;
+    page-break-after: avoid;
+}
+h2:first-of-type { page-break-before: avoid; }
+h3 {
+    font-size: 14pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
+    page-break-after: avoid;
+}
+h4 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 4pt 0;
+    page-break-after: avoid;
+}
+
+/* ── 段落 ── */
+p { margin: 0 0 6pt 0; text-align: justify; }
+
+/* 粗体段落标记（核心思想、关键设计等）独占一行时加大加粗。
+   注意：不能用 :only-child —— 它只统计元素兄弟节点、不统计文本节点，
+   会把 <p><strong>标签</strong>：</p> 里的 <strong> 误判为唯一子元素，
+   导致 display:block 生效、结尾的冒号被挤到下一行。
+   因此改由 md_to_html() 给「整段只有粗体标签」的段落打上 class="label"。 */
+p.label > strong {
+    display: block;
+    font-weight: bold;
+    color: #000;
+    margin-top: 8pt;
+    margin-bottom: 2pt;
+}
+
+/* ── 列表 ── */
+ul, ol { margin: 0 0 6pt 0; padding-left: 2em; }
+li { margin: 2pt 0; }
+
+/* ── 代码 ── */
+code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 9.5pt;
+    background-color: #f2f2f2;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+pre {
+    background-color: #f7f7f7;
+    border: 0.5pt solid #ddd;
+    border-radius: 2px;
+    padding: 6pt 8pt;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: auto;
+    margin: 6pt 0;
+}
+pre code {
+    background-color: transparent;
+    padding: 0;
+    font-size: 9pt;
+    line-height: 1.45;
+}
+
+/* ── Mermaid 图 ── */
+pre.mermaid, .mermaid {
+    text-align: center;
+    background-color: white;
+    border: none;
+    padding: 6pt 0;
+    page-break-inside: avoid;
+}
+/* 限制高度，保证单张图能落在一页内，避免整块被推到下一页留下大片空白。
+   Mermaid 会给 <svg> 写内联 style="max-width:…px"，故需 !important 覆盖。 */
+.mermaid svg {
+    max-width: 100% !important;
+    max-height: 200mm !important;
+    height: auto !important;
+}
+
+/* ── 表格 ── */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 6pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    page-break-inside: auto;   /* 允许跨页，否则长表整块被推到下一页 */
+}
+thead { display: table-header-group; }  /* 跨页时每页重复表头 */
+tr { page-break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background-color: #eee; font-weight: bold; }
+tr:nth-child(even) { background-color: #fafafa; }
+
+/* ── 引用 ── */
+blockquote {
+    border-left: 2pt solid #999;
+    background-color: #f7f7f7;
+    padding: 6pt 10pt;
+    margin: 6pt 0;
+    color: #333;
+    page-break-inside: auto;
+}
+blockquote p { margin: 0 0 3pt 0; }
+
+/* ── 链接 / 分隔线 ── */
+a { color: #000; text-decoration: none; }
+hr { border: none; border-top: 0.5pt solid #ccc; margin: 10pt 0; }
+
+/* ── 打印优化 ── */
+h2, h3, h4 { page-break-after: avoid; }
+
+/* ── 目录页（--toc） ── */
+.doc-body { page-break-before: always; }
+.toc-page h2.toc-title {
+    font-size: 17pt;          /* 刻意避开 22/16/14/12，避免被书签脚本误判为标题 */
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 0.75pt solid #888;
+    padding-bottom: 4pt;
+    margin: 0 0 10pt 0;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li {
+    display: flex;
+    align-items: baseline;
+    margin: 1pt 0;
+    font-size: 10pt;
+    line-height: 1.4;
+}
+ul.toc li .t { flex: 0 1 auto; }
+ul.toc li .dots {
+    flex: 1 1 auto;
+    min-width: 24px;
+    margin: 0 6px;
+    border-bottom: 1px dotted #b8b8b8;
+    transform: translateY(-3px);
+}
+ul.toc li .p {
+    flex: 0 0 auto;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+}
+ul.toc li.lvl1 { font-size: 11pt; font-weight: bold; margin-top: 6pt; }
+ul.toc li.lvl2 { font-weight: bold; }
+ul.toc li.lvl3 { padding-left: 1.1em; }
+ul.toc li.lvl4 { padding-left: 2.2em; font-size: 9pt; color: #666; }
+ul.toc a { color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="toc-page">
+<h2 class="toc-title">目录</h2>
+<ul class="toc">
+<li class="lvl1"><span class="t"><a href="#dsh-skills">DSH Skills 使用指南</a></span><span class="dots"></span><span class="p">2</span></li>
+<li class="lvl2"><span class="t"><a href="#1-6">1. 先记 6 条心法</a></span><span class="dots"></span><span class="p">2</span></li>
+<li class="lvl2"><span class="t"><a href="#2-skill">2. 什么时候用哪个 Skill（按困境速查）</a></span><span class="dots"></span><span class="p">3</span></li>
+<li class="lvl2"><span class="t"><a href="#3-14">3. 14 个技能详解</a></span><span class="dots"></span><span class="p">4</span></li>
+<li class="lvl3"><span class="t"><a href="#31">3.1 需求设计：先把问题问对</a></span><span class="dots"></span><span class="p">4</span></li>
+<li class="lvl3"><span class="t"><a href="#32">3.2 计划实施：把共识变成可交付成果</a></span><span class="dots"></span><span class="p">4</span></li>
+<li class="lvl3"><span class="t"><a href="#33">3.3 复盘改进：把一次结果变成长期能力</a></span><span class="dots"></span><span class="p">5</span></li>
+<li class="lvl3"><span class="t"><a href="#34">3.4 辅助工具：随时可用</a></span><span class="dots"></span><span class="p">5</span></li>
+<li class="lvl2"><span class="t"><a href="#4-0-1">4. 新项目怎么用（从 0 到 1）</a></span><span class="dots"></span><span class="p">6</span></li>
+<li class="lvl2"><span class="t"><a href="#5">5. 已完成项目怎么用（接手 / 继续迭代）</a></span><span class="dots"></span><span class="p">7</span></li>
+<li class="lvl2"><span class="t"><a href="#6">6. 一页记忆口令</a></span><span class="dots"></span><span class="p">8</span></li>
+<li class="lvl2"><span class="t"><a href="#7">7. 调用方式与注意事项</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#_1">调用方式</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#_2">相关配套依赖</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#dsh">DSH 的项目级路径</a></span><span class="dots"></span><span class="p">9</span></li>
+<li class="lvl3"><span class="t"><a href="#_3">文件位置与来源</a></span><span class="dots"></span><span class="p">9</span></li>
+</ul>
+</div>
+<div class="doc-body">
+<h1 id="dsh-skills">DSH Skills 使用指南</h1>
+<blockquote>
+<p><strong>对齐目标 → 大胆要求 → 实证验收</strong>：把 14 个已安装的全局技能按「需求设计 → 计划实施 → 复盘改进」组织起来。技能只是拐杖，真正要掌握的是背后驾驭 AI 的思想。</p>
+</blockquote>
+<ul>
+<li><strong>文档更新时间</strong>：2026-12-18</li>
+<li><strong>全局技能目录</strong>：<code>C:\Users\Administrator\.dsh\skills</code></li>
+<li><strong>覆盖范围</strong>：<code>in-your-own-words</code>、<code>reframe</code>、<code>grilling</code>、<code>sharpen</code>、<code>to-spec</code>、<code>to-tickets</code>、<code>create-verification-skill</code>、<code>tdd</code>、<code>retro</code>、<code>correct</code>、<code>no-prose</code>、<code>improve-codebase-architecture</code>、<code>bro</code>、<code>handoff</code></li>
+</ul>
+<h2 id="1-6">1. 先记 6 条心法</h2>
+<ol>
+<li><strong>先对齐目标</strong>：动手前先让 AI 用自己的话复述你的目标和问题（<code>in-your-own-words</code>）；如果你自己都说不清，就让它按决策树一轮轮反问你（<code>grilling</code>）。多问这一轮，能省掉大量返工。</li>
+<li><strong>敢定高目标</strong>：Poteto（土豆姐）的「妄想式提示词」——给 AI 的目标可以稍微离谱，比如「把这段代码提速 100 倍」「不破坏功能的前提下删掉一半代码」「把网站流量做到 100 万」。只要求 80 分，AI 往往只交 70 分；敢要求 120 分，反而可能拿到 99 分。修 bug 也别让它少改点凑合：AI 会模仿仓库里已有的写法，今天的补丁会被后面的 AI 当成标准，宁可要求根因级的彻底重构。只给目标和验收标准，不手把手教每一步；过程中只在登录、密钥等环节配合，最后盯紧审核和验收。</li>
+<li>配套技能：任务虚/目标低用 <code>sharpen</code> 重写提示词并抬高目标；范围与取舍用 <code>grilling</code>；结构级重构/删代码用 <code>improve-codebase-architecture</code>；结果必须用 <code>tdd</code> 或 <code>create-verification-skill</code> 的客观证据验收。</li>
+<li><strong>借专业术语</strong>：想不出想要的到底是什么时，让 AI 先教你专业词汇，再用这些词重写需求（<code>reframe</code>）——你只能问出你想象得到的东西。例如「打击感不行」说不清，但说出「顿帧」（击中瞬间停顿几十毫秒）AI 立刻知道怎么改。</li>
+<li><strong>让 AI 说人话</strong>：上下文很长或同时开很多窗口时，用 <code>bro</code> 让 AI 丢掉黑话，像正常人一样把最新进展同步给你。</li>
+<li><strong>用实证验收</strong>：不接受「我已经修复好了」这种口头完工；要求把程序真正跑起来，用截图、录屏、性能对比数据或测试结果证明。拿不准的方案，让 AI 做几个原型并录屏对比。这就是 Poteto 说的 <code>empirical</code>（基于实证）。</li>
+<li><strong>倒金字塔纠错，文字是负债</strong>：同一个错误反复出现时，别只往 <code>AGENTS.md</code> 里加规则；按 <strong>架构 &gt; 类型 &gt; lint/CI &gt; 测试 &gt; 文档</strong> 的顺序从顶层让它变得不可能（<code>correct</code>）。写给 Agent 看的纯文字规则越长越拖累模型，还可能互相冲突、过时；能用代码/检查约束的就删掉文字，其余用消融实验验证是否值得保留（<code>no-prose</code>）。</li>
+</ol>
+<h2 id="2-skill">2. 什么时候用哪个 Skill（按困境速查）</h2>
+<table>
+<thead>
+<tr>
+<th>当前困境 / 时机</th>
+<th>首选技能</th>
+<th>后续自然衔接</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>不确定 Agent 理解得对不对</td>
+<td><code>in-your-own-words</code></td>
+<td><code>reframe</code> / <code>grilling</code></td>
+</tr>
+<tr>
+<td>只有模糊想法，需求说不清</td>
+<td><code>grilling</code></td>
+<td><code>sharpen</code> → <code>to-spec</code></td>
+</tr>
+<tr>
+<td>概念模糊、表达不专业，不知道有什么可优化</td>
+<td><code>reframe</code></td>
+<td><code>sharpen</code> / <code>grilling</code></td>
+</tr>
+<tr>
+<td>任务空泛、提示词只规定了表面动作</td>
+<td><code>sharpen</code></td>
+<td><code>grilling</code> → <code>to-spec</code></td>
+</tr>
+<tr>
+<td>想设高目标（性能×100、代码减半、流量百万）</td>
+<td><code>sharpen</code> + 明确目标</td>
+<td><code>improve-codebase-architecture</code> / <code>tdd</code> + 验证技能验收</td>
+</tr>
+<tr>
+<td>讨论已成熟，需要正式、可执行的规格</td>
+<td><code>to-spec</code></td>
+<td><code>to-tickets</code></td>
+</tr>
+<tr>
+<td>需求太大，需要拆分和排序</td>
+<td><code>to-tickets</code></td>
+<td><code>tdd</code></td>
+</tr>
+<tr>
+<td>开始写功能或修 bug</td>
+<td><code>tdd</code></td>
+<td><code>create-verification-skill</code> → <code>retro</code></td>
+</tr>
+<tr>
+<td>修 bug 总在打补丁、越修越烂</td>
+<td>高目标 + <code>tdd</code>（先复现）</td>
+<td>根因重构 → 回归验证 → <code>correct</code></td>
+</tr>
+<tr>
+<td>缺少可靠的端到端验收手段</td>
+<td><code>create-verification-skill</code></td>
+<td><code>tdd</code> / 验收测试</td>
+</tr>
+<tr>
+<td>同一个错误被反复纠正</td>
+<td><code>correct</code></td>
+<td><code>retro</code></td>
+</tr>
+<tr>
+<td>Agent 规则、提示词、文档太多或写了没用</td>
+<td><code>no-prose</code></td>
+<td><code>retro</code> / <code>correct</code></td>
+</tr>
+<tr>
+<td>想总结一次会话，让以后跑得更顺</td>
+<td><code>retro</code></td>
+<td><code>correct</code> / <code>no-prose</code></td>
+</tr>
+<tr>
+<td>代码难懂、难测试、越改越容易牵连</td>
+<td><code>improve-codebase-architecture</code></td>
+<td><code>grilling</code> / <code>sharpen</code></td>
+</tr>
+<tr>
+<td>解释太技术听不懂，或长会话后要同步进展</td>
+<td><code>bro</code></td>
+<td>继续当前阶段</td>
+</tr>
+<tr>
+<td>会话要结束、换模型/Agent 或上下文快满</td>
+<td><code>handoff</code></td>
+<td>新会话继续执行</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-14">3. 14 个技能详解</h2>
+<h3 id="31">3.1 需求设计：先把问题问对</h3>
+<table>
+<thead>
+<tr>
+<th>技能</th>
+<th>核心作用</th>
+<th>具体做什么 / 何时用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words"><code>in-your-own-words</code></a></td>
+<td><strong>复述确认理解</strong></td>
+<td>让 AI 用自己的话复述它理解的目标和问题（你觉得我的目标是什么？我正在解决什么问题？）。适合任务开始时、语音倒完想法后，或需求跑偏后重新校准。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/reframe"><code>reframe</code></a></td>
+<td><strong>用专家词汇重定义问题</strong></td>
+<td>从你的文件和描述出发，给出 8–12 个按影响力排序的领域术语（释义 + 真实案例 + 能让你向 Agent 提什么要求）；借相邻领域类比，指出你未提到但该关心的问题，最后用新术语重写描述。适合概念模糊、说不清哪里不对时。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling"><code>grilling</code></a></td>
+<td><strong>按决策树逐轮追问</strong></td>
+<td>把计划/决策拆成设计树，每轮只问当前前置条件已满足的问题（编号 + 推荐答案）。事实由 Agent 自己查，决定由你拍板；所有分支确认完并得到你认可后才实施。适合压力测试方案、消除隐含假设。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/sharpen"><code>sharpen</code></a></td>
+<td><strong>把任务做深，不是做大</strong></td>
+<td>先按 4 个维度审视：顶尖专家会多做哪些关键动作、从什么最原始的材料入手、用什么方法和工具、什么独立证据能证明结果正确；能用实验回答的先做原型并给推荐；最后重写提示词。适合任务空泛或只指定表面做法时，也可用来落地 Poteto 的「妄想式」高目标。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="32">3.2 计划实施：把共识变成可交付成果</h3>
+<table>
+<thead>
+<tr>
+<th>技能</th>
+<th>核心作用</th>
+<th>具体做什么 / 何时用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec"><code>to-spec</code></a></td>
+<td><strong>把已有讨论整理成规格说明</strong></td>
+<td>不重新访谈，结合当前对话和代码库现状，产出问题陈述、解决方案、用户故事、实现决策、测试决策、范围外事项和补充说明；确认测试 seam 后发布到 issue tracker 并标记 <code>ready-for-agent</code>。适合讨论成熟后正式定稿。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets"><code>to-tickets</code></a></td>
+<td><strong>拆成可独立交付的纵切任务</strong></td>
+<td>每个 ticket 贯穿必要的数据层、接口层、界面和测试，是一个能独立演示/验证的 tracer-bullet 纵切，并标明阻塞关系。优先做 prefactor；宽重构采用 expand–contract。先确认粒度和依赖，再按顺序发布到 tracker，或写到 <code>.scratch/&lt;feature-slug&gt;/issues/</code>。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill"><code>create-verification-skill</code></a></td>
+<td><strong>建立可重复的真实验收能力</strong></td>
+<td>调研项目的界面、启动方式、驱动方式、可观察证据和实例隔离方式，生成项目专属验证技能、操作说明及功能地图；并实际跑通一条用户路径证明有效。适合缺端到端验收手段的项目，最好在写代码/第一次验收前完成（验证先行）。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd"><code>tdd</code></a></td>
+<td><strong>约束红—绿—重构循环</strong></td>
+<td>只在事先确认的公共接口 seam 上测外部行为；每次一个失败测试加最小实现，避免测试耦合内部实现、同义反复和 mock 失真。修 bug 先写能稳定复现的失败测试，再改到通过。适合开发功能和修复缺陷；Poteto 的 TDD 尤其强调 bug 修复先复现。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="33">3.3 复盘改进：把一次结果变成长期能力</h3>
+<table>
+<thead>
+<tr>
+<th>技能</th>
+<th>核心作用</th>
+<th>具体做什么 / 何时用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/retro"><code>retro</code></a></td>
+<td><strong>对一次编码会话做复盘</strong></td>
+<td>读取会话原始记录，从导航、自动化检查、编码规范、全局 <code>AGENTS.md</code>、工具成本、无效指令、信息获取等方面找环境改进点并按严重程度呈现。目标是改善下一次 Agent 运行的环境，而不只是总结做了什么。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/correct"><code>correct</code></a></td>
+<td><strong>把反复纠正固化成防错机制</strong></td>
+<td>从提交、回退、评审意见和纠正记录中找出重复错误，按「架构 → 类型 → lint/CI → 测试 → 文档」从根因修复，并证明新检查能在真实历史错误上失败；维护规则与执行手段的对照表。每次你纠正 Agent 或发现同错反复时使用。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/no-prose"><code>no-prose</code></a></td>
+<td><strong>审计给 Agent 看的说明文字</strong></td>
+<td>检查 <code>AGENTS.md</code>、<code>CLAUDE.md</code>、规则/技能、架构与规格文档；把可机械执行的规则改成代码、类型、lint 或测试并删除对应文字；剩下的文字用 A/B/C 盲测消融实验决定去留。适合规则和文档膨胀或经常失效时。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture"><code>improve-codebase-architecture</code></a></td>
+<td><strong>从代码热点找架构改进机会</strong></td>
+<td>优先关注近期频繁改动的区域，找浅模块和耦合摩擦，用删除测试判断重构价值，输出带候选卡片、前后对比图和推荐等级的 HTML 报告。选定候选后，再用 <code>grilling</code> 和领域建模设计接口。适合老项目摸底或想系统性重构时。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="34">3.4 辅助工具：随时可用</h3>
+<table>
+<thead>
+<tr>
+<th>技能</th>
+<th>核心作用</th>
+<th>具体做什么 / 何时用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/bro"><code>bro</code></a></td>
+<td><strong>把上一段话翻译成人话</strong></td>
+<td>去掉术语，更简单、直接地重述最后一条消息。任何阶段觉得解释太技术、听不懂，或长会话后想快速同步进度时使用。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mattpocock/skills/tree/main/skills/productivity/handoff"><code>handoff</code></a></td>
+<td><strong>写给下一个 Agent 的交接文档</strong></td>
+<td>把当前会话压缩成交接说明，写入操作系统临时目录。包含写入时间、时效提醒、建议使用的技能、对已有规格/计划/ADR/issue/提交的引用，并做敏感信息脱敏。适合会话结束、切换 Agent/模型或上下文将满时。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-0-1">4. 新项目怎么用（从 0 到 1）</h2>
+<ol>
+<li><strong>对齐需求（按情况选）</strong></li>
+<li>能说清需求 → <code>/in-your-own-words</code>，让 AI 复述目标与问题，检查有没有偏差。</li>
+<li>说不清需求 → <code>/grilling</code>，让它一轮轮反问，把隐性决策和约束问出来。</li>
+<li>概念模糊、缺词汇 → <code>/reframe</code>，先学专业术语，再用术语重写需求。</li>
+<li>任务空泛、想冲高目标 → <code>/sharpen</code>，用专家 4 维度把任务做深；可加入高目标（如「性能×100」「删掉一半代码」），并约定用客观证据验收。</li>
+<li><strong>定稿</strong>：讨论成熟后 <code>/to-spec</code>，把聊天记录提炼成 spec 并发布到 issue tracker。</li>
+<li><strong>拆任务</strong>：<code>/to-tickets</code> 拆成可独立交付的纵切 ticket，确认粒度与阻塞关系。</li>
+<li><strong>验证先行</strong>：<code>/create-verification-skill</code> 生成项目专属验收技能（首次或缺少验收时），之后每次改动都能重复验证。</li>
+<li><strong>逐个实现</strong>：按依赖顺序做 ticket，调 <code>/tdd</code>，一次一个「失败测试 → 最小实现」循环；修 bug 先写复现测试。</li>
+<li><strong>收尾</strong>：用验证技能/测试拿证据验收 → <code>/retro</code> 复盘改进环境；换 Agent 或上下文满 → <code>/handoff</code>；随时可 <code>/bro</code>。</li>
+</ol>
+<pre><code class="language-text">对齐（in-your-own-words / grilling / reframe / sharpen）
+→ to-spec → to-tickets → create-verification-skill → tdd → 验收 → retro → handoff
+</code></pre>
+<h2 id="5">5. 已完成项目怎么用（接手 / 继续迭代）</h2>
+<ol>
+<li><strong>摸底（先看再改）</strong></li>
+<li><code>/improve-codebase-architecture</code>：扫高频改动区域和浅模块，生成 HTML 改进报告；选一个候选。</li>
+<li>选定后用 <code>/grilling</code> 把接口、范围和取舍问清；方案还虚或想设更高目标 → <code>/sharpen</code>。</li>
+<li><strong>清障（整理 Agent 工作环境）</strong></li>
+<li><code>/no-prose</code>：清掉膨胀/失效的规则文档，能自动检查的改成代码或测试。</li>
+<li><code>/correct</code>：把反复出现的错误固化为架构、类型、lint 或测试约束。</li>
+<li>想了解上一轮哪里低效 → <code>/retro</code>。</li>
+<li><strong>补验收</strong>：没有可靠验收手段就先 <code>/create-verification-skill</code>，否则后面没法证明没改坏。</li>
+<li><strong>迭代新需求</strong>：同新项目的 1→5：对齐（<code>in-your-own-words</code> / <code>grilling</code> / <code>reframe</code> / <code>sharpen</code>）→ <code>/to-spec</code> → <code>/to-tickets</code> → <code>/tdd</code>。</li>
+<li><strong>收尾</strong>：验收 → <code>/retro</code>；交接 → <code>/handoff</code>；随时可 <code>/bro</code>。</li>
+</ol>
+<blockquote>
+<p>特殊场景：<strong>只接手不加功能</strong>走 1→3 再 <code>/retro</code> 即可；<strong>只修 bug</strong>先用 <code>/tdd</code> 写复现失败测试，再定高目标做根因修复（别打补丁），回归验证后用 <code>/correct</code> 防止再犯；<strong>性能/精简代码</strong>用 <code>/sharpen</code> 定高目标并借助 <code>/improve-codebase-architecture</code> 找结构机会，再用测试/验证技能给出客观对比。</p>
+</blockquote>
+<h2 id="6">6. 一页记忆口令</h2>
+<pre><code class="language-text">新项目：对齐 → 写规格 → 拆票 → 建验收 → TDD → 复盘
+老项目：摸底架构 → 清规则/纠错 → 补验收 → 按新项目迭代 → 复盘
+修 bug：先复现测试 → 高目标做根因修复 → 回归验证 → correct 防复发
+</code></pre>
+<h2 id="7">7. 调用方式与注意事项</h2>
+<h3 id="_1">调用方式</h3>
+<ul>
+<li>大多数技能设置了 <code>disable-model-invocation: true</code>，不会出现在模型的自动技能列表里，适合由用户通过 <code>/技能名</code> 手动调用；不调用就不占上下文。</li>
+<li><code>grilling</code> 和 <code>tdd</code> 允许模型按需自动调用，也可以手动触发。</li>
+<li>不是每个任务都要走完全部技能。<code>bro</code>、<code>handoff</code> 可按需穿插，其余按「当前困境」和两条路线选用。</li>
+</ul>
+<h3 id="_2">相关配套依赖</h3>
+<p>以下技能/命令被上述技能的正文引用，但当前全局目录没有安装它们；对应步骤可能需要补齐配套技能，或手动调整执行方式：</p>
+<ul>
+<li><code>to-spec</code>、<code>to-tickets</code>：假定 tracker 和 triage 标签词汇已经提供，否则会要求运行 <code>/setup-matt-pocock-skills</code>。</li>
+<li><code>tdd</code>：引用了 <code>codebase-design</code> 和 <code>code-review</code>。</li>
+<li><code>improve-codebase-architecture</code>：引用了 <code>codebase-design</code> 和 <code>domain-modeling</code>。</li>
+<li><code>retro</code>：要求调用 <code>writing-for-agents</code>。</li>
+<li><code>no-prose</code>：引用了 <code>principle-encode-lessons-in-structure</code> 和 <code>poteto-mode</code> 的评估手册。</li>
+<li><code>create-verification-skill</code>：提到后续可用 <code>/maintain-verification-skill</code> 维护功能地图。</li>
+</ul>
+<h3 id="dsh">DSH 的项目级路径</h3>
+<p><code>create-verification-skill</code> 按上游原文会生成到 <code>.cursor/skills/verify-&lt;app&gt;/</code>。DSH 默认扫描的项目级技能目录是 <code>.dsh/skills/</code> 和 <code>.agents/skills/</code>；如果希望 DSH 直接发现生成的验证技能，需要放到这两个目录之一，或在 DSH 中配置对应的自定义技能目录。</p>
+<h3 id="_3">文件位置与来源</h3>
+<ul>
+<li>全局技能根目录：<code>C:\Users\Administrator\.dsh\skills</code>；每个技能目录内均有 <code>SKILL.md</code>，上游附带的其他文件（参考文档、<code>agents/openai.yaml</code> 等）也一并安装并保持上游内容。</li>
+<li>技能仓库：<code>cursor/plugins</code>（pstack）与 <code>mattpocock/skills</code>。</li>
+<li>参考视频：</li>
+<li><a href="https://www.bilibili.com/video/BV1vfyczoE7U/">盘点外网AI高手的Skills，解读Matt跟土豆姐AI核心思想</a>（技术爬爬虾）</li>
+<li><a href="https://www.bilibili.com/video/BV1jnCJzkEvD/">全网疯传！土豆姐的 7 条顶级 AI 提示词，就这？</a>（程序员鱼皮）</li>
+</ul>
+</div>
+
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<!-- Mermaid -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // KaTeX 渲染
+    if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false}
+            ],
+            throwOnError: false
+        });
+    }
+    // Mermaid 渲染
+    if (typeof mermaid !== 'undefined') {
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            // 图内文字固定 15px。默认 16px 在 PDF 里正好等于 h4（12pt→16.0），
+            // 会让书签脚本把图里的节点文字误判成标题，导致大纲错位。
+            themeVariables: { fontSize: '15px' }
+        });
+        mermaid.run();
+    }
+});
+</script>
+</body>
+</html>
