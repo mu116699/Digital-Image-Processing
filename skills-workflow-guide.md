@@ -116,6 +116,8 @@
 
 ## 7. 如何安装
 
+安装插件：首先打开 GitHub Copilot、Codex、ZCode、DeepSeek Harness、WorkBuddy，然后在聊天对话框中粘贴以下内容，回车等待安装完成。
+
 把下面的 skills 都安装到全局 skill 目录：
 
 - https://github.com/cursor/plugins/tree/main/pstack/skills/in-your-own-words
