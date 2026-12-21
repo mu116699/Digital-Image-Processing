@@ -49,8 +49,20 @@ import re
 import sys
 import unicodedata
 from collections import Counter
+from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def ensure_repo_path(path_str: str, label: str) -> str:
+    """解析路径并限制在仓库根目录内，拒绝 ../ 或仓库外路径。"""
+    resolved = Path(path_str).resolve()
+    if resolved.parent != ROOT.resolve():
+        print(f"错误：{label} 必须在仓库根目录内: {path_str}")
+        sys.exit(1)
+    return str(resolved)
 
 # 字号 -> 标题层级
 # 当前 md_to_pdf.py 的 CSS 约定：h1=22, h2=16, h3=14, h4=12（CSS pt）。
@@ -307,8 +319,9 @@ def write_bookmarks(pdf_path: str, items, out_path: str):
         ref = writer.add_outline_item(title, page, parent=parent)
         stack.append((level, ref))
 
-    with open(out_path, "wb") as f:
-        writer.write(f)
+    buf = io.BytesIO()
+    writer.write(buf)
+    Path(ensure_repo_path(out_path, "输出 PDF")).write_bytes(buf.getvalue())
 
 
 def main():
@@ -322,7 +335,8 @@ def main():
     if len(args) < 2:
         print(__doc__)
         sys.exit(1)
-    md_path, pdf_path = args[0], args[1]
+    md_path = ensure_repo_path(args[0], "Markdown 文件")
+    pdf_path = ensure_repo_path(args[1], "PDF 文件")
     print(f"处理：{os.path.basename(pdf_path)}")
     md_headings = parse_md_headings(md_path)
     pdf_headings = extract_pdf_headings(pdf_path)

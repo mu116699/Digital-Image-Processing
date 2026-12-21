@@ -24,10 +24,24 @@
       `[Console]::OutputEncoding=[Text.Encoding]::UTF8`。
 """
 import argparse
+import io
+import os
 import re
 import sys
 import unicodedata
+from pathlib import Path
 from pypdf import PdfReader, PdfWriter
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def ensure_repo_path(path_str: str, label: str) -> str:
+    """解析路径并限制在仓库根目录内，拒绝 ../ 或仓库外路径。"""
+    resolved = Path(path_str).resolve()
+    if resolved.parent != ROOT.resolve():
+        print(f"错误：{label} 必须在仓库根目录内: {path_str}")
+        sys.exit(1)
+    return str(resolved)
 
 LIGATURES = {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl"}
 
@@ -139,8 +153,9 @@ def main():
     ap.add_argument("--no-verify", action="store_true")
     a = ap.parse_args()
 
+    pdf_path = ensure_repo_path(a.pdf, "PDF 文件")
     first, last = (int(x) for x in a.toc_pages.split("-"))
-    reader = PdfReader(a.pdf)
+    reader = PdfReader(pdf_path)
     entries = parse_contents(reader, first, last, a.offset)
     print(f"解析到 {len(entries)} 条目录条目")
     if not a.no_verify:
@@ -155,7 +170,7 @@ def main():
     if a.dry:
         return
 
-    writer = PdfWriter(clone_from=a.pdf)
+    writer = PdfWriter(clone_from=pdf_path)
     parents = {}
     for lvl, title, page in entries:
         if page < 0 or page >= len(writer.pages):
@@ -187,12 +202,12 @@ def main():
     labels[NameObject("/Nums")] = nums
     writer._root_object[NameObject("/PageLabels")] = writer._add_object(labels)
 
-    tmp = a.pdf + ".tmp"
-    with open(tmp, "wb") as f:
-        writer.write(f)
-    import os
-    os.replace(tmp, a.pdf)
-    print(f"已写入 {a.pdf}：{len(entries)} 条书签")
+    buf = io.BytesIO()
+    writer.write(buf)
+    tmp = ensure_repo_path(pdf_path + ".tmp", "临时 PDF")
+    Path(tmp).write_bytes(buf.getvalue())
+    os.replace(tmp, pdf_path)
+    print(f"已写入 {pdf_path}：{len(entries)} 条书签")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@
            不加 --toc 时行为与原来完全相同（只有书签大纲）。
 """
 import markdown
+import io
 import re
 import os
 import sys
@@ -54,12 +55,24 @@ parser.add_argument(
 )
 args = parser.parse_args()
 
-MD_FILE = ROOT / args.md_file
+def resolve_repo_file(name: str) -> Path:
+    """只接受仓库根目录下的文件名，拒绝目录、../ 或仓库外路径。"""
+    if name != os.path.basename(name):
+        print(f"错误：只接受仓库根目录下的文件名，不能包含目录: {name}")
+        sys.exit(1)
+    resolved = (ROOT / name).resolve()
+    if resolved.parent != ROOT.resolve():
+        print(f"错误：路径必须在仓库根目录内: {name}")
+        sys.exit(1)
+    return resolved
+
+
+MD_FILE = resolve_repo_file(args.md_file)
 if not MD_FILE.exists():
     print(f"错误：文件不存在: {MD_FILE}")
     sys.exit(1)
 
-STEM = MD_FILE.stem
+STEM = os.path.splitext(os.path.basename(str(MD_FILE)))[0]
 HTML_FILE = ROOT / f"{STEM}.html"
 PDF_FILE = ROOT / f"{STEM}.pdf"
 
@@ -644,8 +657,9 @@ def main():
         writer = PdfWriter()
         writer.append(PdfReader(toc_pdf))
         writer.append(PdfReader(body_pdf))
-        with open(PDF_FILE, "wb") as f:
-            writer.write(f)
+        buf = io.BytesIO()
+        writer.write(buf)
+        PDF_FILE.write_bytes(buf.getvalue())
         size_mb = PDF_FILE.stat().st_size / (1024 * 1024)
         print(f"      PDF 已保存: {PDF_FILE.name} ({size_mb:.1f} MB)"
               f"（目录 {offset} 页 + 正文 {body_pages} 页）")
