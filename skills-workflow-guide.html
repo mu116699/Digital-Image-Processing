@@ -328,6 +328,106 @@ ul.toc a { color: inherit; text-decoration: none; }
 </tr>
 </tbody>
 </table>
+<h3>按动手程度分类：先判断会产出什么</h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>技能</th>
+<th>用途</th>
+<th>主要输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只建议/复述（不改代码）</td>
+<td><code>in-your-own-words</code></td>
+<td>复述确认理解</td>
+<td>目标、问题、范围与非目标的重述</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bro</code></td>
+<td>把上一条技术说明说成人话</td>
+<td>无术语的口语化重述</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reframe</code></td>
+<td>借专业术语重新定义问题</td>
+<td>8–12 个术语、跨领域类比、用新术语重写的需求</td>
+</tr>
+<tr>
+<td></td>
+<td><code>grilling</code></td>
+<td>按决策树逐轮追问压测方案</td>
+<td>每轮编号问题 + 推荐答案，最终共识结论</td>
+</tr>
+<tr>
+<td></td>
+<td><code>sharpen</code></td>
+<td>把任务做深并抬高目标</td>
+<td>四维分析 + 重写后的提示词与验收指标</td>
+</tr>
+<tr>
+<td></td>
+<td><code>retro</code></td>
+<td>复盘一次会话</td>
+<td>按严重程度排列的环境改进建议</td>
+</tr>
+<tr>
+<td>详细文档/报告（不改业务代码）</td>
+<td><code>to-spec</code></td>
+<td>把已有讨论固化成规格</td>
+<td>结构化规格并发布到 issue tracker（<code>ready-for-agent</code>）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>to-tickets</code></td>
+<td>拆成可独立交付的纵切任务</td>
+<td>带阻塞关系与验收标准的 ticket（tracker 或 <code>.scratch/&lt;feature-slug&gt;/issues/</code>）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>improve-codebase-architecture</code></td>
+<td>从代码热点找架构改进机会</td>
+<td>临时目录 HTML 报告（候选卡片、前后对比图、推荐等级）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>handoff</code></td>
+<td>写给下一个 Agent 的交接文档</td>
+<td>临时目录交接文档（引用已有产物并脱敏）</td>
+</tr>
+<tr>
+<td>执行动作/真实改代码</td>
+<td><code>tdd</code></td>
+<td>红—绿循环实现功能或修 bug</td>
+<td>失败测试 + 最小实现 + 回归测试，进仓库</td>
+</tr>
+<tr>
+<td></td>
+<td><code>correct</code></td>
+<td>把反复错误固化成防错机制</td>
+<td>架构/类型/lint/测试/文档改动 + <code>AGENTS.md</code> 规则对照表</td>
+</tr>
+<tr>
+<td></td>
+<td><code>no-prose</code></td>
+<td>清理给 Agent 看的文字负债</td>
+<td>精简后的指令/文档 + 改写成的代码/类型/lint/测试 + 消融报告</td>
+</tr>
+<tr>
+<td>验收基建（写文件、跑应用，不改业务代码）</td>
+<td><code>create-verification-skill</code></td>
+<td>生成项目专属验证技能并跑通一条路径</td>
+<td><code>.cursor/skills/verify-&lt;app&gt;/</code> 技能与 <code>features/</code> 功能地图 + 验证证据</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>速记：想清楚用第一类；留档、拆活、交接用第二类；落地改动与防复发用第三类；<code>create-verification-skill</code> 在开发前补验收能力。</p>
+</blockquote>
 <h2>3. 14 个技能详解</h2>
 <h3>3.1 需求设计：先把问题问对</h3>
 <table>
